@@ -165,6 +165,7 @@ namespace Maze
             if (e.graph == '@' && e.isCompanion)  return 3; // Companion
             if (e is Gem)                          return 0; // 宝石はアイテム扱い（hit=1だが生物ではない）
             if (e is Altar)                        return 0; // 祭壇はアイテム扱い
+            if (e is InoVeil || e is MolyRoot)     return 0; // 持ち物（hit=1だが生物ではない）
             if (e.hit > 0)                         return 2; // 生きている敵
             if (e.graph == '%')                    return 1; // 死体
             return 0;                                        // アイテム
@@ -239,8 +240,9 @@ namespace Maze
                 }
                 else
                 {
-                    Brush brush = e.isCompanion ? Brushes.Blue : Brushes.Red;
-                    g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
+                    // 文字の色: Companion は青、ほかは各自の mapColor（既定は赤）
+                    using (Brush brush = new SolidBrush(e.isCompanion ? System.Drawing.Color.Blue : e.mapColor))
+                        g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
                 }
             }
 

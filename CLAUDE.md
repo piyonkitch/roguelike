@@ -20,8 +20,12 @@ roguelike/
     ├── Companion.cs        # AI制御のコンパニオン（2体）
     ├── [敵].cs             # Acid, Bat, Dragon, Dwarf, Hobbit, Ice, Kobold, Orc
     ├── [オデュッセイア系敵].cs # Siren, Polyphemus, CursedSailor, Scylla, Circe, Shade（5〜7階）
+    ├── Cyclops.cs          # キュクロプスの一族（graph='P'）。Polyphemus の基底クラス。そのものはポリュペモスの叫びで来て帰る仲間
+    ├── Elpenor.cs          # エルペーノールの霊（Shade を継承、graph='G'）。7階で櫂を届けてもらう依頼役
+    ├── InoVeil.cs          # イーノーのヴェール（graph='"'）。ポリュペモス討伐の報酬。大波に流されない所持品
     ├── Teiresias.cs        # 冥府の予言者NPC（graph='&'）。戦わないクエスト完了役
     ├── MolyRoot.cs         # モーリュの根（graph='%'）。キルケーの豚化を無効化する所持品
+    ├── GorgonHead.cs       # ゴルゴンの首（graph='M'）。7階でテイレシアスに会うと現れる。攻撃できず、見つめられると石になる
     ├── [アイテム].cs       # Gold, Weapon, Armor, Potion, Scroll, Stair, StairUp, Item
     ├── StairUp.cs          # 上り階段エンティティ（graph='<'）
     ├── Gem.cs              # 宝石エンティティ（graph='*'）本物・偽物共通クラス
@@ -77,11 +81,22 @@ roguelike/
 - 死体の所持品と gold が床に落ちる
 
 ### Ice Jerry と凍傷
-- Ice Jerry（`I`）は動かず、近接攻撃もしない。Hero・Companion に攻撃されると怒る
+- Ice Jerry（`I`）は動かず、近接攻撃もしない。Hero に攻撃されると怒る
+- **Companion は Ice Jerry を攻撃しない**（Dwarf と同じ扱い。魔法・近接・逃走判定の対象外、`tryMove()` でも `isCompanion && e is Ice` は攻撃せず通行不可、射線上にいれば魔法を撃たない）。以前は Companion の魔法で怒り、隣の Bilbo などを凍らせて凍傷にしていた
 - 怒っている間、隣にいる生き物（Hero・Companion・ほかの敵）から**毎ターン1体をランダムに選び**、50%で4〜7ターン凍らせる（「○○ は凍りついた！」）。すでに凍っている相手・倒れている者・戦わない相手（`isNonHostile`）は対象外
 - **凍傷**: Ice Jerry に凍らされている間、毎ターン15%で HP-1（「○○ は凍傷を負った！」）。HP が0になれば死体になり持ち物を落とす（`Entity.becomeCorpse()`。撃破の処理と共通）。Hero が凍傷で倒れたら `tick()` の凍結のループを止める
 - 言葉の使い分け: **状態は「凍結」**（`Entity.frozen`＝残りターン数、`Entity.frozenBy`＝凍らせた者）、**出来事は「凍傷」**（`Entity.applyFrostbite()`、`CombatKind.Frostbite`）。凍傷は `frozenBy` が Ice Jerry のときだけ起きる。Scroll of Sleep の眠りやアンバーの時間停止で止まっているとき（`frozenBy` が空）は起きない。それらで凍結を上書きしたら `frozenBy` を空にする。凍結が解けたら `frozenBy` も空に戻す
 - 敵・Companion の凍傷は `Entity.move()` の凍結の処理、Hero の凍傷は `Logic.tick()` の凍結のループで判定する
+
+### Dragon の炎
+- Dragon（`D`、HP 10・強さ4・固さ4）は、縦横の歩数で2マス以内にいるパーティーメンバー（Hero・Companion）のうち一番近い者に炎を吐く（同じ距離ならランダム）。当たる確率 30%、ダメージ 2〜3（固さ・結界は効かない）。追いかける相手は Hero
+- **炎は壁を越えない**（`Dragon.breathReaches()`）: 隣は届く。縦か横に2マスなら間のマスが壁でないこと。斜め隣なら角を作る2マスのどちらかが壁でないこと。届く相手がいなければ炎を吐かずに動く
+- 炎で倒れた者は `becomeCorpse()`（近接攻撃で倒れたときと同じ）
+
+### Scroll
+- 6種類: Identify・Enchant Weapon（構えている武器 +1）・Enchant Armor（着ている鎧 +1）・Protect Weapon・Protect Armor（錆びなくする）・Sleep（有害、4〜7ターン眠る）。強化に上限はない（読むたびに +1）。武器・鎧を替えると強化した分はなくなる
+- **効果がはっきり出たら、その場で識別される**（Rogue・NetHack と同じ。`Scroll.use()`。各効果の関数が成功したときに `effectShown` を立てる）。「（Scroll of ... だとわかった）」と出る。武器・鎧がなくて何も起きなかった（「損した気がする」）、識別する物がなかった（「損した気分がした」）ときは識別されない
+- ラベルと効果の対応・識別済みかどうかは `static`（`Scroll.scrolldef`・`Potion.potiondef`）で、起動のたびに並べ直す。セーブには入らない
 
 ### 成長
 - 経験値5点でHPmax増加（+1〜3）・**MPmax増加（+1〜3）**、経験値リセット
@@ -93,7 +108,7 @@ roguelike/
 - Hero が Companion のマスへ移動すると位置を入れ替える。Companion は自発的に入れ替えない
 - Companion の AI（`Companion.move()`）の優先順位:
   0. **Heroから離れすぎ**（マンハッタン距離 > 8）: 他の行動をキャンセルして即座にHeroへ追従（`MAX_HERO_DISTANCE = 8`）
-  1. **クエストアイテム配達**（名前付き武器を所持）: クエストギバー（Bilbo）のいる階ならそちらへ移動。隣接したら待機
+  1. **クエストアイテム配達**（名前付き武器を所持）: その物を欲しがっている者（`Entity.wantedQuestItem` が engraveName と一致する者。Bilbo＝Sting、Elpenor＝櫂）がこの階にいればそちらへ移動。隣接したら待機（受け取りは受け取る側の `doMove()`）
   2. **魔法攻撃**（HP > max/3 かつ MP > 0）: 8方向2マスに敵がいて射線上に味方がいなければ魔法を放つ
   3. **射線確保移動**（HP > max/3 かつ MP > 0）: 隣接セルに移動すれば射線が開く場合は移動（**実際に移動できた場合のみ次の行動をスキップ**）
   4. **近接攻撃フォールバック**（HP > max/3）: 隣接敵を装備武器で攻撃
@@ -111,19 +126,23 @@ roguelike/
 - 魔法を放つと MP を1消費
 - 8方向2マスに飛ぶ。壁で止まる
 - **経路上の誰にでも当たる**（Nethack と同じ。`castMagic()` は相手を選ばない）。当てられた相手は攻撃されたとみなす（`beat()`。Ice Jerry・Hobbit などが怒る）。ただし戦わない相手（`isNonHostile`＝Teiresias・降参した Circe）は当たっても HP が減らない（「びくともしない」。クエストの案内役を倒してしまわないため）
-- **撃つかどうかの判断**（`hasFriendlyFireFrom()`）: 経路上に味方（Hero・Companion）か、敵ではない相手（Hobbit・Dwarf・Teiresias・降参した Circe）がいれば撃たない
+- **撃つかどうかの判断**（`hasFriendlyFireFrom()`）: 経路上に味方（Hero・Companion）か、敵ではない相手（Hobbit・Dwarf・Ice Jerry・Teiresias・降参した Circe・怒る前のキュクロプス）がいれば撃たない
 - ランダムダメージ（1〜2）。敵・Heroどちらにも当たる
 - 魔法記号: 左右`-` 上下`|` 右上左下`/` 左上右下`\`（シアン色で1秒表示）
 
 ### Companion のアイテム挙動
+- 地図の文字の色は `Entity.mapColor`（既定は赤。Companion は青）。同じ記号の者を見分けたいときに上書きする（ほかのキュクロプス＝橙、Elpenor＝青白）
 - `%`（死体）: 歩いた時に食べる（HP+1）
 - `$`（ゴールド）: 歩いた時に拾う
 - `!`（ポーション）: 拾ったターンに即使用。識別済みで有害なら drop
-- `?`（スクロール）: 拾ったターンに即使用。識別済みで有害なら drop
+- `?`（スクロール）: Hero と同じ考え方で使う（`Companion.manageScrolls()`。`autoEquip()` から毎ターン呼ぶ。1ターンに1枚）
+  - 未識別なら、視界に敵がいないときに読んで確かめる（効果が出れば識別される。下の「Scroll」の節）
+  - Enchant Weapon・Enchant Armor・Protect は貯めておき、`ENCHANT_FLOOR`（5）階から今の武器・鎧に使う。階は `Logic.tick()` が `Companion.currentFloor` に入れる
+  - 自分ではもう役に立たない物（`scrollUseless()`: Sleep、Identify＝Potion はすぐ飲むので識別する物がない、錆びない装備への Protect）は床に置いていく（「X は Y を置いていった」）。Hero が拾える
 - `)`（武器）・`[`（鎧）: 拾って自動装備。今より弱い or 同レベルなら drop
 - **名前付き武器（`engraveName` あり）**: 装備・dropせずクエストアイテムとして保持
 - 有害判定: Poison/LoseStrength/Amnesia Potion、Scroll of Sleep
-- **拾っても捨てるだけの物は探しに行かない**（`Companion.wouldDiscard()`）: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な Potion・Scroll。探しに行くと「拾う→すぐ捨てる→Hero について1歩離れる→また拾いに戻る」を繰り返してそばから離れなくなるため
+- **拾っても捨てるだけの物は探しに行かない**（`Companion.wouldDiscard()`）: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な Potion、`scrollUseless()` の Scroll。探しに行くと「拾う→すぐ捨てる→Hero について1歩離れる→また拾いに戻る」を繰り返してそばから離れなくなるため
 
 ### Dwarf
 - 文字: `d`、HP=5、strength=3、toughness=1
@@ -185,13 +204,31 @@ roguelike/
 | `*`  | 宝石（Gem）本物・偽物共通。色で種類を推測する |
 | `_`  | 祭壇（Altar）4階のみ。空=灰色、嵌め込み済=宝石色 |
 | `S`  | Siren（5階） |
-| `P`  | Polyphemus（5階） |
+| `P`  | Polyphemus（5階、赤）／ほかのキュクロプス（5階、橙。ポリュペモスの叫びで来る） |
 | `C`  | CursedSailor（6階） |
 | `Y`  | Scylla（6階） |
 | `X`  | Circe（7階） |
-| `G`  | Shade（7階） |
+| `G`  | Shade（7階、赤）／Elpenor（7階、青白） |
+| `"`  | イーノーのヴェール（5階の報酬） |
 | `&`  | Teiresias（7階）。「唯一の高位存在」向けの記号として今後も共用予定 |
+| `M`  | ゴルゴンの首（7階。テイレシアスに会ったあと） |
 | (穴) | DarkSlateGray塗りつぶし（文字なし）。6階のカリュブディスもこの仕組みを流用 |
+
+### 敵の群れと装備
+
+- **群れ**（`Entity.isPackAnimal`。Orc・Kobold・CursedSailor）: 方向決めは `Entity.packStep(maze, entitylist, target, chaseDist)` に共通化。優先順位は
+  1. 仲間を攻撃した相手（`rallyTarget`、残り `rallyTurns`）へ向かう
+  2. Hero が `chaseDist` 以内なら Hero へ
+  3. 4マス以内に今の装備より強い武器・鎧が落ちていれば拾いに行く（`canEquip` のとき。名前付きの武器は除く。自分より弱い物は拾いに行かない）
+  4. 余った武器・鎧を渡せる仲間がいれば、その仲間のほうへ
+  5. 8マス以内の一番近い同じ種類（同じ graph）から3マス以上離れていれば寄る
+  6. ランダムに歩く
+- **助けを呼ぶ**: `Entity.tryMove()` の攻撃と `Companion.castMagic()` の命中のあと `callPack(攻撃者)` で、攻撃された者の6マス以内の同じ種類に `rallyTarget`（8ターン）を伝える。違う種類どうしは今まで通りぶつかると攻撃し合う
+- **装備**（`Entity.canEquip`。Orc・Kobold・CursedSailor・Hobbit・Dwarf）: パーティー以外が物を拾ったあと `equipBest()` で、持ち物の中の今より強い武器・鎧を構える・着る（見えているときだけ知らせる）。**Polyphemus は装備しない**（人間の2倍の背丈の巨人で人間用の鎧は着られず、武器も原作どおりの棍棒のまま）。倒すと装備ごと床に落とす（`becomeCorpse()`）
+- **敵は装備の強さの半分（切り上げ）しか生かせない**（`Entity.EnemyGearBonus()`。`getStrength()`・`getToughness()` でパーティー以外に適用）。ダメージは「強さ−固さ」なので、鎧の固さがそのまま足されると Hero の攻撃が通らなくなるため（シミュレーションで、今の階の1つ前の装備の Hero では鎧を着た Orc を倒せなかった）。落とした物は元の強さのまま。拾いに行く・着替える・渡すの判断（`GearPower`・`EquippedPower`）も半分の値で比べるので、敵にとって同じ強さの物（Leather Armor と Ring Mail など）は拾いに行かない
+- **Orc は最初から Leather Armor を着ている**（素の固さ0＋1＝以前と同じ1）。倒すと落とす
+- **余った装備を仲間に渡す**: `move()` が `doMove()` の前に `shareGear()` を呼び、装備していない武器・鎧を、隣にいる同じ種類の仲間（今の装備より強くなる者）に直接渡す（「X は Y を Z に渡した」。受け取った仲間は `equipBest()`）。床に落とす方式は、渡す側が同じマスで拾い直してしまい渡らなかったのでやめた。渡す相手がいなければ持ったまま
+- `rallyTarget`・`rallyTurns`・`stoneGaze`・`PolyphemusQuest` の新しい項目は後から足した保存項目なので `[OptionalField]`（古いセーブも読める）。保存項目を足すときは同じようにすること
 
 ### 宝石システム（Gem）
 
@@ -252,7 +289,15 @@ roguelike/
 | Polyphemus | `P` | 16 | 6 | 3 | `elist`の`P`列で階ごとに配置数を指定（デフォルトは5階に1体）。Orc/Kobold型の追跡ロジック（距離6以内なら`maze.walk()`で追跡、それ以外はランダム移動） |
 
 - **クエスト「一つ目の巨人を欺け」**: 5階でPolyphemusを視認すると自動発生（`PolyphemusQuest.triggered`）。撃破で完了（討伐のみ、原典のような目つぶし搦め手は未実装）
-- **報酬**: 未定。「後続フロアで使うあると便利な特別アイテム」にする方針だけ決まっており、具体的なアイテムは未実装（`Logic.updatePolyphemusQuest()` にコメントあり）
+- **報酬**: **イーノーのヴェール**（`InoVeil`、graph `"`。原作第5歌で、ポセイドンの嵐の中で海の女神イーノーが授けた）。倒すと「海の女神イーノーが現れ…」と Hero の持ち物に入る（`PolyphemusQuest.veilGiven` で1回だけ）。持っている者は `applyPoseidonWave()` で押されない（渦に自分から入れば落ちる）。落とせば Companion が拾って持つ（`findNearestItem()` の対象）
+- **ほかのキュクロプスたち**（原作第9歌）: `class Polyphemus : Cyclops`。巨人に共通なこと（記号 `P`、装備しない、追いかけ方 `giantStep()`、戦闘ビューの巨人の絵・重い攻撃音・倒れる演出＝`is Cyclops`）は `Cyclops` に置く。Polyphemus は継承にしたので古いセーブの `Polyphemus` 型も読める（`Cyclops` の項目は `[OptionalField]`／`[NonSerialized]`）
+  - ポリュペモスの HP が初めて半分以下になると「ウーティス（誰でもない）にやられた！」と叫び（`PolyphemusQuest.cyclopsCalled`）、`Logic.pickFarCell(8)`（ゴルゴンの首と共通）で Hero から遠い床に `Cyclops` を2体出す（HP12・強さ5・固さ2、地図は橙、戦闘ビューは `CyclopsFig`＝色違いで少し小柄）
+  - `Cyclops.doMove()`: ポリュペモスへ向かい、3マス以内か6ターンで「誰でもない者にやられたなら、神の病だ…」と返事して帰る（ポリュペモスが先に倒れていれば「…ウーティスとやらに関わるのはごめんだ」）。帰るときは Hero から離れ、Hero から6マスより離れたら `entitylist` から消える。駆けつける・帰るときは生き物のいるマスに入らない（体当たりで攻撃しない）
+  - 怒るまでは `isPeaceful`（Companion は敵として扱わず、射線上にいれば魔法を撃たない）。パーティーに攻撃される（`beat()`）と怒り、巨人の追いかけ方で戦う
+- **ポセイドンの怒り**（原作どおり、ポセイドンは直接戦わない）: Polyphemus を倒すと `PolyphemusQuest.poseidonWrath = true`（「海神ポセイドンの怒りを買ってしまった…」）。以後6階にいる間、`Logic.applyPoseidonWave()` が10〜16ターンおきに大波を起こす（`waveCountdown`。1で「西/東の沖から、大きな波の音が近づいてくる…」と予告し、向き `waveFromWest` を決める。0で大波）
+  - 生きている生き物（文字の敵と `@`。Scylla と別フロアの Companion は除く）を波の向きへ最大2マス押す。波の先頭側から順に押し、壁・生き物の手前で止まる。穴（カリュブディス）に入ったらそこで止まり、Hero なら `heroFall()` で7階へ（そのターンは終わる）、ほかの者は直後の `checkPitFalls()` で落ちる
+  - 戦闘ビューは戦闘以外の場面 `CombatKind.Wave`（`CombatLog.AddWave(who, dx)`。波が横切り人物が押される）、効果音 `Sfx.Wave`
+  - 7階でテイレシアスに会ったとき、怒りを買っていれば「海神ポセイドンは、息子ポリュペモスを傷つけられた恨みを忘れていない…」と語る
 
 #### 6階：スキュラとカリュブディスの海峡
 
@@ -281,7 +326,14 @@ roguelike/
 
 - 7階には下り階段がない（最終フロア）。小さな宝石も1〜4階の宝石クエスト専用のため7階では出現しない
 - **クエスト「キルケーの呪いを越えて冥府へ」**: 7階到達で自動発生（`UnderworldQuest.triggered`）。到着時に「ここがキルケーの島…」に続けて、白い花をつけた黒い根の草（モーリュの根）がお守りになることを語る。Hero・Companionのいずれかがテイレシアスに隣接すると完了。報酬はGold+100
+- **エルペーノールの霊**（原作第10〜11歌）: `class Elpenor : Shade`（graph `G`、地図は青白、戦闘ビューは `ElpenorFig`＝少し青い霊）。7階に1体と「エルペーノール」の櫂（`Weapon`、name「櫂」、engraveName `Elpenor.OarName`、強さ1、錆びない。戦闘ビューでは棒として描く）を置く。動かず、攻撃されない（`isNonHostile`）
+  - Hero が隣に来た最初のターンに依頼（「わたしの櫂を見つけて、ここへ持ってきてくれ…」）。毎ターン、隣のパーティーメンバーが櫂を持っていれば受け取り、Gold +50。ほかの Shade は「静まり、消えていった」（ゴルゴンの首から逃げやすくなる）
+  - Companion が櫂を拾うと、自分で届けに行く（`wantedQuestItem`）。Shade のささやきは「エルペーノールが…自分の櫂を探している…」
+- **7階の到達確認**: `isMazeAcceptable()` は7階で Teiresias・Circe・MolyRoot・Elpenor・櫂のすべてに Hero から `maze.walk()` で行けることを確かめ、行けなければ作り直す（以前はテイレシアスが壁に囲まれて行けない地図が数%あった）
 - 物語の流れ: 6階の乗組員がモーリュの根を教える → 7階でモーリュの根を拾う → キルケーが降参してテイレシアスへ案内する → Shade もテイレシアスのことをささやく → テイレシアスに会う
+- **ゴルゴンの首**（`GorgonHead`、graph `M`。ゴルゴン三姉妹は原作に出ないので、原作第11歌の終わりの「ペルセポネがゴルゴンの首を送ってくる」だけを使う）: テイレシアスに会うと `Logic.spawnGorgonHead()` が Hero から歩いて8マス以上離れた床に置く。誰からも攻撃できない（`isNonHostile`）。2ターンに1歩 Hero のほうへ漂い、隣まで来たら止まる。生き物のいるマスには入らない
+  - **視線**（`Logic.updateGorgonGaze()`、7階のみ）: 首から6マス以内で `isSeeThru()` が通るパーティーメンバーは、毎ターン `Entity.stoneGaze` が1ずつ増え（「石になりかけている…（n/3）」）、3で `frozen = 6`・`frozenBy = 首`（「石になった！」）。HP は減らない。見えない所へ逃げると0に戻る。すでに凍っている相手には効かない（凍結の重ねがけで `tick()` が固まらないように）。首は階をまたがないので、`<` で6階へ逃げれば逃げ切れる
+  - 戦闘ビューは `CombatKind.Petrify`（戦闘の種類。目からの視線、3で灰色の石の破片）。石になった者は氷のブロックのかわりに石の膜（`Anim.stone`・`DrawStoneCoat()`）。効果音 `Sfx.Petrify`
 - graph `&` は「唯一の高位存在」向けの記号としてTeiresiasが使用している（Nethack由来）。将来「悪しき神」「魔王」のような敵を追加する場合も同じ記号を共用する想定
 
 ### 戦闘ビュー（画面左 360x401＝地図と同じ高さ）
@@ -333,7 +385,7 @@ roguelike/
 - `Entity` に `isPartyMember`・`isCompanion` フラグあり。敵との `@` 衝突を攻撃にするか入れ替えにするかの判定に使用
 - `Companion` の `pendingMagicEffects`・`magicRnd` は `[NonSerialized]`。デシリアライズ後は `ensureTransients()` で再初期化される
 - `tryMove()` の `else` 分岐はすべての未知グラフ記号を「敵」として攻撃する。新しいエンティティを追加する際は `>` や `<` のように明示的に素通り処理を追加すること
-- 攻撃されてはいけない NPC（クエストの案内役など）は `Entity.isNonHostile` を true にする（Teiresias、降参した Circe）。`tryMove()` の攻撃分岐、Companion の敵選び・魔法を撃つかどうかの判断、魔法が当たったときのダメージ（無効）がこれを見る。`e is Teiresias` のような個別の型判定は増やさないこと
+- 攻撃されてはいけない NPC（クエストの案内役など）は `Entity.isNonHostile` を true にする（Teiresias、降参した Circe、Elpenor）。攻撃はできるが自分からは戦わない相手は `Entity.isPeaceful`（怒る前のほかのキュクロプス。Companion が攻撃しない）。`tryMove()` の攻撃分岐、Companion の敵選び・魔法を撃つかどうかの判断、魔法が当たったときのダメージ（無効）がこれを見る。`e is Teiresias` のような個別の型判定は増やさないこと
 - `Companion` が `tryMove()` で Hobbit のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Hobbit`）
 - 視界は `Logic.addVision()` にまとめられており、`newvision()` から **Heroのみ** 呼ぶ。Companion の視界は合成しない。`isEntitySeeable()` でも Hero の視界のみ判定し、Companion 自身は `isInactive` でなければ常時 `true` を返す
 - 描画時に同一マスに複数エンティティが重なった場合、`Form1.entityPriority()` で優先度を判定し最上位のものだけ表示する（Hero > Companion > 生きている敵 > 死体 > アイテム）

@@ -148,6 +148,7 @@ namespace Maze
                 nonIdentified[i].identify(user);
                 Console.WriteLine("何かがわかった気がする");
                 CombatLog.SetUseEffect(user, UseEffect.Identify, true);
+                effectShown = true;
             }
             else
             {
@@ -167,6 +168,7 @@ namespace Maze
             user.weapon.enchant();
             Console.WriteLine("武器が青白く輝いた");
             CombatLog.SetUseEffect(user, UseEffect.EnchantWeapon, true);
+            effectShown = true;
         }
 
         static public void useEnchantArmor(Entity user)
@@ -180,6 +182,7 @@ namespace Maze
             user.armor.enchant();
             Console.WriteLine("鎧が青白く輝いた");
             CombatLog.SetUseEffect(user, UseEffect.EnchantArmor, true);
+            effectShown = true;
         }
 
         static public void useRustProofWeapon(Entity user)
@@ -193,6 +196,7 @@ namespace Maze
             user.weapon.protect();
             Console.WriteLine("武器が金色に輝いた");
             CombatLog.SetUseEffect(user, UseEffect.ProtectWeapon, true);
+            effectShown = true;
         }
 
         static public void useRustProofArmor(Entity user)
@@ -206,6 +210,7 @@ namespace Maze
             user.armor.protect();
             Console.WriteLine("鎧が金色に輝いた");
             CombatLog.SetUseEffect(user, UseEffect.ProtectArmor, true);
+            effectShown = true;
         }
 
         static public void useSleep(Entity user)
@@ -214,6 +219,7 @@ namespace Maze
             user.frozenBy = null;                           // 眠りでは凍傷を負わない
             Console.WriteLine("眠たい");
             CombatLog.SetUseEffect(user, UseEffect.Sleep, true);
+            effectShown = true;
         }
 
         //
@@ -224,9 +230,19 @@ namespace Maze
             return true;
         }
 
+        // 効果がはっきり出たか（各効果の関数が書き込む）。出たら、その Scroll はその場で識別される（Rogue・NetHack と同じ）。
+        // 「損した気がする」（武器・鎧がなくて何も起きなかった）ときは識別されない
+        static bool effectShown;
+
         public override void use(Entity e)
         {
+            effectShown = false;
             myuse(e);
+            if (effectShown && !isIdentified())
+            {
+                identify(e);
+                Console.WriteLine("（{0} だとわかった）", realname);
+            }
         }
 
         public override void pickup(Entity user)

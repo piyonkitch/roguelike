@@ -134,12 +134,14 @@ namespace Maze
             return null;
         }
 
-        // クエストアイテム（engraveName付き武器）を持っているか確認
-        private Item findQuestItem()
+        // 持っている名前付きの武器（クエストアイテム）を欲しがっている者が、この階にいれば返す
+        private Entity findQuestReceiver(List<Entity> entitylist)
         {
             foreach (Item i in itemlist)
             {
-                if (i.entity is Weapon w && w.engraveName != null) return i;
+                if (!(i.entity is Weapon w) || w.engraveName == null) continue;
+                foreach (Entity e in entitylist)
+                    if (e != this && e.wantedQuestItem == w.engraveName) return e;
             }
             return null;
         }
@@ -162,19 +164,9 @@ namespace Maze
                 return;
             }
 
-            // クエストアイテム配達: Stingを持っていたらBilboへ届ける
-            Item questItem = findQuestItem();
-            if (questItem != null)
+            // クエストアイテム配達: 名前付きの武器を欲しがっている者（Bilbo の Sting、エルペーノールの櫂）へ届ける
             {
-                Hobbit questGiver = null;
-                foreach (Entity e in entitylist)
-                {
-                    if (e is Hobbit h && h.isQuestGiver && !h.questCompleted && h.hit > 0)
-                    {
-                        questGiver = h;
-                        break;
-                    }
-                }
+                Entity questGiver = findQuestReceiver(entitylist);
                 if (questGiver != null)
                 {
                     int distToGiver = Math.Abs(questGiver.xpos - xpos) + Math.Abs(questGiver.ypos - ypos);
@@ -190,7 +182,7 @@ namespace Maze
                     }
                     else
                     {
-                        // 隣接: Hobbitのmove()がStingを受け取る。ここでは待機
+                        // 隣接: 受け取る側（Hobbit・Elpenor）の move() が受け取る。ここでは待機
                         autoEquip(entitylist);
                         return;
                     }
@@ -250,7 +242,8 @@ namespace Maze
                         if (e.hit <= 0) continue;
                         if (e is Hobbit) continue;  // Hobbitは攻撃しない
                         if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                        if (e.isNonHostile) continue; // 戦わない相手（Teiresias・降参した Circe）は攻撃しない
+                        if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                        if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
                         foreach (MagicDir dir in MAGIC_DIRS)
                         {
@@ -273,7 +266,8 @@ namespace Maze
                     if (e.hit <= 0) continue;
                     if (e is Hobbit) continue;  // Hobbitは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                    if (e.isNonHostile) continue; // 戦わない相手（Teiresias・降参した Circe）は攻撃しない
+                    if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
                     string[] moves4 = { "←", "→", "↑", "↓" };
                     foreach (string mv in moves4)
@@ -307,7 +301,8 @@ namespace Maze
                     if (!char.IsLetter(e.graph)) continue;
                     if (e is Hobbit) continue;  // Hobbitは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                    if (e.isNonHostile) continue; // 戦わない相手（Teiresias・降参した Circe）は攻撃しない
+                    if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
                     bool adjacent = (Math.Abs(e.xpos - xpos) == 1 && e.ypos == ypos) ||
                                     (e.xpos == xpos && Math.Abs(e.ypos - ypos) == 1);
                     if (!adjacent) continue;
@@ -379,7 +374,7 @@ namespace Maze
                 if (e.graph != '$' && e.graph != '%' &&
                     e.graph != '!' && e.graph != '?' &&
                     e.graph != ')' && e.graph != '[' &&
-                    e.graph != '*') continue;
+                    e.graph != '*' && e.graph != '"') continue;
                 // % は HP が満タンなら不要（ただしモーリュの根は食料ではないので対象外）
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
@@ -396,14 +391,66 @@ namespace Maze
             return nearest;
         }
 
-        // 拾っても autoEquip() ですぐ捨てる物か: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な物
+        // 拾っても autoEquip() ですぐ捨てる物か: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な物、
+        // 自分ではもう役に立たない Scroll
         private bool wouldDiscard(Entity e)
         {
             if (e is Weapon w)
                 return w.engraveName == null && weapon != null && w.sharpness <= ((Weapon)weapon).sharpness;
             if (e is Armor a)
                 return armor != null && a.hardness <= ((Armor)armor).hardness;
+            if (e is Scroll s) return scrollUseless(s);
             return e.isUsable() && e.isHarmful();
+        }
+
+        // 今の階。Logic.tick() が毎ターン入れる（強化の Scroll を読む時期の判断に使う）
+        internal static int currentFloor;
+        const int ENCHANT_FLOOR = 5;    // 強化・錆止めの Scroll は、この階から（良い武器・鎧が手に入ってから）読む
+
+        // 自分ではもう役に立たない Scroll か（Hero が使えるよう、床に置いていく）
+        private bool scrollUseless(Scroll s)
+        {
+            if (!s.isIdentified()) return false;            // 未識別なら読んで確かめる
+            if (s.isHarmful()) return true;                 // Scroll of Sleep
+            string n = s.name;
+            if (n.Contains("Identify")) return true;        // Potion は拾うとすぐ飲むので、識別する物がない
+            if (n.Contains("Protect Weapon")) return weapon != null && !((Weapon)weapon).needsProtect;
+            if (n.Contains("Protect Armor")) return armor != null && !((Armor)armor).needsProtect;
+            return false;                                   // Enchant は貯めておく
+        }
+
+        // Scroll の使い方（Hero と同じ考え方）:
+        //   未識別なら、近くに敵がいないときに読んで確かめる（効果が出れば識別される）
+        //   Enchant・Protect は貯めておき、ENCHANT_FLOOR 階から今の武器・鎧に使う
+        //   自分ではもう役に立たない物（Sleep・Identify・錆びない装備への Protect）は床に置いていく
+        private void manageScrolls(List<Entity> entitylist)
+        {
+            for (int i = itemlist.Count - 1; i >= 0; i--)
+            {
+                if (!(itemlist[i].entity is Scroll s)) continue;
+                string itemName = itemlist[i].name;
+                if (scrollUseless(s))
+                {
+                    int n = itemlist[i].num;
+                    for (int k = 0; k < n; k++) dropToFloor(s, entitylist);
+                    itemlist.RemoveAt(i);
+                    Console.WriteLine("{0} は {1} を置いていった", name, itemName);
+                    continue;
+                }
+                bool use;
+                if (!s.isIdentified())
+                    use = getNearestEnemy(entitylist) == null;
+                else
+                {
+                    string sn = s.name;
+                    bool late = currentFloor >= ENCHANT_FLOOR;
+                    use = late && ((sn.Contains("Weapon") && weapon != null) || (sn.Contains("Armor") && armor != null));
+                }
+                if (!use) continue;
+                itemlist[i].use(this);
+                if (itemlist[i].num == 0) itemlist.RemoveAt(i);
+                return;     // 1ターンに1枚
+            }
         }
 
         // 視界内で最も近い敵を返す
@@ -418,7 +465,9 @@ namespace Maze
                 if (e.hit <= 0) continue;
                 if (e is Hobbit) continue;  // Hobbitは敵扱いしない
                 if (e is Dwarf) continue;   // Dwarfは敵扱いしない
+                if (e is Ice) continue;     // Ice Jerry は敵扱いしない
                 if (e.isNonHostile) continue; // 戦わない相手（Teiresias・降参した Circe）は敵扱いしない
+                if (e.isPeaceful) continue;   // 自分からは戦わない相手（帰っていくキュクロプス）は敵扱いしない
                 int d = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
                 if (d <= Constant.VISION_DISTANCE && d < minDist) { minDist = d; nearest = e; }
             }
@@ -476,7 +525,7 @@ namespace Maze
                     if (f == this) continue;
                     // 魔法は経路上の誰にでも当たるので、味方と、敵ではない相手（Hobbit・Dwarf・Teiresias・降参した Circe）が
                     // 射線上にいるときは撃たない
-                    bool mustNotHit = f.isPartyMember || ((f is Hobbit || f is Dwarf || f.isNonHostile) && f.hit > 0);
+                    bool mustNotHit = f.isPartyMember || ((f is Hobbit || f is Dwarf || f is Ice || f.isNonHostile || f.isPeaceful) && f.hit > 0);
                     if (!mustNotHit) continue;
                     if (f.xpos == tx && f.ypos == ty) return true;
                 }
@@ -503,6 +552,7 @@ namespace Maze
                     if (!char.IsLetter(e.graph) && !e.isNonHostile) continue;   // 物には当たらない（記号が & の Teiresias は生き物として扱う）
                     // 魔法は経路上の誰にでも当たる（Nethack と同じ。撃つかどうかは hasFriendlyFireFrom() で判断済み）
                     e.beat(this);   // 当てられた相手は攻撃されたとみなす（Ice Jerry・Hobbit などが怒る）
+                    e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
                     if (e.isNonHostile)
                     {
                         // Teiresias・降参した Circe は当たっても倒れない（クエストの案内役を倒してしまわないため）
@@ -618,10 +668,14 @@ namespace Maze
                 }
             }
 
-            // ポーション・スクロール: 識別済みで害があればdrop、それ以外は使用
+            // スクロール: Hero と同じ考え方で使う（manageScrolls()）
+            manageScrolls(entitylist);
+
+            // ポーション: 識別済みで害があればdrop、それ以外は使用
             for (int i = itemlist.Count - 1; i >= 0; i--)
             {
                 if (!itemlist[i].entity.isUsable()) continue;
+                if (itemlist[i].entity is Scroll) continue;
                 string itemName = itemlist[i].name;
                 if (itemlist[i].entity.isHarmful())
                 {
@@ -637,13 +691,5 @@ namespace Maze
             }
         }
 
-        private void dropToFloor(Entity item, List<Entity> entitylist)
-        {
-            Entity dropped = item.Clone();
-            dropped.xpos = xpos;
-            dropped.ypos = ypos;
-            dropped.graph = dropped.graphOrig;
-            entitylist.Add(dropped);
-        }
     }
 }

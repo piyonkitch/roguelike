@@ -51,22 +51,50 @@ namespace Maze
             toughness = 4;
         }
 
+        // 炎が (tx,ty) まで届くか（壁を越えない）。隣は届く。縦か横に2マスなら間のマスが壁でないこと。
+        // 斜め隣なら、角を作る2マスのどちらかが壁でないこと（両方が壁なら角の隙間を抜けられない）
+        bool breathReaches(MazeAlgo maze, int tx, int ty)
+        {
+            int dx = tx - xpos, dy = ty - ypos;
+            int d = Math.Abs(dx) + Math.Abs(dy);
+            if (d <= 1) return true;
+            if (dx == 0 || dy == 0) return !maze.isWall(xpos + dx / 2, ypos + dy / 2);
+            return !maze.isWall(xpos + dx, ypos) || !maze.isWall(xpos, ypos + dy);
+        }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             String dir;
 
-            if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 2)
+            // 炎: 2マス以内（縦横の歩数）で、間に壁のないパーティーメンバー（Hero・Companion）のうち一番近い者に吐く。
+            // 炎は壁を越えない
+            Entity victim = null;
+            int victimDist = int.MaxValue;
+            foreach (Entity e in entitylist)
             {
-                Console.WriteLine("{0} は {1} に炎を吐いた", name, target.name);
-                if (rnd.Next(100) < 50)             // 30%の確率でヒット
+                if (!e.isPartyMember || e.hit <= 0) continue;
+                if (e is Companion c && c.isInactive) continue;
+                int d = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
+                if (d > 2 || !breathReaches(maze, e.xpos, e.ypos)) continue;
+                if (d < victimDist || (d == victimDist && rnd.Next(2) == 0)) { victim = e; victimDist = d; }
+            }
+            if (victim != null)
+            {
+                Console.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
+                if (rnd.Next(100) < 30)             // 30%の確率でヒット
                 {
                     int damage = rnd.Next(2) + 2;
-                    target.hit = target.hit - damage;
-                    CombatLog.Add(this, target, CombatKind.Breath, damage);
+                    victim.hit = victim.hit - damage;
+                    CombatLog.Add(this, victim, CombatKind.Breath, damage);
+                    if (victim.hit <= 0)
+                    {
+                        victim.becomeCorpse();      // 近接攻撃で倒れたときと同じく、死体になり持ち物を落とす
+                        Console.WriteLine("{0} は {1} を倒した", name, victim.name);
+                    }
                 }
                 else
                 {
-                    CombatLog.Add(this, target, CombatKind.Breath, 0);
+                    CombatLog.Add(this, victim, CombatKind.Breath, 0);
                 }
                 return;
             }

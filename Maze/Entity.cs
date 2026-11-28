@@ -63,6 +63,10 @@ namespace Maze
         public Entity charmSource { get; set; } // 魅了元。charmed 中はこのEntityへ向かって強制移動する
         public Entity frozenBy { get; set; }    // 凍らせた者。Ice Jerry に凍らされたときだけ入る（凍っている間の凍傷の判定に使う。眠り・時間停止では空）
         public int polymorphed { get; set; }    // 豚化している残りターン数（キルケーの呪い等）。近接攻撃・魔法が封じられる
+        // 以下は後から足した保存項目。古いセーブを読み込めるよう OptionalField にしている
+        [field: OptionalField] public Entity rallyTarget { get; set; } // 群れる敵: 仲間を攻撃した相手。rallyTurns の間、助けに向かう
+        [field: OptionalField] public int rallyTurns { get; set; }
+        [field: OptionalField] public int stoneGaze { get; set; }      // ゴルゴンの首に見つめられ続けたターン数（3で石になる）
         // パーティ外かつ非可視エンティティのアイテム取得メッセージを抑制するフラグ（一時的）
         [NonSerialized] internal bool suppressConsole;
         public List<Item> itemlist;         // 持ち物リスト
@@ -132,7 +136,8 @@ namespace Maze
                         e.graph == '[' ||           // 鎧
                         e.graph == '!' ||           // ポーション
                         e.graph == '?' ||           // 巻物
-                        e.graph == '*')             // 宝石
+                        e.graph == '*' ||           // 宝石
+                        e.graph == '"')             // イーノーのヴェール
                     {
                         thigsOnGrid.Add(e);
                     }
@@ -165,6 +170,8 @@ namespace Maze
                         //
                         // Companion は Hobbit を攻撃しない（通れないが攻撃もしない）
                         if (this.isCompanion && e is Hobbit) return false;
+                        // Companion は Ice Jerry も攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                        if (this.isCompanion && e is Ice) return false;
                         // 戦わない相手（Teiresias・降参した Circe）は誰からも攻撃されない（クエストの案内役を倒してしまわないため）
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
@@ -175,6 +182,7 @@ namespace Maze
                         if (this.charmed > 0) return false;
 
                         e.beat(this);                   // 攻撃していることを相手に伝える
+                        e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
 
                         // 攻撃をすり抜ける相手（Shade等）には、ダメージ処理を行わず通行不可のまま終える
                         if (e.avoidsAttack(this))
@@ -260,6 +268,8 @@ namespace Maze
                     e.pickup(this);
                     e.graph = ' ';
                 }
+                // 人型の敵は、拾った武器・鎧が今より強ければ装備する
+                if (!this.isPartyMember && this.canEquip && thigsOnGrid.Count > 0) equipBest();
                 this.suppressConsole = false;
             }
 
@@ -284,7 +294,205 @@ namespace Maze
                 return;
             }
             if (polymorphed > 0) polymorphed--;
+            if (!isPartyMember && canEquip) shareGear(maze, entitylist);   // 余った武器・鎧を近くの仲間に渡す
             doMove(maze, entitylist, target);
+        }
+
+        //
+        // 群れる敵（Orc・Kobold・呪われた乗組員）と、人型の敵の装備
+        //
+
+        // 同じ種類で群れて歩き、仲間が攻撃されると助けに来る
+        public virtual bool isPackAnimal { get { return false; } }
+        // 拾った武器・鎧を装備できる（人型の敵）。巨人の Polyphemus などは false
+        public virtual bool canEquip { get { return false; } }
+
+        const int PackCallRange = 6;     // 攻撃されたとき、助けを呼べる距離
+        const int PackRallyTurns = 8;    // 助けに向かい続けるターン数
+        const int PackGatherRange = 8;   // この距離の中にいる仲間のそばへ寄る
+        const int PackKeepClose = 3;     // 仲間からこれ以上離れていたら寄る
+        const int GearSeekRange = 4;     // この距離の中に自分より強い武器・鎧が落ちていれば拾いに行く
+        const int GearShareRange = 3;    // この距離の中の仲間に、余った武器・鎧を渡す
+
+        static int Dist(Entity a, Entity b) { return Math.Abs(a.xpos - b.xpos) + Math.Abs(a.ypos - b.ypos); }
+
+        // 攻撃された。群れる種類なら、周りの同じ種類に攻撃した相手を知らせる
+        public void callPack(Entity attacker, List<Entity> entitylist)
+        {
+            if (!isPackAnimal || attacker == null || attacker.graph == graph) return;
+            foreach (Entity e in entitylist)
+            {
+                if (e == this || e.graph != graph || e.hit <= 0) continue;
+                if (Dist(e, this) > PackCallRange) continue;
+                e.rallyTarget = attacker;
+                e.rallyTurns = PackRallyTurns;
+            }
+        }
+
+        // 群れる敵の次の1歩の方向（"" なら動かない）。chaseDist は Hero を追いかけ始める距離
+        protected string packStep(MazeAlgo maze, List<Entity> entitylist, Entity target, int chaseDist)
+        {
+            string r;
+            // 1. 仲間を攻撃した相手へ向かう
+            if (rallyTurns > 0)
+            {
+                rallyTurns--;
+                if (rallyTarget != null && rallyTarget.isLive() && entitylist.Contains(rallyTarget))
+                {
+                    r = maze.walk(xpos, ypos, rallyTarget.xpos, rallyTarget.ypos);
+                    if (r != "") return r.Substring(0, 1);
+                }
+                else
+                {
+                    rallyTurns = 0;
+                    rallyTarget = null;
+                }
+            }
+            // 2. Hero が近ければ追いかける（今までと同じ）
+            if (Dist(this, target) <= chaseDist)
+            {
+                r = maze.walk(xpos, ypos, target.xpos, target.ypos);
+                return r == "" ? "" : r.Substring(0, 1);
+            }
+            // 3. 自分の装備より強い武器・鎧が近くに落ちていれば拾いに行く（弱い物は拾いに行かない）
+            if (canEquip)
+            {
+                Entity gear = findBetterGear(entitylist);
+                if (gear != null)
+                {
+                    r = maze.walk(xpos, ypos, gear.xpos, gear.ypos);
+                    if (r != "") return r.Substring(0, 1);
+                }
+            }
+            // 4. 余った武器・鎧を欲しがる仲間がいれば、手渡しできるよう隣まで行く
+            if (canEquip)
+            {
+                Item spare;
+                Entity needy = needyAlly(entitylist, out spare);
+                if (needy != null && Dist(needy, this) > 1)
+                {
+                    r = maze.walk(xpos, ypos, needy.xpos, needy.ypos);
+                    if (r != "") return r.Substring(0, 1);
+                }
+            }
+            // 5. 仲間から離れていれば、そばへ寄る
+            Entity ally = null;
+            foreach (Entity e in entitylist)
+            {
+                if (e == this || e.graph != graph || e.hit <= 0) continue;
+                int d = Dist(e, this);
+                if (d > PackGatherRange) continue;
+                if (ally == null || d < Dist(ally, this)) ally = e;
+            }
+            if (ally != null && Dist(ally, this) >= PackKeepClose)
+            {
+                r = maze.walk(xpos, ypos, ally.xpos, ally.ypos);
+                if (r != "") return r.Substring(0, 1);
+            }
+            // 6. それ以外はランダムに歩く
+            return "←→↑↓"[rnd.Next(4)].ToString();
+        }
+
+        // 敵（パーティー以外）は武器・鎧を使いこなせず、強さの半分（切り上げ）しか生かせない。
+        // 鎧を着た敵が固くなりすぎて Hero の攻撃が通らなくなるのを防ぐ（ダメージは「強さ−固さ」なので固さが効きすぎる）。
+        // 落とした物は元の強さのまま（Hero が拾えば全部効く）
+        public static int EnemyGearBonus(int v) { return v <= 0 ? v : (v + 1) / 2; }
+
+        // 敵が装備したときの武器・鎧の強さ（EnemyGearBonus 後）。武器・鎧でなければ -1。
+        // 拾いに行く・着替える・仲間に渡すの判断はこれで比べる（Leather Armor と Ring Mail のように、
+        // 敵にとって同じ強さの物は拾いに行かない。Hero の分を取らないように）
+        static int GearPower(Entity e)
+        {
+            if (e is Weapon w) return EnemyGearBonus(w.sharpness);
+            if (e is Armor a) return EnemyGearBonus(a.hardness);
+            return -1;
+        }
+
+        // 今の装備（同じ種類の物）の強さ（EnemyGearBonus 後）。装備していなければ -1
+        int EquippedPower(Entity gear)
+        {
+            if (gear is Weapon) return weapon != null ? EnemyGearBonus(weapon.sharpness) : -1;
+            if (gear is Armor) return armor != null ? EnemyGearBonus(armor.hardness) : -1;
+            return int.MaxValue;
+        }
+
+        // 近くに落ちている、自分の装備より強い武器・鎧（名前付きのクエストアイテムは除く）
+        Entity findBetterGear(List<Entity> entitylist)
+        {
+            Entity best = null;
+            foreach (Entity e in entitylist)
+            {
+                if (e.graph != ')' && e.graph != '[') continue;   // 床にある武器・鎧だけ（拾われた物は ' '）
+                if (e is Weapon w && w.engraveName != null) continue;
+                if (GearPower(e) <= EquippedPower(e)) continue;
+                if (Dist(e, this) > GearSeekRange) continue;
+                if (best == null || Dist(e, this) < Dist(best, this)) best = e;
+            }
+            return best;
+        }
+
+        // 持ち物の中で、今の装備より強い武器・鎧を構える・着る（捨てない）
+        public void equipBest()
+        {
+            foreach (Item i in itemlist)
+            {
+                Entity e = i.entity;
+                if (e is Weapon w && w.engraveName != null) continue;   // クエストアイテムは装備しない
+                if (e == weapon || e == armor) continue;
+                if (GearPower(e) <= EquippedPower(e)) continue;
+                if (e is Weapon) { e.wield(this); if (!suppressConsole) Console.WriteLine("{0} は {1} を構えた", name, e.name); }
+                else if (e is Armor) { e.wear(this); if (!suppressConsole) Console.WriteLine("{0} は {1} を着た", name, e.name); }
+            }
+        }
+
+        // 装備していない武器・鎧を持っていて、近くの同じ種類の仲間の装備より強ければ、その場に置いて渡す
+        // 床に置くと、置いた本人がその上に立って仲間が拾えなかったり、また拾い直したりするので、
+        // 隣まで近づいて（packStep の 4.）手渡しする
+        void shareGear(MazeAlgo maze, List<Entity> entitylist)
+        {
+            Item spare;
+            Entity ally;
+            while ((ally = needyAlly(entitylist, out spare)) != null && Dist(ally, this) == 1)
+            {
+                itemlist.Remove(spare);
+                ally.itemlist.Add(spare);
+                bool visible = maze.isVisible(xpos, ypos);
+                if (visible) Console.WriteLine("{0} は {1} を {2} に渡した", name, spare.name, ally.name);
+                ally.suppressConsole = !visible;
+                ally.equipBest();
+                ally.suppressConsole = false;
+            }
+        }
+
+        // 装備していない武器・鎧のうち、近く（GearShareRange 以内）の同じ種類の仲間の装備より強い物と、その仲間
+        Entity needyAlly(List<Entity> entitylist, out Item spare)
+        {
+            foreach (Item it in itemlist)
+            {
+                Entity e = it.entity;
+                if (GearPower(e) < 0 || e == weapon || e == armor) continue;
+                if (e is Weapon w && w.engraveName != null) continue;
+                Entity best = null;
+                foreach (Entity a in entitylist)
+                {
+                    if (a == this || a.graph != graph || a.hit <= 0 || !a.canEquip) continue;
+                    if (Dist(a, this) > GearShareRange || GearPower(e) <= a.EquippedPower(e)) continue;
+                    if (best == null || Dist(a, this) < Dist(best, this)) best = a;
+                }
+                if (best != null) { spare = it; return best; }
+            }
+            spare = null;
+            return null;
+        }
+
+        // 持ち物を足元に置く（拾われて ' ' になった物の代わりに、複製を床に置く）
+        protected void dropToFloor(Entity item, List<Entity> entitylist)
+        {
+            Entity dropped = item.Clone();
+            dropped.xpos = xpos;
+            dropped.ypos = ypos;
+            dropped.graph = dropped.graphOrig;
+            entitylist.Add(dropped);
         }
 
         // 魅了状態: 魅了元（charmSource）へ強制的に1マス近づく
@@ -392,13 +600,13 @@ namespace Maze
 
         public int getStrength()
         {
-            if (weapon != null) return (weapon.sharpness + strength);
+            if (weapon != null) return strength + (isPartyMember ? weapon.sharpness : EnemyGearBonus(weapon.sharpness));
             return strength;
         }
 
         public int getToughness()
         {
-            if (armor != null) return (armor.hardness + toughness);
+            if (armor != null) return toughness + (isPartyMember ? armor.hardness : EnemyGearBonus(armor.hardness));
             return toughness;
         }
         
@@ -447,6 +655,17 @@ namespace Maze
 
         // 戦わない相手か（Teiresias、降参したあとの Circe）。誰からも攻撃されず、Companion の AI も敵として扱わない
         public virtual bool isNonHostile { get { return false; } }
+
+        // 自分からは戦わない相手か（ポリュペモスの叫びで来て帰っていくキュクロプス）。isNonHostile と違い攻撃はできる
+        // （攻撃されると怒って戦う）。Companion は敵として扱わず、射線上にいれば魔法を撃たない
+        public virtual bool isPeaceful { get { return false; } }
+
+        // 地図に描く文字の色（Form1.show()）。既定は赤。見分けたい者だけ上書きする（ほかのキュクロプス＝橙、エルペーノール＝青白）
+        public virtual System.Drawing.Color mapColor { get { return System.Drawing.Color.Red; } }
+
+        // クエストで届けてほしい物（名前付きの武器の engraveName）。なければ null。
+        // Bilbo（Sting）・エルペーノール（櫂）が返し、Companion はそれを持っていれば届けに行く
+        public virtual string wantedQuestItem { get { return null; } }
 
         public virtual bool avoidsAttack(Entity attacker) // 攻撃をすり抜けるか（Shade等）
         {

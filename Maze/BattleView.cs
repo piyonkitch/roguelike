@@ -51,6 +51,7 @@ namespace Maze
         Charm,      // Siren の魅了
         Polymorph,  // Circe の豚化
         Frostbite,  // 凍傷（Ice Jerry に凍らされている間に HP が減る。attacker は凍らせた Ice Jerry）
+        Petrify,    // ゴルゴンの首の視線。damage は石化の段階（1・2 は石になりかけ、3 で石になった）
         Meet,       // Teiresias との対面（クエスト完了）
         // ここから下は戦闘以外の場面
         Pickup,     // 物を拾う（死体を食べる・金貨を拾うを含む）
@@ -61,6 +62,7 @@ namespace Maze
         Give,       // Bilbo に Sting を渡す
         Embed,      // 祭壇に宝石を嵌め込む
         GemsComplete, // 4つの祭壇に宝石が揃った
+        Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）
     }
 
     // Potion・Scroll の効果（戦闘ビューの演出の種類）
@@ -134,6 +136,11 @@ namespace Maze
         public static void AddFall(Entity who, int floor, bool charybdis)
         {
             Push(new CombatEvent { attacker = who, kind = CombatKind.Fall, floor = floor, charybdis = charybdis });
+        }
+
+        public static void AddWave(Entity who, int dx)
+        {
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx });
         }
 
         public static void AddDig(Entity dwarf, DigStage stage)
@@ -292,6 +299,8 @@ namespace Maze
                         case CombatKind.Breath: Cue(cues, Sfx.Breath, t0 + 0.3f * D); break;
                         case CombatKind.Freeze: Cue(cues, Sfx.IceFreeze, t0 + 0.3f * D); break;
                         case CombatKind.Frostbite: Cue(cues, Sfx.Frostbite, t0 + 0.5f * D); break;
+                        case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
+                        case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); break;
                         case CombatKind.Charm: Cue(cues, Sfx.SirenSong, t0 + 0.15f * D); break;
                         case CombatKind.Polymorph: Cue(cues, Sfx.CirceWarp, t0 + 0.3f * D); break;
                         case CombatKind.Magic:
@@ -333,7 +342,7 @@ namespace Maze
         {
             swing = null; hit = null;
             Entity e = a.e;
-            if (e is Polyphemus) { swing = Sfx.SwingHeavy; hit = Sfx.GiantSmash; return; }
+            if (e is Cyclops) { swing = Sfx.SwingHeavy; hit = Sfx.GiantSmash; return; }   // Polyphemus も含む
             if (e is Shade) { hit = Sfx.ShadeWhisper; return; }
             if (e is Bat || e is Dragon || e is Scylla) { hit = Sfx.Bite; return; }
             if (e is Acid) { hit = Sfx.AcidSpit; return; }
@@ -508,6 +517,7 @@ namespace Maze
                 case CombatKind.Talk: return 1200f;
                 case CombatKind.Give: return 1000f;
                 case CombatKind.Embed: return 1000f;
+                case CombatKind.Wave: return 900f;
                 default: return 1500f;   // GemsComplete
             }
         }
@@ -546,6 +556,11 @@ namespace Maze
                     lane.actors.Add(s.atk);
                     break;
                 }
+                case CombatKind.Wave:
+                    // 押される向きと反対側に立たせ、そこから押し流す
+                    s.atk = MakeActor(ev.attacker, ev.damage > 0 ? 130 : 230, ev.damage > 0 ? -1 : 1, 0);
+                    lane.actors.Add(s.atk);
+                    break;
                 case CombatKind.Dig:
                     s.atk = MakeActor(ev.attacker, 130, 1, 0);
                     s.def = MakeObject(new WallFig(), 212, -1, null, null);
@@ -745,6 +760,7 @@ namespace Maze
                 case CombatKind.Polymorph: return 0.3f;
                 case CombatKind.Frostbite: return 0.6f;
                 case CombatKind.Freeze: return 0.2f;
+                case CombatKind.Petrify: return 0.25f;
                 default: return 0f;
             }
         }
@@ -760,7 +776,7 @@ namespace Maze
         {
             Anim a = new Anim { time = time + actor.phase, dir = actor.dir };
             bool pendFreeze = false, pendCharm = false, pendPig = false;
-            bool hitFreeze = false, hitCharm = false, hitPig = false;
+            bool hitFreeze = false, hitCharm = false, hitPig = false, hitStone = false;
 
             foreach (Sched s in lane.evs)
             {
@@ -785,6 +801,7 @@ namespace Maze
                     float it = lt - 0.5f * D;
                     bool pending = it < 0;
                     if (kind == CombatKind.Freeze) { if (pending) pendFreeze = true; else hitFreeze = true; }
+                    if (kind == CombatKind.Petrify && s.ev.damage >= 3) { if (pending) pendFreeze = true; else { hitFreeze = true; hitStone = true; } }
                     if (kind == CombatKind.Charm) { if (pending) pendCharm = true; else hitCharm = true; }
                     if (kind == CombatKind.Polymorph) { if (it < 0.2f * D) pendPig = true; else hitPig = true; }
                     if (pending) continue;
@@ -797,7 +814,7 @@ namespace Maze
                     a.recoil = Math.Max(a.recoil, r * amp);
                     m.off -= actor.dir * r * amp * 10f * lane.scale;
 
-                    if (s.ev.damage > 0 && it < 0.3f * D)
+                    if (s.ev.damage > 0 && it < 0.3f * D && kind != CombatKind.Petrify)   // 石化の damage は段階なので光らせない
                     {
                         float fade = 1 - it / (0.3f * D);
                         a.flash = Math.Max(a.flash, fade);
@@ -820,6 +837,7 @@ namespace Maze
             {
                 bool alive = e.hit > 0;
                 a.frozen = alive && ((e.frozen > 0 && !pendFreeze) || hitFreeze);
+                a.stone = a.frozen && (e.frozenBy is GorgonHead || hitStone);   // ゴルゴンの首に石にされた（氷のかわりに石で描く）
                 a.charmed = alive && ((e.charmed > 0 && !pendCharm) || hitCharm);
                 a.pig = (e.polymorphed > 0 && !pendPig) || hitPig;
             }
@@ -921,6 +939,17 @@ namespace Maze
                         a.read = Math.Max(a.read, Hold(lt, 0.02f * D, 0.2f * D, 0.5f * D, 0.7f * D));
                     }
                     if (s.def == actor) a.before = !(ev.success && lt >= 0.5f * D);
+                    break;
+
+                case CombatKind.Wave:
+                    if (s.atk != actor || lt < 0) break;
+                    {
+                        // 波が届いたら（0.25D〜0.75D）よろけながら押し流される
+                        float u = Clamp01((lt - 0.25f * D) / (0.5f * D));
+                        m.off += Math.Sign(ev.damage) * Math.Min(2, Math.Abs(ev.damage)) * 28 * S * Ease(u);
+                        a.recoil = Math.Max(a.recoil, 0.6f * Hold(lt, 0.2f * D, 0.3f * D, 0.6f * D, 0.9f * D));
+                        if (u > 0 && u < 1) m.rot += (float)Math.Sin(u * Math.PI) * 10 * Math.Sign(ev.damage);
+                    }
                     break;
 
                 case CombatKind.GemsComplete:
@@ -1191,6 +1220,32 @@ namespace Maze
                     }
                     break;
 
+                case CombatKind.Petrify:
+                {
+                    // 首の目から、灰緑色の視線が相手へ伸びる。石になるときは灰色の破片が舞う
+                    float u = Clamp01((lt - 0.1f * D) / (0.35f * D));
+                    float al = 1 - Clamp01((lt - 0.7f * D) / (0.3f * D));
+                    if (u > 0 && al > 0)
+                        for (int k = -1; k <= 1; k += 2)
+                        {
+                            PointF eye = new PointF(from.X + perp.X * 4 * k * S, from.Y + perp.Y * 4 * k * S);
+                            using (Pen p = new Pen(Color.FromArgb((int)(200 * al), 190, 230, 150), 2.2f))
+                                g.DrawLine(p, eye, new PointF(eye.X + dx * u, eye.Y + dy * u));
+                        }
+                    if (s.ev.damage >= 3 && it >= 0 && it < 0.6f * D)
+                    {
+                        float k = it / (0.6f * D);
+                        for (int i = 0; i < 8; i++)
+                        {
+                            double ang = i * 0.785 + k * 2;
+                            float r = (10 + 22 * k) * S, sz = 3 * S + 1;
+                            using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * (1 - k)), 150, 150, 145)))
+                                g.FillRectangle(b, to.X + (float)Math.Cos(ang) * r - sz, to.Y + (float)Math.Sin(ang) * r - sz, sz * 2, sz * 2);
+                        }
+                    }
+                    break;
+                }
+
                 case CombatKind.Freeze:
                     for (int i = 0; i < 10; i++)
                     {
@@ -1247,6 +1302,38 @@ namespace Maze
         //
         // 戦闘以外の場面の演出（手に持つ物・飛ぶ物・光・吹き出し・文字）
         //
+        // 大波: 画面の端から端へ、泡立つ波の山が横切る（dir: +1 なら左から右へ）
+        void DrawWave(Graphics g, Lane lane, int dir, float lt, float D, float S, float time)
+        {
+            float u = lt / (0.8f * D);
+            if (u < 0 || u > 1.2f) return;
+            float W = pic.Width, gy = lane.groundY;
+            float crest = dir > 0 ? -80 + u * (W + 160) : W + 80 - u * (W + 160);
+            float h = 95 * S, back = 140 * S;
+            float fade = u > 1 ? 1 - (u - 1) / 0.2f : 1;
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                // 波の山（進む側が切り立ち、後ろへなだらかに）
+                float x0 = crest - dir * back, x1 = crest + dir * 18 * S;
+                path.AddLine(x0, gy, x0, gy - h * 0.25f);
+                path.AddBezier(x0, gy - h * 0.25f, crest - dir * back * 0.5f, gy - h * 0.6f, crest - dir * 20 * S, gy - h * 1.05f, crest, gy - h);
+                path.AddBezier(crest, gy - h, crest + dir * 22 * S, gy - h * 0.95f, crest + dir * 10 * S, gy - h * 0.45f, x1, gy);
+                path.CloseFigure();
+                using (Brush b = new SolidBrush(Color.FromArgb((int)(170 * fade), 40, 110, 175))) g.FillPath(b, path);
+                using (Pen p = new Pen(Color.FromArgb((int)(230 * fade), 220, 240, 255), 2.5f)) g.DrawPath(p, path);
+            }
+            // しぶき
+            Random r = new Random(7);
+            for (int i = 0; i < 14; i++)
+            {
+                float k = (float)r.NextDouble();
+                float x = crest - dir * k * back * 0.8f + (float)Math.Sin(time * 9 + i) * 4;
+                float y = gy - h * (0.7f + 0.5f * (float)r.NextDouble()) * (1 - k * 0.6f);
+                float rr = (2 + 3 * (float)r.NextDouble()) * S + 1;
+                using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * fade), 235, 245, 255))) g.FillEllipse(b, x - rr, y - rr, rr * 2, rr * 2);
+            }
+        }
+
         void DrawSoloEffect(Graphics g, Lane lane, Sched s, float t, float time, Dictionary<Actor, Anim> anims, Dictionary<Actor, Motion> motions)
         {
             float lt = t - s.start, D = s.dur;
@@ -1289,6 +1376,11 @@ namespace Maze
 
                 case CombatKind.Dig:
                     DrawDig(g, lane, s, lt, fs);
+                    break;
+
+                case CombatKind.Wave:
+                    DrawWave(g, lane, Math.Sign(ev.damage), lt, D, S, time);
+                    DrawRising(g, "大波！", Color.FromArgb(150, 210, 255), head, lt - 0.3f * D, fs);
                     break;
 
                 case CombatKind.Talk:
@@ -1742,6 +1834,10 @@ namespace Maze
                 case CombatKind.Charm: text = "魅了！"; c = Color.HotPink; break;
                 case CombatKind.Polymorph: text = "豚化！"; c = Color.Pink; break;
                 case CombatKind.Frostbite: text = "凍傷 -" + ev.damage; c = Color.LightSkyBlue; break;
+                case CombatKind.Petrify:
+                    text = ev.damage >= 3 ? "石になった！" : "石化 " + ev.damage + "/3";
+                    c = ev.damage >= 3 ? Color.Silver : Color.FromArgb(200, 230, 170);
+                    break;
                 case CombatKind.Meet: text = "予言者テイレシアス"; c = Color.Gold; break;
                 default: text = null; c = Color.White; break;
             }
@@ -1770,12 +1866,12 @@ namespace Maze
                 {
                     if (!CombatLog.IsCombat(s.ev.kind)) continue;
                     float lt = t - s.start, it = lt - 0.5f * s.dur;
-                    bool heavy = s.atk.e is Polyphemus || (s.atk.e is Dragon && s.ev.kind == CombatKind.Breath);
+                    bool heavy = s.atk.e is Cyclops || (s.atk.e is Dragon && s.ev.kind == CombatKind.Breath);
                     if (heavy && s.ev.damage > 0 && it >= 0 && it < 0.4f * s.dur)
                         y += (float)Math.Sin(it * 0.9f) * 5f * (1 - it / (0.4f * s.dur)) * lane.scale;
                     // 巨体が倒れた地響き
                     float kt = lt - s.dur - FallMs;
-                    if (s.ev.killed && (s.def.e is Polyphemus || s.def.e is Dragon) && kt >= 0 && kt < 200)
+                    if (s.ev.killed && (s.def.e is Cyclops || s.def.e is Dragon) && kt >= 0 && kt < 200)
                         y += (float)Math.Sin(kt * 0.9f) * 4f * (1 - kt / 200f);
                 }
             return new PointF(0, y);

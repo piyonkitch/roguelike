@@ -44,6 +44,7 @@ namespace Maze
         {
             Figure f = null;
             if (e is MolyRoot) f = new MolyFig();
+            else if (e is InoVeil) f = new VeilFig();
             else if (e is Potion p) f = new PotionFig(PotionColor(p.appearance));
             else if (e is Scroll s) f = new ScrollFig(s.label);
             else if (e is Gem gm) f = new GemFig(gm.DisplayColor, gm.isLarge);
@@ -59,13 +60,13 @@ namespace Maze
         // 床に落ちていて拾えるもの（死体・モーリュの根を含む）
         public static bool IsPickable(Entity e)
         {
-            return "$%!?)[*".IndexOf(e.graph) >= 0;
+            return "$%!?)[*\"".IndexOf(e.graph) >= 0;
         }
 
         // 生き物の死体（表示記号が % に変わった、HP 0 の生き物）
         public static bool IsCorpse(Entity e)
         {
-            return e.hit <= 0 && !(e is MolyRoot) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
+            return e.hit <= 0 && !(e is MolyRoot) && !(e is InoVeil) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
                 && !(e is Potion) && !(e is Scroll) && !(e is Gem) && !(e is Altar);
         }
 
@@ -372,6 +373,34 @@ namespace Maze
     }
 
     // モーリュの根: 黒い根に乳白色の花（『オデュッセイア』第10歌）
+    // イーノーのヴェール: ゆるやかに波打つ、白く透ける布
+    class VeilFig : Figure
+    {
+        public VeilFig() { height = 0.3f; }
+        public override float Top { get { return -26f; } }
+        public override float CenterY { get { return -12f; } }
+        public override float HalfWidth { get { return 14f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            float t = a.time * 2.2f;
+            PointF[] top = new PointF[7], bottom = new PointF[7];
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -13 + i * 26f / 6f;
+                top[i] = new PointF(x, -22 + (float)Math.Sin(t + i * 0.9f) * 2.5f);
+                bottom[i] = new PointF(x, -2 + (float)Math.Sin(t + i * 0.9f + 1.2f) * 1.5f);
+            }
+            PointF[] cloth = new PointF[14];
+            for (int i = 0; i < 7; i++) { cloth[i] = top[i]; cloth[13 - i] = bottom[i]; }
+            using (Brush b = new SolidBrush(Color.FromArgb((int)(150 * a.alpha), 235, 245, 255))) g.FillPolygon(b, cloth);
+            Color edge = Tone(Color.FromArgb(150, 200, 235), a);
+            for (int i = 0; i < 6; i++) Line(g, edge, 1.2f, top[i], top[i + 1]);
+            // 布のひだ
+            for (int i = 1; i < 6; i += 2) Line(g, Tone(Color.FromArgb(200, 225, 245), a), 0.8f, top[i], bottom[i]);
+        }
+    }
+
     class MolyFig : Figure
     {
         public MolyFig() { height = 0.3f; }

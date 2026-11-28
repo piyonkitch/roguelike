@@ -80,6 +80,8 @@ namespace Maze
             return false;
         }
 
+        public override bool canEquip { get { return true; } }       // 人型なので、拾った武器・鎧を装備できる
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             // 2ターンに1回だけ行動

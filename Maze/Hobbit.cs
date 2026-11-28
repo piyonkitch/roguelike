@@ -93,6 +93,11 @@ namespace Maze
             CombatLog.AddGive(carrier, this, stingItem.entity, QUEST_GOLD);
         }
 
+        public override bool canEquip { get { return true; } }       // 人型なので、拾った武器・鎧を装備できる
+
+        // Bilbo は Sting を受け取るまで Sting を欲しがる（Companion が届けに来る）
+        public override string wantedQuestItem { get { return isQuestGiver && !questCompleted && hit > 0 ? QUEST_ITEM_NAME : null; } }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             // クエストギバーのSting受け取りチェック（Heroの位置によらず毎ターン実行）

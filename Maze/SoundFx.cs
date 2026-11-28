@@ -44,6 +44,7 @@ namespace Maze
         CritRing, Deflect, Barrier, PassWhoosh,                 // クリティカル・はじかれた・結界・すり抜け
         Bite, Breath, AcidSpit, IceFreeze, SirenSong, CirceWarp, GiantSmash, ShadeWhisper,   // 敵の攻撃
         Frostbite,                                              // 凍傷（凍結の音を小さめに）
+        Wave, Petrify,                                          // ポセイドンの大波、ゴルゴンの首の石化
         Coin, Potion, Scroll,                                   // 拾う（金貨・ポーション・巻物）
     }
 
@@ -169,6 +170,14 @@ namespace Maze
                 case Sfx.AcidSpit: return Bubbles(r, 0.32f);
                 case Sfx.IceFreeze: return Add(Sparkle(r, 0.45f, 9, 3000, 6500, 0.3f), NoiseBurst(r, 0.45f, 0.2f, 6000, 0.08f));
                 case Sfx.Frostbite: return Gain(Get(Sfx.IceFreeze), 0.5f);
+                // 大波: うねりが近づいて（低いノイズが大きくなる）、砕ける（ざばーん）
+                case Sfx.Wave:
+                    return Add(Whoosh(r, 0.9f, 250, 900, 0.45f),
+                               Delay(Add(NoiseBurst(r, 0.65f, 0.25f, 2500, 0.55f), Thump(0.65f, 80, 45, 0.2f, 0.5f)), 0.3f, 0.95f));
+                // 石化: 石がきしんで、ぴしっとひびが入る
+                case Sfx.Petrify:
+                    return Add(NoiseBurst(r, 0.55f, 0.25f, 350, 0.45f), Thump(0.55f, 130, 70, 0.12f, 0.35f),
+                               Delay(Click(r, 0.12f, 0.004f, 0.5f), 0.32f, 0.55f));
                 case Sfx.SirenSong: return Melody(new[] { 659.3f, 784f, 987.8f, 1318.5f }, 0.11f);
                 case Sfx.CirceWarp: return Warp(0.45f);
                 case Sfx.GiantSmash: return Add(Thump(0.6f, 90, 35, 0.35f, 0.95f), NoiseBurst(r, 0.6f, 0.15f, 500, 0.6f), Thump(0.6f, 50, 45, 0.3f, 0.4f));

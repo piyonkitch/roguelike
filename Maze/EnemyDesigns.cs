@@ -54,11 +54,14 @@ namespace Maze
             else if (e is Dragon) f = new DragonFig();
             else if (e is Siren) f = new SirenFig();
             else if (e is Polyphemus) f = new PolyphemusFig();
+            else if (e is Cyclops) f = new CyclopsFig();
             else if (e is CursedSailor) f = new CursedSailorFig();
             else if (e is Scylla) f = new ScyllaFig();
             else if (e is Circe) f = new CirceFig();
+            else if (e is Elpenor) f = new ElpenorFig();
             else if (e is Shade) f = new ShadeFig();
             else if (e is Teiresias) f = new TeiresiasFig();
+            else if (e is GorgonHead) f = new GorgonHeadFig();
             else f = new GenericFig();
             f.entity = e;
             return f;
@@ -73,22 +76,7 @@ namespace Maze
     {
         public override PointF Mouth { get { return new PointF(34f * height, -74f * height); } }
 
-        protected override void DrawTorso(Graphics g, Rig r, Anim a, Color c, float w)
-        {
-            if (entity != null && entity.armor != null && !a.pig)
-            {
-                // 鎧: 胴を太く、胸当てと肩当て
-                Line(g, c, w * 2.0f, r.hip, r.neckTop);
-                Line(g, Tone(Color.FromArgb(170, 175, 185), a), w * 1.1f, Mid(r.hip, r.neckTop, 0.35f), Mid(r.hip, r.neckTop, 0.9f));
-                Poly(g, Tone(Color.FromArgb(150, 155, 165), a),
-                    new PointF(r.shoulder.X - 5, r.shoulder.Y + 1), new PointF(r.shoulder.X + 6, r.shoulder.Y - 1),
-                    new PointF(r.shoulder.X + 3, r.shoulder.Y + 7));
-            }
-            else
-            {
-                Line(g, c, w, r.hip, r.neckTop);
-            }
-        }
+        // 鎧は Humanoid.DrawArmor()（敵と共通）で描く
     }
 
     class HeroFig : PartyFig
@@ -251,6 +239,59 @@ namespace Maze
                 for (int i = 0; i < 3; i++)
                     Circle(g, Tone(Color.FromArgb(200, 180, 240, 60), a), new PointF(w + 6 + a.strike * 30 + i * 7, -h * 0.5f - i * 4 + a.strike * 8), 3f - i * 0.5f);
             }
+        }
+    }
+
+    // ゴルゴンの首: 宙に浮かぶ青白い首。髪は蛇、目は黄色く光る（石化の視線）
+    class GorgonHeadFig : Figure
+    {
+        public GorgonHeadFig() { height = 0.7f; }
+        public override float Top { get { return -86f; } }
+        public override float CenterY { get { return -52f; } }
+        public override float HalfWidth { get { return 30f; } }
+        public override PointF Mouth { get { return new PointF(10f, -56f); } }   // 視線の出どころ（目）
+        protected override bool CustomDeath { get { return true; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            float bob = (float)Math.Sin(a.time * 2.2f) * 4f;
+            PointF h = new PointF(0, -50 + bob);
+            float R = 17f;
+            // 下に落ちる影の霧
+            using (Brush b = new SolidBrush(Tone(Color.FromArgb(70, 90, 110, 90), a))) g.FillEllipse(b, -20, -6, 40, 8);
+            // 蛇の髪（頭の周りでうねる）
+            for (int i = 0; i < 9; i++)
+            {
+                double baseAng = Math.PI * (0.95 + i * 0.13);
+                PointF root = new PointF(h.X + (float)Math.Cos(baseAng) * R * 0.9f, h.Y + (float)Math.Sin(baseAng) * R * 0.9f);
+                PointF[] pts = new PointF[6];
+                for (int k = 0; k < pts.Length; k++)
+                {
+                    float d = 4 + k * 4.2f;
+                    float wv = (float)Math.Sin(a.time * 5 + i * 1.3f + k * 0.9f) * 3.5f;
+                    pts[k] = new PointF(root.X + (float)Math.Cos(baseAng) * d + (float)-Math.Sin(baseAng) * wv,
+                                        root.Y + (float)Math.Sin(baseAng) * d + (float)Math.Cos(baseAng) * wv);
+                }
+                using (Pen p = MakePen(Tone(Color.FromArgb(60, 120, 60), a), 3f)) g.DrawCurve(p, pts);
+                Circle(g, Tone(Color.FromArgb(80, 150, 70), a), pts[pts.Length - 1], 2.6f);
+                Circle(g, Tone(Color.FromArgb(220, 40, 40), a), pts[pts.Length - 1], 0.9f);
+            }
+            // 顔
+            Circle(g, Tone(Color.FromArgb(170, 200, 170), a), h, R);
+            using (Pen p = MakePen(Tone(Color.FromArgb(70, 100, 70), a), 1.8f)) g.DrawEllipse(p, h.X - R, h.Y - R, R * 2, R * 2);
+            // 光る目（にらむとき強く光る）
+            float glow = 0.5f + 0.5f * Math.Max(a.windup, a.strike);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                PointF eye = new PointF(h.X + 6 + k * 5.5f, h.Y - 3);
+                using (Brush b = new SolidBrush(Tone(Color.FromArgb((int)(120 * glow), 255, 240, 120), a))) g.FillEllipse(b, eye.X - 5, eye.Y - 4, 10, 8);
+                Circle(g, Tone(Color.FromArgb(255, 230, 60), a), eye, 2.4f);
+                Circle(g, Tone(Color.Black, a), eye, 0.9f);
+            }
+            // 口（牙）
+            Line(g, Tone(Color.FromArgb(60, 40, 40), a), 1.8f, new PointF(h.X + 1, h.Y + 8), new PointF(h.X + 11, h.Y + 8));
+            Line(g, Tone(Color.WhiteSmoke, a), 1.4f, new PointF(h.X + 3, h.Y + 8), new PointF(h.X + 4, h.Y + 11));
+            Line(g, Tone(Color.WhiteSmoke, a), 1.4f, new PointF(h.X + 9, h.Y + 8), new PointF(h.X + 8, h.Y + 11));
         }
     }
 
@@ -513,6 +554,12 @@ namespace Maze
         }
     }
 
+    // ほかのキュクロプス: ポリュペモスの色違い（灰色がかった青緑の肌）で、少し小柄
+    class CyclopsFig : PolyphemusFig
+    {
+        public CyclopsFig() { height = 1.8f; color = Color.FromArgb(120, 150, 140); }
+    }
+
     class PolyphemusFig : Humanoid
     {
         public PolyphemusFig()
@@ -768,6 +815,12 @@ namespace Maze
             // 閉じた目
             Line(g, Tone(Color.FromArgb(90, 70, 60), a), 1.5f, new PointF(h.X + R * 0.25f, h.Y - R * 0.15f), new PointF(h.X + R * 0.75f, h.Y - R * 0.1f));
         }
+    }
+
+    // エルペーノールの霊: Shade と同じ姿で、少し青い
+    class ElpenorFig : ShadeFig
+    {
+        public ElpenorFig() { color = Color.FromArgb(185, 210, 245); }
     }
 
     class ShadeFig : Humanoid

@@ -73,6 +73,13 @@ namespace Maze
     {
         public bool triggered;
         public bool completed;
+        // ポリュペモスを倒すと、父の海神ポセイドンの怒りを買う（原作『オデュッセイア』第9歌）。6階に大波が来るようになる
+        // 後から足した保存項目なので OptionalField（古いセーブも読める）
+        [OptionalField] public bool poseidonWrath;
+        [OptionalField] public int waveCountdown;    // 次の大波までのターン数（1 で予告、0 で大波）
+        [OptionalField] public bool waveFromWest;    // 予告した大波の向き（西から来れば東へ押す）
+        [OptionalField] public bool veilGiven;       // ポリュペモスを倒した報酬のイーノーのヴェールを渡した
+        [OptionalField] public bool cyclopsCalled;   // ポリュペモスが叫んで、ほかのキュクロプスを呼んだ
     }
 
     // 海峡越えクエスト進捗：6階でスキュラかカリュブディスの危険を乗り越えて7階へ渡る
@@ -168,6 +175,17 @@ namespace Maze
                 if (e is Gem g && g.isLarge)
                 {
                     if (maze.walk(hero.xpos, hero.ypos, e.xpos, e.ypos) == "") return false;
+                }
+            }
+            // 7階のクエストに関わる者・物（テイレシアス・キルケー・モーリュの根・エルペーノール・櫂）は
+            // Hero から行けなければならない（行けないと最後のクエストを終えられない）
+            if (floor == 7)
+            {
+                foreach (Entity e in entitylist)
+                {
+                    bool needed = e is Teiresias || e is Circe || e is MolyRoot || e is Elpenor ||
+                                  (e is Weapon w && w.engraveName == Elpenor.OarName);
+                    if (needed && maze.walk(hero.xpos, hero.ypos, e.xpos, e.ypos) == "") return false;
                 }
             }
             // Polyphemus はクエスト撃破対象のため Hero から到達可能でなければならない
@@ -618,6 +636,15 @@ namespace Maze
                 }
                 entitylist.Add(new Teiresias(maze));
                 System.Threading.Thread.Sleep(20);
+                // エルペーノールの霊と、届けてほしいと頼まれる櫂（名前付きの武器。弱い）
+                entitylist.Add(new Elpenor(maze));
+                System.Threading.Thread.Sleep(20);
+                Weapon oar = new Weapon(maze, 2);   // 木の櫂なので錆びない（2階の武器を元にすると錆びない）
+                oar.name = "櫂";
+                oar.engraveName = Elpenor.OarName;
+                oar.sharpness = 1;
+                entitylist.Add(oar);
+                System.Threading.Thread.Sleep(20);
             }
 
             // Armor
@@ -626,14 +653,17 @@ namespace Maze
                 entitylist.Add(new Armor(maze, floor));
                 System.Threading.Thread.Sleep(20);
             }
-            // Stair
+            // Stair: Hero から行ける場所が出るまで置き直し、行ける階段だけを足す
+            // （以前は行けなかった階段も entitylist に残り、壁に囲まれた余分な > ができていた）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf(">"), 1)); i++)
             {
+                Stair stair;
                 do
                 {
-                    entitylist.Add(new Stair(maze));
+                    stair = new Stair(maze);
                     System.Threading.Thread.Sleep(20);
-                } while (maze.walk(hero.xpos, hero.ypos, entitylist.Last().xpos, entitylist.Last().ypos) == "");
+                } while (maze.walk(hero.xpos, hero.ypos, stair.xpos, stair.ypos) == "");
+                entitylist.Add(stair);
             }
 
             // 宝石: フロア2-4に大きな原石（フロア1には登場しない）、小さな宝石2個
@@ -941,6 +971,7 @@ namespace Maze
             do
             {                    // hero.frozen が > 0、または hero.charmed が > 0 なら繰り返す
                 if (hero.polymorphed > 0) hero.polymorphed--;
+                Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
 
                 foreach (Entity e in entitylist.ToList())  // ToList() でスナップショットを作りループ中の変更を許容
                 {
@@ -976,6 +1007,9 @@ namespace Maze
                     entitylist.Add(e);
                 }
 
+                // ポセイドンの怒りの大波（6階）。Hero が渦に押し流されたら落ちて、このターンを終える
+                if (applyPoseidonWave()) return;
+
                 // Hero以外の穴落下チェック
                 checkPitFalls();
 
@@ -989,6 +1023,7 @@ namespace Maze
                 updatePolyphemusQuest();
                 updateStraitQuest();
                 updateUnderworldQuest();
+                updateGorgonGaze();
 
                 // 視界を更新
                 newvision();
@@ -1102,11 +1137,38 @@ namespace Maze
                 Console.WriteLine("一つ目の巨人ポリュペモスが目の前に現れた！");
             }
 
+            // HP が半分以下になると、仲間のキュクロプスを呼んで叫ぶ（原作第9歌）
+            if (!polyphemusQuest.cyclopsCalled && poly.hit > 0 && poly.hit <= poly.hitmax / 2)
+            {
+                polyphemusQuest.cyclopsCalled = true;
+                string shout = "ウーティス（誰でもない）にやられた！ 仲間たち、来てくれ！";
+                Console.WriteLine("ポリュペモスが仲間を呼んで叫んだ！");
+                Console.WriteLine("Polyphemus：「{0}」", shout);
+                CombatLog.AddTalk(poly, hero, shout);
+                int called = 0;
+                for (int i = 0; i < 2; i++)
+                {
+                    int[] pos = pickFarCell(8);
+                    if (pos == null) break;
+                    entitylist.Add(new Cyclops(maze) { xpos = pos[0], ypos = pos[1] });
+                    called++;
+                }
+                if (called > 0) Console.WriteLine("遠くから、ほかのキュクロプスたちの足音が近づいてくる…");
+            }
+
             if (polyphemusQuest.triggered && poly.hit <= 0)
             {
                 polyphemusQuest.completed = true;
                 Console.WriteLine("★ ポリュペモスを打ち倒した！ クエスト達成！ ★");
-                // 報酬（あると便利な特別アイテム）は後続フロアの内容と合わせて後日決定する
+                polyphemusQuest.poseidonWrath = true;
+                Console.WriteLine("ポリュペモスの父、海神ポセイドンの怒りを買ってしまった…");
+                // 報酬: イーノーのヴェール（原作第5歌。ポセイドンの嵐の中で海の女神イーノーが授けた）。大波に流されなくなる
+                if (!polyphemusQuest.veilGiven)
+                {
+                    polyphemusQuest.veilGiven = true;
+                    hero.itemlist.Add(new Item(new InoVeil(maze) { graph = ' ' }));
+                    Console.WriteLine("海の女神イーノーが現れ、波から身を守るヴェールを授けてくれた（イーノーのヴェール）");
+                }
             }
         }
 
@@ -1134,6 +1196,121 @@ namespace Maze
         }
 
         // 7階の冥府探訪クエストの進捗を確認する（Hero・Companionどちらがテイレシアスに隣接しても達成）
+        // ポセイドンの怒りの大波（6階）。10〜16ターンおきに、1ターン前に予告してから、
+        // 生き物を波の向きへ最大2マス押す。Hero が穴（カリュブディス）に押し流されたら落として true を返す
+        private readonly Random waveRnd = new Random();
+        private bool applyPoseidonWave()
+        {
+            PolyphemusQuest q = polyphemusQuest;
+            if (!q.poseidonWrath || floor != 6) return false;
+            if (q.waveCountdown <= 0) { q.waveCountdown = waveRnd.Next(10, 17); return false; }
+            q.waveCountdown--;
+            if (q.waveCountdown == 1)
+            {
+                q.waveFromWest = waveRnd.Next(2) == 0;
+                Console.WriteLine("{0}の沖から、大きな波の音が近づいてくる…", q.waveFromWest ? "西" : "東");
+                return false;
+            }
+            if (q.waveCountdown > 0) return false;
+
+            int dx = q.waveFromWest ? 1 : -1;
+            Console.WriteLine("ポセイドンの怒りの大波が押し寄せた！");
+            // 波の先頭側から順に押す（前の者に押し返されて止まらないように）。スキュラは岩場に根を張っていて動かない
+            List<Entity> movers = entitylist.Where(e => e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@') &&
+                                                        !(e is Scylla) && !(e is Companion c && c.isInactive))
+                                            .OrderBy(e => -dx * e.xpos).ToList();
+            foreach (Entity e in movers)
+            {
+                if (e.itemlist.Any(i => i.entity is InoVeil))
+                {
+                    if (e.isPartyMember || isEntitySeeable(e)) Console.WriteLine("{0} はイーノーのヴェールに守られ、波に流されなかった", e.name);
+                    continue;
+                }
+                int moved = 0;
+                for (int k = 0; k < 2; k++)
+                {
+                    int nx = e.xpos + dx;
+                    if (nx < 0 || nx >= Constant.NGRID || maze.isWall(nx, e.ypos)) break;
+                    if (entitylist.Any(o => o != e && o.hit > 0 && o.xpos == nx && o.ypos == e.ypos &&
+                                            (char.IsLetter(o.graph) || o.graph == '@'))) break;
+                    e.xpos = nx;
+                    moved++;
+                    if (maze.isPit(e.xpos, e.ypos)) break;   // 渦に入ったら、そこで落ちる
+                }
+                if (moved > 0 && (e.isPartyMember || isEntitySeeable(e))) CombatLog.AddWave(e, dx * moved);
+            }
+            if (maze.isPit(hero.xpos, hero.ypos))
+            {
+                heroFall();
+                return true;
+            }
+            return false;
+        }
+
+        // Hero から歩いて minWalk 歩以上離れた、何も置かれていない床（穴でない）をランダムに選ぶ。
+        // なければ一番遠いマス、どこへも行けなければ null（ゴルゴンの首・ほかのキュクロプスを出す場所）
+        private int[] pickFarCell(int minWalk)
+        {
+            List<int[]> far = new List<int[]>();
+            int[] farthest = null;
+            int farthestLen = 0;
+            for (int y = 0; y < Constant.NGRID; y++)
+                for (int x = 0; x < Constant.NGRID; x++)
+                {
+                    if (maze.isWall(x, y) || maze.isPit(x, y)) continue;
+                    if (entitylist.Any(e => e.xpos == x && e.ypos == y && e.graph != ' ')) continue;
+                    string route = maze.walk(x, y, hero.xpos, hero.ypos);
+                    if (route == "") continue;
+                    if (route.Length >= minWalk) far.Add(new[] { x, y });
+                    if (route.Length > farthestLen) { farthestLen = route.Length; farthest = new[] { x, y }; }
+                }
+            return far.Count > 0 ? far[waveRnd.Next(far.Count)] : farthest;
+        }
+
+        // テイレシアスに会ったあと、冥府の奥からゴルゴンの首が送られてくる（原作『オデュッセイア』第11歌の終わり）
+        private void spawnGorgonHead()
+        {
+            if (entitylist.Any(e => e is GorgonHead)) return;
+            int[] pos = pickFarCell(8);
+            if (pos == null) return;
+            GorgonHead head = new GorgonHead(maze) { xpos = pos[0], ypos = pos[1] };
+            entitylist.Add(head);
+            Console.WriteLine("冥府の奥から、ペルセポネがゴルゴンの首を送ってきた！ 見つめられると石になる。逃げろ…");
+        }
+
+        // ゴルゴンの首の視線: 首から見えている（6マス以内・壁にさえぎられない）パーティーメンバーは、
+        // 毎ターン石化が進み、3ターン続くと6ターン動けなくなる。見えない所へ逃げると数え直し。
+        // すでに凍っている（石になっている）相手には効かない（凍結の重ねがけで固まらないように）
+        const int GorgonGazeRange = 6;
+        const int GorgonStoneTurns = 6;
+        private void updateGorgonGaze()
+        {
+            if (floor != 7) return;
+            GorgonHead head = entitylist.OfType<GorgonHead>().FirstOrDefault();
+            if (head == null) return;
+            foreach (Entity p in entitylist.Where(e => e.isPartyMember && e.hit > 0).ToList())
+            {
+                if (p is Companion c && c.isInactive) continue;
+                bool seen = Math.Abs(p.xpos - head.xpos) + Math.Abs(p.ypos - head.ypos) <= GorgonGazeRange &&
+                            isSeeThru(head.xpos, head.ypos, p.xpos, p.ypos);
+                if (!seen || p.frozen > 0) { p.stoneGaze = 0; continue; }
+                p.stoneGaze++;
+                if (p.stoneGaze < 3)
+                {
+                    Console.WriteLine("{0} の体が石になりかけている…（{1}/3）", p.name, p.stoneGaze);
+                    CombatLog.Add(head, p, CombatKind.Petrify, p.stoneGaze);
+                }
+                else
+                {
+                    p.frozen = GorgonStoneTurns;
+                    p.frozenBy = head;
+                    p.stoneGaze = 0;
+                    Console.WriteLine("{0} は石になった！", p.name);
+                    CombatLog.Add(head, p, CombatKind.Petrify, 3);
+                }
+            }
+        }
+
         private void updateUnderworldQuest()
         {
             if (underworldQuest.completed) return;
@@ -1161,6 +1338,14 @@ namespace Maze
                     Math.Abs(c.xpos - sage.xpos) + Math.Abs(c.ypos - sage.ypos) <= 1);
                 CombatLog.Add(sage, visitor, CombatKind.Meet, 0);
                 hero.gold += 100;
+                if (polyphemusQuest.poseidonWrath)
+                {
+                    // 原作でテイレシアスは、ポセイドンが息子の目をつぶされた恨みを忘れていないと告げる
+                    string word = "海神ポセイドンは、息子ポリュペモスを傷つけられた恨みを忘れていない。海の上では気をつけよ";
+                    Console.WriteLine("Teiresias: 「{0}」", word);
+                    CombatLog.AddTalk(sage, visitor, word);
+                }
+                spawnGorgonHead();
             }
         }
 
@@ -1271,6 +1456,21 @@ namespace Maze
             // 現フロアを保存
             saveCurrentFloor(hero.xpos, hero.ypos);
             floor--;
+
+            // 一つ上の階がまだ無い（Debug のワープで飛ばした階）なら、ここで作って > の上に立つ
+            if (!savedFloors.ContainsKey(floor))
+            {
+                generateNewFloor();
+                foreach (Entity e in entitylist)
+                    if (e.graph == '>') { hero.xpos = e.xpos; hero.ypos = e.ypos; break; }
+                foreach (Entity c in companions)
+                {
+                    if (c is Companion comp && comp.isInactive) continue; // 別フロアは触らない
+                    placeCompanionNearHero(c);
+                }
+                newvision();
+                return;
+            }
 
             // 一つ上の階を復元（> 階段の位置に着地）
             FloorState prev = savedFloors[floor];

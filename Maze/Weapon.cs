@@ -54,6 +54,7 @@ namespace Maze
         public string engraveName { get; set; }  // 刻まれた名前（クエストアイテム等）
         public int sharpness { get; set; }
         private bool rustable; // 錆びやすい
+        public bool needsProtect { get { return rustable || isRust; } }  // Protect の Scroll がまだ役に立つか（錆びる・錆びている）
         public bool isRust;    // 錆びた
 
         public Weapon(MazeAlgo maze, int floor)

@@ -89,6 +89,7 @@ namespace Maze
         public bool pig;            // 豚化中
         public bool charmed;        // 魅了中
         public bool frozen;         // 凍結中
+        public bool stone;          // 凍結中のうち、ゴルゴンの首に石にされた（氷のかわりに石で描く）
         public float crouch;        // かがむ（物を拾う） 0..1
         public float drink;         // 瓶を口元へ傾ける 0..1
         public float read;          // 巻物を両手で広げる 0..1
@@ -133,7 +134,7 @@ namespace Maze
             Draw(g, a);
             g.Restore(st);
 
-            if (a.frozen) DrawIceBlock(g);
+            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else DrawIceBlock(g); }
             if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - 12f), 7f, a);
         }
 
@@ -221,6 +222,19 @@ namespace Maze
                 g.DrawString(s, f, b, -sz.Width / 2, -sz.Height / 2);
             }
             g.Restore(st);
+        }
+
+        // 石になった体: 灰色に覆い、ひびを入れる
+        protected void DrawStoneCoat(Graphics g)
+        {
+            RectangleF r = new RectangleF(-HalfWidth - 4, Top - 4, (HalfWidth + 4) * 2, -Top + 6);
+            using (Brush b = new SolidBrush(Color.FromArgb(165, 125, 125, 120))) g.FillEllipse(b, r);
+            using (Pen p = new Pen(Color.FromArgb(200, 70, 70, 65), 1.5f))
+            {
+                float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+                g.DrawLines(p, new[] { new PointF(cx - 6, r.Y + 6), new PointF(cx - 1, cy - 10), new PointF(cx - 8, cy), new PointF(cx - 2, cy + 14) });
+                g.DrawLines(p, new[] { new PointF(cx + 10, cy - 18), new PointF(cx + 5, cy - 4), new PointF(cx + 12, cy + 8) });
+            }
         }
 
         protected void DrawIceBlock(Graphics g)
@@ -377,6 +391,7 @@ namespace Maze
             if (drawLegs) Lines(g, back, w, r.hip, r.lKnee, r.lFoot);
             Lines(g, back, w, r.shoulder, r.lElbow, r.lHand);
             DrawTorso(g, r, a, c, w);
+            if (entity != null && entity.armor != null && !a.pig) DrawArmor(g, r, a, c, w);
             if (drawLegs) { Lines(g, c, w, r.hip, r.rKnee, r.rFoot); DrawFeet(g, r, a, c, w); }
             if (a.pig) DrawPigHead(g, r.head, r.headR, a); else DrawHead(g, r, a, c, w);
             DrawWeapon(g, r, a, CurrentWeapon(a));
@@ -391,6 +406,21 @@ namespace Maze
         protected virtual void DrawTorso(Graphics g, Rig r, Anim a, Color c, float w)
         {
             Line(g, c, w, r.hip, r.neckTop);
+        }
+
+        // 着ている鎧（パーティーも敵も共通）: 胴を太く、胸当てと肩当て。
+        // Leather Armor は茶色、金属の鎧は灰色、錆びた鎧は赤茶色
+        protected virtual void DrawArmor(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            Armor ar = entity.armor;
+            Color plate = ar.name == "Leather Armor" ? Color.FromArgb(150, 100, 60)
+                        : ar.isRust ? Color.FromArgb(160, 95, 65)
+                        : Color.FromArgb(170, 175, 185);
+            Line(g, c, w * 2.0f, r.hip, r.neckTop);
+            Line(g, Tone(plate, a), w * 1.1f, Mid(r.hip, r.neckTop, 0.35f), Mid(r.hip, r.neckTop, 0.9f));
+            Poly(g, Tone(Darken(plate, 0.88f), a),
+                new PointF(r.shoulder.X - 5, r.shoulder.Y + 1), new PointF(r.shoulder.X + 6, r.shoulder.Y - 1),
+                new PointF(r.shoulder.X + 3, r.shoulder.Y + 7));
         }
 
         protected virtual void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
@@ -467,6 +497,7 @@ namespace Maze
             if (n.Contains("Short Sword")) return WeaponKind.ShortSword;
             if (n.Contains("Long Sword")) return WeaponKind.LongSword;
             if (n.Contains("Vopal")) return WeaponKind.Vorpal;
+            if (n.Contains("櫂")) return WeaponKind.Staff;   // エルペーノールの櫂は棒として描く
             return WeaponKind.ShortSword;
         }
 

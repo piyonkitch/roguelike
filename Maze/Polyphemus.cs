@@ -38,10 +38,11 @@ using System.Xml;
 
 namespace Maze
 {
+    // 一つ目の巨人ポリュペモス（5階のクエスト対象）。キュクロプスの一族（追いかけ方・絵・音は Cyclops と共通）
     [Serializable]
-    class Polyphemus : Entity
+    class Polyphemus : Cyclops
     {
-        Random rnd = new Random();
+        Random rnd = new Random();   // 古いセーブとの互換のため残している（使っていない）
 
         public Polyphemus(MazeAlgo maze) : base(maze)
         {
@@ -52,47 +53,16 @@ namespace Maze
             toughness = 3;
         }
 
+        // 地図の文字はほかのキュクロプス（橙）と違い、ほかの敵と同じ赤
+        public override System.Drawing.Color mapColor { get { return System.Drawing.Color.Red; } }
+
+        // 叫んで仲間を呼ぶことはあっても、自分は帰らない。いつも巨人の追いかけ方で動く
+        public override void beat(Entity attacker) { }
+        public override bool isPeaceful { get { return false; } }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
-            string dir;
-            if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 6)
-            {
-                dir = maze.walk(xpos, ypos, target.xpos, target.ypos);
-                dir = (dir == "") ? "？" : dir.Substring(0, 1); // 最短経路の最初の方向を得る
-            }
-            else
-            {
-                dir = "←→↑↓"[rnd.Next(4)].ToString();
-            }
-
-            switch (dir)
-            {
-                case "←":
-                    foreach (Entity e in entitylist)
-                    {
-                        if (e.xpos == xpos - 1 && e.ypos == ypos && (e.graph == graph)) return;
-                    }
-                    break;
-                case "→":
-                    foreach (Entity e in entitylist)
-                    {
-                        if (e.xpos == xpos + 1 && e.ypos == ypos && (e.graph == graph)) return;
-                    }
-                    break;
-                case "↑":
-                    foreach (Entity e in entitylist)
-                    {
-                        if (e.xpos == xpos && e.ypos == ypos - 1 && (e.graph == graph)) return;
-                    }
-                    break;
-                case "↓":
-                    foreach (Entity e in entitylist)
-                    {
-                        if (e.xpos == xpos && e.ypos == ypos + 1 && (e.graph == graph)) return;
-                    }
-                    break;
-            }
-            base.manualmove(dir, maze, entitylist);
+            giantStep(maze, entitylist, target);
         }
     }
 }

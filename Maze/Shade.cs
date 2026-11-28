@@ -59,7 +59,7 @@ namespace Maze
             "…冥府の奥に…目の見えぬ予言者がいる…",
             "…テイレシアス…故郷への帰り道を知る、ただ一人の者…",
             "…生きた者がここへ来るとは…予言者に会いに来たのか…",
-            "…わたしはエルペーノール…魔女の館の屋根から落ちて死んだ…どうか弔ってくれ…",
+            "…エルペーノールが…自分の櫂を探している…見つけてやってくれ…",
         };
 
         // Hero が近く（4歩以内）にいるとき、数ターンに1回つぶやく（台詞は全員で順番に回す）
@@ -83,6 +83,7 @@ namespace Maze
 
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            if (!entitylist.Contains(this)) return;   // エルペーノールが弔われて消えた（このターンのスナップショットには残っている）
             murmur(target);   // ささやいても動きは今までどおり
             string dir = "←→↑↓"[rnd.Next(4)].ToString();
             switch (dir)

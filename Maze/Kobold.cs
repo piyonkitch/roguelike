@@ -48,18 +48,13 @@ namespace Maze
             graph = graphOrig = 'K';
         }
 
+        public override bool isPackAnimal { get { return true; } }   // 同じ種類で群れる
+        public override bool canEquip { get { return true; } }       // 人型なので武器・鎧を装備できる
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
-            string dir;
-            if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 3)
-            {
-                dir = maze.walk(xpos, ypos, target.xpos, target.ypos);
-                dir = (dir == "") ? "？" : maze.walk(xpos, ypos, target.xpos, target.ypos).Substring(0, 1); // 最短経路の最初の方向を得る
-            }
-            else
-            {
-                dir = "←→↑↓"[rnd.Next(4)].ToString();
-            }
+            // 群れの動き: 仲間を攻撃した相手 → 近くの Hero → 近くの強い武器・鎧 → 仲間のそば → ランダム
+            string dir = packStep(maze, entitylist, target, 3);
 
             // 仲間は攻撃しない。
             switch (dir)
