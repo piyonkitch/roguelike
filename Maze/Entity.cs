@@ -694,8 +694,8 @@ namespace Maze
         }
 
         // ─── 宝石効果ヘルパー ───────────────────────────
-        // 保持しているサファイアの防御値（同季節は最強1個のみ有効）
-        private int getGemBarrier()
+        // 保持しているサファイアの防御値（同季節は最強1個のみ有効）。近接攻撃と Dragon の炎に効く
+        internal int getGemBarrier()
         {
             int best = 0;
             foreach (Item item in itemlist)
@@ -741,7 +741,7 @@ namespace Maze
         }
 
         // 指定能力の宝石を効果発動で識別する
-        private static void revealGemEffect(Entity holder, Gem.GemAbility ability)
+        internal static void revealGemEffect(Entity holder, Gem.GemAbility ability)
         {
             foreach (Item item in holder.itemlist)
                 if (item.entity is Gem g && g.ability == ability)

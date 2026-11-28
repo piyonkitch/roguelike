@@ -81,9 +81,20 @@ namespace Maze
             if (victim != null)
             {
                 Console.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
+                // 炎は鎧（固さ）では防げないが、サファイアの結界は効く（ダメージ 2〜3 から結界の値を引く）。
+                // 鎧で防げると Dragon が「固い敵」の1つになってしまうので、鎧を着ても安心できない敵のままにし、
+                // 結界の宝石（2階・3階の宝石クエスト）を集める意味を持たせる
                 if (rnd.Next(100) < 30)             // 30%の確率でヒット
                 {
-                    int damage = rnd.Next(2) + 2;
+                    int barrier = victim.getGemBarrier();
+                    int damage = Math.Max(0, rnd.Next(2) + 2 - barrier);
+                    if (barrier > 0) Entity.revealGemEffect(victim, Gem.GemAbility.Barrier);
+                    if (damage == 0)
+                    {
+                        Console.WriteLine("炎は {0} の結界に阻まれた", victim.name);
+                        CombatLog.Add(this, victim, CombatKind.Barrier, 0);
+                        return;
+                    }
                     victim.hit = victim.hit - damage;
                     CombatLog.Add(this, victim, CombatKind.Breath, damage);
                     if (victim.hit <= 0)

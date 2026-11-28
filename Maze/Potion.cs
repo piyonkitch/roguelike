@@ -106,7 +106,7 @@ namespace Maze
             {
                 int j = rnd.Next(potiondef.Count());
                 int k = rnd.Next(potiondef.Count());
-                if (i != k)
+                if (j != k)
                 {
                     string tmp = potiondef[j].nickname;
                     potiondef[j].nickname = potiondef[k].nickname;
@@ -209,6 +209,51 @@ namespace Maze
 
             if (!user.suppressConsole)
                 Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+        }
+
+        //
+        // セーブ・ロード: ラベル（nickname）と効果（realname）の対応、識別済みかどうかは static なのでセーブに入らない。
+        // 起動のたびに並べ直されるため、ロード後に新しくできた物とセーブにあった物でラベルの意味が食い違わないよう、
+        // SaveData に書き出して戻す（Logic.ctrlSave()・ctrlLoad()）。1つ1つの物は自分のラベルと本当の名前を持っている
+        //
+        internal string realName { get { return realname; } }
+        internal string nickName { get { return nickname; } }
+
+        // 本当の名前ごとに { 本当の名前, ラベル, 識別済みなら "1" } を返す
+        internal static List<string[]> ExportDefs()
+        {
+            var list = new List<string[]>();
+            foreach (var d in potiondef) list.Add(new[] { d.realname, d.nickname, d.identified ? "1" : "0" });
+            return list;
+        }
+
+        internal static void ImportDefs(List<string[]> defs)
+        {
+            for (int i = 0; i < potiondef.Length; i++)
+                foreach (string[] d in defs)
+                    if (d.Length >= 3 && d[0] == potiondef[i].realname)
+                    {
+                        potiondef[i].nickname = d[1];
+                        potiondef[i].identified = d[2] == "1";
+                    }
+        }
+
+        // 古いセーブ（対応表がない）を読んだとき: セーブの中にある物から「このラベルはこの本当の名前」を拾い直して対応表を合わせる。
+        // 物が1つもない種類には、余っているラベルを重ならないように割り当てる。識別済みかどうかは記録がないので未識別にする
+        internal static void RebuildFrom(IEnumerable<Potion> items)
+        {
+            var known = new Dictionary<string, string>();
+            foreach (Potion it in items)
+                if (!known.ContainsKey(it.realname) && !known.ContainsValue(it.nickname)) known[it.realname] = it.nickname;
+            var spare = new List<string>();
+            foreach (var d in potiondef) if (!known.ContainsValue(d.nickname)) spare.Add(d.nickname);
+            for (int i = 0; i < potiondef.Length; i++)
+            {
+                string nick;
+                if (known.TryGetValue(potiondef[i].realname, out nick)) potiondef[i].nickname = nick;
+                else { potiondef[i].nickname = spare[0]; spare.RemoveAt(0); }
+                potiondef[i].identified = false;
+            }
         }
 
         public override bool isIdentified()

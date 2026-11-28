@@ -65,6 +65,10 @@ namespace Maze
         public bool aquamarineEmbedded;
         public bool IsCompleted =>
             roseQuartzEmbedded && sapphireEmbedded && amberEmbedded && aquamarineEmbedded;
+        // 4階の下り階段は、4つの祭壇すべてに宝石をはめるまで隠しておく。後から足した項目なので OptionalField
+        [OptionalField] public bool hiddenStair;     // 隠した階段の位置を持っている（古いセーブは false。そのときは階段がすでに出ている）
+        [OptionalField] public int stairX, stairY;
+        [OptionalField] public bool noStairHinted;   // 「下り階段が見当たらない」を一度出した
     }
 
     // ポリュペモス討伐クエスト進捗：5階のポリュペモスを倒す
@@ -115,6 +119,9 @@ namespace Maze
         public PolyphemusQuest polyphemusQuest;
         public StraitQuest straitQuest;
         public UnderworldQuest underworldQuest;
+        // Potion・Scroll のラベルと効果の対応・識別済みかどうか（static なので、ここに書き出す）。後から足した項目
+        [OptionalField] public List<string[]> potionDefs;
+        [OptionalField] public List<string[]> scrollDefs;
     }
 
     class Logic
@@ -663,6 +670,14 @@ namespace Maze
                     stair = new Stair(maze);
                     System.Threading.Thread.Sleep(20);
                 } while (maze.walk(hero.xpos, hero.ypos, stair.xpos, stair.ypos) == "");
+                if (floor == 4)
+                {
+                    // 4階の下り階段は、4つの祭壇すべてに宝石をはめるまで隠しておく（updateGemQuest() が出す）
+                    gemQuest.hiddenStair = true;
+                    gemQuest.stairX = stair.xpos;
+                    gemQuest.stairY = stair.ypos;
+                    continue;
+                }
                 entitylist.Add(stair);
             }
 
@@ -1119,6 +1134,47 @@ namespace Maze
                 Console.WriteLine("★★ 伝説の宝石４種を全て祭壇に嵌め込んだ！ 大クエスト完了！ ★★");
                 CombatLog.AddGemsComplete(hero);
                 hero.gold += 200;
+                // 隠していた下り階段を出す（すでに階段がある古いセーブでは出さない）
+                if (gemQuest.hiddenStair && !entitylist.Any(e => e.graph == '>'))
+                {
+                    Stair stair = new Stair(maze);
+                    stair.xpos = gemQuest.stairX;
+                    stair.ypos = gemQuest.stairY;
+                    entitylist.Add(stair);
+                    Console.WriteLine("玉座の間が震え、床に下り階段が現れた！");
+                }
+                gemQuest.hiddenStair = false;
+                return;
+            }
+
+            // 行ける場所の8割を見ても下り階段がなければ、一度だけ知らせる
+            if (gemQuest.hiddenStair && !gemQuest.noStairHinted && !entitylist.Any(e => e.graph == '>'))
+            {
+                int reachable = 0, seen = 0;
+                bool[,] visited = new bool[Constant.NGRID, Constant.NGRID];
+                var queue = new Queue<int[]>();
+                queue.Enqueue(new[] { hero.xpos, hero.ypos });
+                visited[hero.xpos, hero.ypos] = true;
+                int[][] dirs = { new[] { 1, 0 }, new[] { -1, 0 }, new[] { 0, 1 }, new[] { 0, -1 } };
+                while (queue.Count > 0)
+                {
+                    int[] p = queue.Dequeue();
+                    reachable++;
+                    if (maze.isVisible(p[0], p[1])) seen++;
+                    foreach (int[] d in dirs)
+                    {
+                        int nx = p[0] + d[0], ny = p[1] + d[1];
+                        if (nx < 0 || ny < 0 || nx >= Constant.NGRID || ny >= Constant.NGRID) continue;
+                        if (visited[nx, ny] || maze.isWall(nx, ny)) continue;
+                        visited[nx, ny] = true;
+                        queue.Enqueue(new[] { nx, ny });
+                    }
+                }
+                if (seen * 10 >= reachable * 8)
+                {
+                    gemQuest.noStairHinted = true;
+                    Console.WriteLine("下り階段が見当たらない…。祭壇に宝石を戻せば、道が開けるかもしれない");
+                }
             }
         }
 
@@ -1461,6 +1517,15 @@ namespace Maze
             if (!savedFloors.ContainsKey(floor))
             {
                 generateNewFloor();
+                // 4階は下り階段を隠しているが、下の階から上ってきたのだから、その階段は出しておく
+                if (floor == 4 && gemQuest.hiddenStair)
+                {
+                    Stair stair = new Stair(maze);
+                    stair.xpos = gemQuest.stairX;
+                    stair.ypos = gemQuest.stairY;
+                    entitylist.Add(stair);
+                    gemQuest.hiddenStair = false;
+                }
                 foreach (Entity e in entitylist)
                     if (e.graph == '>') { hero.xpos = e.xpos; hero.ypos = e.ypos; break; }
                 foreach (Entity c in companions)
@@ -1616,6 +1681,8 @@ namespace Maze
                         polyphemusQuest = polyphemusQuest,
                         straitQuest     = straitQuest,
                         underworldQuest = underworldQuest,
+                        potionDefs      = Potion.ExportDefs(),
+                        scrollDefs      = Scroll.ExportDefs(),
                     });
                 }
             }
@@ -1658,6 +1725,13 @@ namespace Maze
                         loadOldFormat((MazeDist)first, formatter, stream);
                     }
 
+                    // Potion・Scroll のラベルと効果の対応・識別を戻す。古いセーブ（対応表がない）なら、セーブにある物から拾い直す
+                    SaveData sdata = first as SaveData;
+                    if (sdata != null && sdata.potionDefs != null) Potion.ImportDefs(sdata.potionDefs);
+                    else Potion.RebuildFrom(allSavedThings().OfType<Potion>());
+                    if (sdata != null && sdata.scrollDefs != null) Scroll.ImportDefs(sdata.scrollDefs);
+                    else Scroll.RebuildFrom(allSavedThings().OfType<Scroll>());
+
                     // 他フロアのリストに残った Hero・Companion のコピー（旧形式のセーブで発生）を取り除く
                     removeStalePartyCopies();
 
@@ -1688,6 +1762,23 @@ namespace Maze
             {
                 Console.WriteLine("セーブデータの形式が古いため読み込めません（新規ゲームを開始してください）");
                 Console.WriteLine(ex.Message);
+            }
+        }
+
+        // セーブにある物すべて（今の階と保存済みの階の床、生き物の持ち物、Hero・Companion の持ち物）
+        private IEnumerable<Entity> allSavedThings()
+        {
+            var lists = new List<List<Entity>> { entitylist };
+            if (savedFloors != null) foreach (FloorState fs in savedFloors.Values) lists.Add(fs.entitylist);
+            var holders = new List<Entity> { hero };
+            if (companions != null) holders.AddRange(companions);
+            foreach (List<Entity> list in lists)
+                if (list != null) holders.AddRange(list);
+            foreach (Entity e in holders)
+            {
+                if (e == null) continue;
+                yield return e;
+                if (e.itemlist != null) foreach (Item it in e.itemlist) yield return it.entity;
             }
         }
 

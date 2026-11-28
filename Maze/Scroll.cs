@@ -106,7 +106,7 @@ namespace Maze
             {
                 int j = rnd.Next(scrolldef.Count());
                 int k = rnd.Next(scrolldef.Count());
-                if (i != k)
+                if (j != k)
                 {
                     string tmp = scrolldef[j].nickname;
                     scrolldef[j].nickname = scrolldef[k].nickname;
@@ -261,6 +261,51 @@ namespace Maze
 
             if (!user.suppressConsole)
                 Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+        }
+
+        //
+        // セーブ・ロード: ラベル（nickname）と効果（realname）の対応、識別済みかどうかは static なのでセーブに入らない。
+        // 起動のたびに並べ直されるため、ロード後に新しくできた物とセーブにあった物でラベルの意味が食い違わないよう、
+        // SaveData に書き出して戻す（Logic.ctrlSave()・ctrlLoad()）。1つ1つの物は自分のラベルと本当の名前を持っている
+        //
+        internal string realName { get { return realname; } }
+        internal string nickName { get { return nickname; } }
+
+        // 本当の名前ごとに { 本当の名前, ラベル, 識別済みなら "1" } を返す
+        internal static List<string[]> ExportDefs()
+        {
+            var list = new List<string[]>();
+            foreach (var d in scrolldef) list.Add(new[] { d.realname, d.nickname, d.identified ? "1" : "0" });
+            return list;
+        }
+
+        internal static void ImportDefs(List<string[]> defs)
+        {
+            for (int i = 0; i < scrolldef.Length; i++)
+                foreach (string[] d in defs)
+                    if (d.Length >= 3 && d[0] == scrolldef[i].realname)
+                    {
+                        scrolldef[i].nickname = d[1];
+                        scrolldef[i].identified = d[2] == "1";
+                    }
+        }
+
+        // 古いセーブ（対応表がない）を読んだとき: セーブの中にある物から「このラベルはこの本当の名前」を拾い直して対応表を合わせる。
+        // 物が1つもない種類には、余っているラベルを重ならないように割り当てる。識別済みかどうかは記録がないので未識別にする
+        internal static void RebuildFrom(IEnumerable<Scroll> items)
+        {
+            var known = new Dictionary<string, string>();
+            foreach (Scroll it in items)
+                if (!known.ContainsKey(it.realname) && !known.ContainsValue(it.nickname)) known[it.realname] = it.nickname;
+            var spare = new List<string>();
+            foreach (var d in scrolldef) if (!known.ContainsValue(d.nickname)) spare.Add(d.nickname);
+            for (int i = 0; i < scrolldef.Length; i++)
+            {
+                string nick;
+                if (known.TryGetValue(scrolldef[i].realname, out nick)) scrolldef[i].nickname = nick;
+                else { scrolldef[i].nickname = spare[0]; spare.RemoveAt(0); }
+                scrolldef[i].identified = false;
+            }
         }
 
         public override bool isIdentified()

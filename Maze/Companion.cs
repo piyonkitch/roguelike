@@ -400,7 +400,46 @@ namespace Maze
             if (e is Armor a)
                 return armor != null && a.hardness <= ((Armor)armor).hardness;
             if (e is Scroll s) return scrollUseless(s);
+            if (e is Gem g) return gemPower(this, g.ability) >= g.power && g.ability != Gem.GemAbility.None;  // 効かない宝石は拾いに行かない
             return e.isUsable() && e.isHarmful();
+        }
+
+        // who が持っている、その季節の宝石の一番強い力（持っていなければ 0）
+        static int gemPower(Entity who, Gem.GemAbility ability)
+        {
+            int best = 0;
+            foreach (Item it in who.itemlist)
+                if (it.entity is Gem g && g.ability == ability) best = Math.Max(best, g.power);
+            return best;
+        }
+
+        // 宝石は季節ごとに一番強い1個しか効かない。効いていない宝石（同じ季節で、ほかに同じ強さ以上の物を持っている）を、
+        // 隣にいて、その季節の宝石を持っていない（またはもっと弱い物しか持っていない）仲間のために足元に置く。拾うのは受け取る側。
+        // 床に置くので、敵に拾われることもある。偽物（効果なし）は置かない。大きな原石は季節ごとに1個しかないので置く対象にならない
+        private void dropSpareGems(List<Entity> entitylist)
+        {
+            for (int i = itemlist.Count - 1; i >= 0; i--)
+            {
+                if (!(itemlist[i].entity is Gem g) || g.ability == Gem.GemAbility.None) continue;
+                bool spare = false;
+                for (int j = 0; j < itemlist.Count; j++)
+                    if (j != i && itemlist[j].entity is Gem o && o.ability == g.ability && o.power >= g.power) { spare = true; break; }
+                if (!spare) continue;
+                Entity needy = null;
+                foreach (Entity e in entitylist)
+                {
+                    if (e == this || !e.isPartyMember || e.hit <= 0) continue;
+                    if (e is Companion c && c.isInactive) continue;
+                    if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) != 1) continue;
+                    if (gemPower(e, g.ability) < g.power) { needy = e; break; }
+                }
+                if (needy == null) continue;
+                string itemName = itemlist[i].name;
+                dropToFloor(g, entitylist);
+                itemlist.RemoveAt(i);
+                Console.WriteLine("{0} は {1} を {2} のために置いた", name, itemName, needy.name);
+                return;     // 1ターンに1個
+            }
         }
 
         // 今の階。Logic.tick() が毎ターン入れる（強化の Scroll を読む時期の判断に使う）
@@ -670,6 +709,9 @@ namespace Maze
 
             // スクロール: Hero と同じ考え方で使う（manageScrolls()）
             manageScrolls(entitylist);
+
+            // 宝石: 効いていない宝石を、それを持っていない仲間のために足元に置く（dropSpareGems()）
+            dropSpareGems(entitylist);
 
             // ポーション: 識別済みで害があればdrop、それ以外は使用
             for (int i = itemlist.Count - 1; i >= 0; i--)
