@@ -272,6 +272,9 @@ namespace Maze
                 this.suppressConsole = !this.isPartyMember && !maze.isVisible(x, y);
                 foreach (Entity e in thigsOnGrid)
                 {
+                    // このターンにすでに誰かが拾った物（空白の印。ターンの終わりまで床の一覧に残っている）と、
+                    // すでに持っている物は拾わない（同じ物が2人の持ち物や、1人の持ち物に2回入ってしまうため）
+                    if (e.graph == ' ' || itemlist.Any(it => ReferenceEquals(it.entity, e))) continue;
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
                     if (e.graph != ' ' && (this.isPartyMember || !this.suppressConsole)) CombatLog.AddPickup(this, e);
                     e.pickup(this);

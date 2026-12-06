@@ -409,6 +409,7 @@ roguelike/
 - ゲームオーバー判定は `Logic` ではなく `Form1.show()` 内で行われている（`Form1.cs` にコメントあり）
 - **乱数は `Rng.Create()` で作る**（`Rng.cs`）。`new Random()` は時計から種を作るので、短い間に続けて作ると同じ種になる。以前は物を1つ置くたびに `Thread.Sleep(20)` で待って避けていた（1階を作るのに1〜数秒かかっていた）が、`Rng` が1つの乱数から種を配るので待たなくてよくなった（2026-12-06。7階を20回作る時間が約50秒→0.1秒）。種を固定したい所（戦闘ビューの背景・効果音）だけは `new Random(種)` のまま
 - `entitylist` を `foreach` 中に変更できないため、死体の持ち物ドロップは `tick()` 内でループ外に分離して処理している
+- **同じ物を2回拾わない**: 拾われた物は、そのターンの終わりまで床の一覧に空白の印（`graph == ' '`）で残る。`tryMove()` は空白の物と自分がすでに持っている物は拾わない。死体の持ち物を床へ戻すときも、すでに床の一覧にある物は足さない（拾ったターンに倒されると、倒れたとき印が元に戻って片づけられず、同じ物が床に2つ並び、Hero の持ち物に2回入っていた）。ロードしたときは `Logic.removeDuplicateThings()` が、以前の不具合で重なった持ち物と床の一覧を1つにまとめる
 - `tick()` の `foreach` は `entitylist.ToList()` でスナップショットを取っている。Companion の自動装備drop など `move()` 内で `entitylist` を変更する処理があるため
 - `Entity` に `isPartyMember`・`isCompanion` フラグあり。敵との `@` 衝突を攻撃にするか入れ替えにするかの判定に使用
 - `Companion` の `pendingMagicEffects`・`magicRnd` は `[NonSerialized]`。デシリアライズ後は `ensureTransients()` で再初期化される

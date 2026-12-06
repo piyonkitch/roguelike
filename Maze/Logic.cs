@@ -1038,7 +1038,9 @@ namespace Maze
                 }
                 foreach (Entity e in dropThings)        // foreach(entitylist) の外で、entitylist に dropThigs を追加する
                 {
-                    entitylist.Add(e);
+                    // 拾ったターンに倒された者の持ち物は、まだ床の一覧に残っている（倒れたとき印が元に戻るので片づけられない）。
+                    // 2つ並べないよう、すでにある物は足さない
+                    if (!entitylist.Contains(e)) entitylist.Add(e);
                 }
 
                 // ポセイドンの怒りの大波（6階）。Hero が渦に押し流されたら落ちて、このターンを終える
@@ -1810,6 +1812,9 @@ namespace Maze
                     // 他フロアのリストに残った Hero・Companion のコピー（旧形式のセーブで発生）を取り除く
                     removeStalePartyCopies();
 
+                    // 以前の不具合で、持ち物や床の一覧に同じ物が2回入っていることがある。1つにまとめる
+                    removeDuplicateThings();
+
                     // Companion の非シリアライズフィールドを再初期化
                     foreach (Entity c in companions)
                     {
@@ -1837,6 +1842,24 @@ namespace Maze
             {
                 Console.WriteLine("セーブデータの形式が古いため読み込めません（新規ゲームを開始してください）");
                 Console.WriteLine(ex.Message);
+            }
+        }
+
+        // 持ち物と床の一覧で、同じ物（同じ参照）が2回入っていれば1つにまとめる。
+        // 以前は、敵が拾ったターンに倒されると、その物が床に2つ並び、拾うと持ち物に2回入っていた
+        private void removeDuplicateThings()
+        {
+            var lists = new List<List<Entity>> { entitylist };
+            if (savedFloors != null) foreach (FloorState fs in savedFloors.Values) lists.Add(fs.entitylist);
+            foreach (List<Entity> list in lists.Where(x => x != null).Distinct())
+            {
+                var seen = new HashSet<Entity>();
+                list.RemoveAll(e => !seen.Add(e));
+            }
+            foreach (Entity holder in allSavedThings().Where(e => e != null && e.itemlist != null).Distinct().ToList())
+            {
+                var seen = new HashSet<Entity>();
+                holder.itemlist.RemoveAll(it => it.entity != null && !seen.Add(it.entity));
             }
         }
 
