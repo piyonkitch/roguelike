@@ -73,6 +73,11 @@ namespace Maze
                 Console.WriteLine("キルケー：「わたしの杖が効かない…！ モーリュの根を持つあなたは、ただの旅人ではないのね」");
                 Console.WriteLine("キルケー：「故郷へ帰る道を知りたいなら、冥府の奥にいる盲目の予言者テイレシアスに会いなさい。帰り道を知るのは彼だけよ」");
                 CombatLog.AddTalk(this, bearer, "杖が効かない…！ 帰り道を知りたいなら、冥府の奥の盲目の予言者テイレシアスに会いなさい");
+                // 館を守っていた狼と獅子も、おとなしくなる（CirceBeast は自分の doMove() でも yielded を見る）
+                bool beasts = false;
+                foreach (Entity e in entitylist)
+                    if (e is CirceBeast b && b.hit > 0) { b.tamed = true; beasts = true; }
+                if (beasts) Console.WriteLine("館の狼と獅子は尾を振り、おとなしくなった");
                 return;
             }
 

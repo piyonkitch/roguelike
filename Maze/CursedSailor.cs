@@ -48,8 +48,9 @@ namespace Maze
         {
             name = "Cursed Sailor";
             graph = graphOrig = 'C';
-            hit = hitmax = 3;
-            strength = strengthmax = 2;
+            // 5階より下の Hero（固さ5前後）にも攻撃が通るよう、2026-11-29 に HP 3→5・強さ 2→4 にした
+            hit = hitmax = 5;
+            strength = strengthmax = 4;
             toughness = 0;
             murmurWait = rnd.Next(1, 6);   // 一斉につぶやかないよう、最初の間をずらす
         }

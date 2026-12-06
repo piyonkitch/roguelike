@@ -512,8 +512,8 @@ namespace Maze
                                  "0000000240000060000000000000000000000000000000000000522341",
                                  "0006000000000020000000000000000000000000000000000000522341",
                                  "0000000000300031003000000000000000000000000000000000522341",
-                                 "0040000000000000000000000000000000000000000000000000522340",
-                                 "0000000000000000000000000000000000000000000000000000522340",
+                                 "0040000000000000000000000000000000000000000000000000512340",   // 6・7階の鎧は1個（7階に着く前に固くなりすぎないよう）
+                                 "0000000000000000000000000000000000000000000000000000512340",
                              };
             // AcidBlob
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("A"), 1)); i++)
@@ -632,8 +632,16 @@ namespace Maze
             // Circe・モーリュの根・冥府の霊・テイレシアス: 7階にのみ配置
             if (floor == 7)
             {
-                entitylist.Add(new Circe(maze));
+                Circe circe = new Circe(maze);
+                entitylist.Add(circe);
                 System.Threading.Thread.Sleep(20);
+                // キルケーの館を守る狼2頭と獅子1頭（原作第10歌）。キルケーのそばに置く
+                foreach (Entity beast in new Entity[] { new Wolf(maze), new Wolf(maze), new Lion(maze) })
+                {
+                    placeNear(beast, circe.xpos, circe.ypos, 4);
+                    entitylist.Add(beast);
+                    System.Threading.Thread.Sleep(20);
+                }
                 entitylist.Add(new MolyRoot(maze));
                 System.Threading.Thread.Sleep(20);
                 for (int i = 0; i < 3; i++)
@@ -812,6 +820,23 @@ namespace Maze
                 strait6Valid = true;
                 return;
             }
+        }
+
+        // e を (cx,cy) から歩いて maxWalk 歩以内の、壁・穴・生き物のいないマスに置く（見つからなければ元の位置のまま）
+        private void placeNear(Entity e, int cx, int cy, int maxWalk)
+        {
+            var cells = new List<int[]>();
+            for (int x = Math.Max(0, cx - maxWalk); x <= Math.Min(Constant.NGRID - 1, cx + maxWalk); x++)
+                for (int y = Math.Max(0, cy - maxWalk); y <= Math.Min(Constant.NGRID - 1, cy + maxWalk); y++)
+                {
+                    if ((x == cx && y == cy) || maze.isWall(x, y) || maze.isPit(x, y)) continue;
+                    if (entitylist.Any(o => o.xpos == x && o.ypos == y && o.hit > 0 && (char.IsLetter(o.graph) || o.graph == '@' || o.graph == '&'))) continue;
+                    string w = maze.walk(cx, cy, x, y);
+                    if (w != "" && w.Length <= maxWalk) cells.Add(new[] { x, y });
+                }
+            if (cells.Count == 0) return;
+            int[] c = cells[new Random(Guid.NewGuid().GetHashCode()).Next(cells.Count)];
+            e.xpos = c[0]; e.ypos = c[1];
         }
 
         // Companion を Hero の近くに置く。穴も敵のいるマス（6階の Scylla 等）も通らずに
@@ -1327,18 +1352,73 @@ namespace Maze
         private void spawnGorgonHead()
         {
             if (entitylist.Any(e => e is GorgonHead)) return;
-            int[] pos = pickFarCell(8);
+            int[] pos = pickCellNearWayBack() ?? pickFarCell(8);
             if (pos == null) return;
             GorgonHead head = new GorgonHead(maze) { xpos = pos[0], ypos = pos[1] };
             entitylist.Add(head);
             Console.WriteLine("冥府の奥から、ペルセポネがゴルゴンの首を送ってきた！ 見つめられると石になる。逃げろ…");
         }
 
+        // ゴルゴンの首を、Hero が上り階段（<）へ逃げる道の近くに出す（道から2マス以内、Hero から歩いて7歩以上、< から2歩より遠い所）。
+        // 首の視線を避ける回り道を探すか、壁の陰を伝って抜けるかを考えさせるため。首の下はくぐり抜けられるので、道がふさがって詰むことはない。
+        // 帰り道が短いなどで良い場所がなければ null（呼ぶ側が pickFarCell() を使う）
+        private int[] pickCellNearWayBack()
+        {
+            Entity up = entitylist.FirstOrDefault(e => e.graph == '<');
+            if (up == null) return null;
+            string route = maze.walk(hero.xpos, hero.ypos, up.xpos, up.ypos);
+            if (route.Length < 9) return null;
+            var path = new List<int[]>();
+            int px = hero.xpos, py = hero.ypos;
+            foreach (char c in route)
+            {
+                px += c == '→' ? 1 : c == '←' ? -1 : 0;
+                py += c == '↓' ? 1 : c == '↑' ? -1 : 0;
+                path.Add(new[] { px, py });
+            }
+            var cands = new List<int[]>();
+            for (int y = 0; y < Constant.NGRID; y++)
+                for (int x = 0; x < Constant.NGRID; x++)
+                {
+                    if (maze.isWall(x, y) || maze.isPit(x, y)) continue;
+                    if (entitylist.Any(e => e.xpos == x && e.ypos == y && e.graph != ' ')) continue;
+                    if (!path.Any(p => Math.Abs(p[0] - x) + Math.Abs(p[1] - y) <= 2)) continue;
+                    string fromHero = maze.walk(hero.xpos, hero.ypos, x, y);
+                    if (fromHero == "" || fromHero.Length < 7) continue;
+                    string toUp = maze.walk(x, y, up.xpos, up.ypos);
+                    if (toUp.Length <= 2) continue;
+                    cands.Add(new[] { x, y });
+                }
+            return cands.Count > 0 ? cands[waveRnd.Next(cands.Count)] : null;
+        }
+
+        // テイレシアスに会ったあと、死者の霊たちが血を求めて押し寄せる（原作第11歌）。ゴルゴンの首と同時に。
+        // ただし、エルペーノールに櫂を届けて弔っていれば、霊たちはもう静まっている
+        const int ShadeSwarmExtra = 5;      // 押し寄せてくる霊の数（2026-12-06 に 3→5）
+        private void releaseShades()
+        {
+            Elpenor el = entitylist.OfType<Elpenor>().FirstOrDefault();
+            if (el != null && el.questCompleted)
+            {
+                Console.WriteLine("エルペーノールを弔ったので、冥府の霊たちは静かなままだ…");
+                return;
+            }
+            foreach (Shade s in entitylist.OfType<Shade>().Where(s => !(s is Elpenor) && s.hit > 0)) s.swarming = true;
+            for (int i = 0; i < ShadeSwarmExtra; i++)
+            {
+                int[] pos = pickFarCell(6);
+                if (pos == null) break;
+                entitylist.Add(new Shade(maze) { xpos = pos[0], ypos = pos[1], swarming = true });
+            }
+            Console.WriteLine("死者の霊たちが、血を求めて群がってきた…！ 冷たい手は鎧も通り抜ける");
+        }
+
         // ゴルゴンの首の視線: 首から見えている（6マス以内・壁にさえぎられない）パーティーメンバーは、
-        // 毎ターン石化が進み、3ターン続くと6ターン動けなくなる。見えない所へ逃げると数え直し。
+        // 毎ターン石化が進み、2ターン続くと6ターン動けなくなる。見えない所へ逃げると数え直し。
         // すでに凍っている（石になっている）相手には効かない（凍結の重ねがけで固まらないように）
         const int GorgonGazeRange = 6;
         const int GorgonStoneTurns = 6;
+        const int GorgonGazeTurns = 2;      // 見つめられ続けてこのターン目に石になる（2026-12-06 に 3→2）
         private void updateGorgonGaze()
         {
             if (floor != 7) return;
@@ -1351,9 +1431,9 @@ namespace Maze
                             isSeeThru(head.xpos, head.ypos, p.xpos, p.ypos);
                 if (!seen || p.frozen > 0) { p.stoneGaze = 0; continue; }
                 p.stoneGaze++;
-                if (p.stoneGaze < 3)
+                if (p.stoneGaze < GorgonGazeTurns)
                 {
-                    Console.WriteLine("{0} の体が石になりかけている…（{1}/3）", p.name, p.stoneGaze);
+                    Console.WriteLine("{0} の体が石になりかけている…（{1}/{2}）", p.name, p.stoneGaze, GorgonGazeTurns);
                     CombatLog.Add(head, p, CombatKind.Petrify, p.stoneGaze);
                 }
                 else
@@ -1362,7 +1442,7 @@ namespace Maze
                     p.frozenBy = head;
                     p.stoneGaze = 0;
                     Console.WriteLine("{0} は石になった！", p.name);
-                    CombatLog.Add(head, p, CombatKind.Petrify, 3);
+                    CombatLog.Add(head, p, CombatKind.Petrify, 3);   // 戦闘ビューは damage 3 を「石になった」として描く
                 }
             }
         }
@@ -1402,6 +1482,7 @@ namespace Maze
                     CombatLog.AddTalk(sage, visitor, word);
                 }
                 spawnGorgonHead();
+                releaseShades();
             }
         }
 

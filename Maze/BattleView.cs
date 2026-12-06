@@ -344,7 +344,7 @@ namespace Maze
             Entity e = a.e;
             if (e is Cyclops) { swing = Sfx.SwingHeavy; hit = Sfx.GiantSmash; return; }   // Polyphemus も含む
             if (e is Shade) { hit = Sfx.ShadeWhisper; return; }
-            if (e is Bat || e is Dragon || e is Scylla) { hit = Sfx.Bite; return; }
+            if (e is Bat || e is Dragon || e is Scylla || e is CirceBeast) { hit = Sfx.Bite; return; }
             if (e is Acid) { hit = Sfx.AcidSpit; return; }
             if (e is Ice) { hit = Sfx.IceFreeze; return; }
             Humanoid h = a.fig as Humanoid;

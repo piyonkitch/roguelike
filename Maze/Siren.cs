@@ -48,8 +48,9 @@ namespace Maze
         {
             name = "Siren";
             graph = graphOrig = 'S';
+            // 魅了だけでなく近づかれたときも怖い相手になるよう、2026-11-29 に近接攻撃の強さを 1→3 にした
             hit = hitmax = 4;
-            strength = strengthmax = 1;
+            strength = strengthmax = 3;
             toughness = 0;
         }
 

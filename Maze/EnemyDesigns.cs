@@ -58,6 +58,8 @@ namespace Maze
             else if (e is CursedSailor) f = new CursedSailorFig();
             else if (e is Scylla) f = new ScyllaFig();
             else if (e is Circe) f = new CirceFig();
+            else if (e is Lion) f = new BeastFig(true);
+            else if (e is Wolf) f = new BeastFig(false);
             else if (e is Elpenor) f = new ElpenorFig();
             else if (e is Shade) f = new ShadeFig();
             else if (e is Teiresias) f = new TeiresiasFig();
@@ -497,6 +499,59 @@ namespace Maze
     // ================================================================
     // 5〜7階（オデュッセイア）
     // ================================================================
+
+    // キルケーの館の狼（灰色）と獅子（黄土色、たてがみ）。四つ足で、噛みつくときに頭を突き出す
+    class BeastFig : Figure
+    {
+        readonly bool lion;
+        public BeastFig(bool lion) { this.lion = lion; height = lion ? 1.2f : 0.95f; }
+        float S { get { return lion ? 1.0f : 0.85f; } }
+        public override float Top { get { return -70f * S; } }
+        public override float CenterY { get { return -32f * S; } }
+        public override float HalfWidth { get { return 44f * S; } }
+        public override PointF Mouth { get { return new PointF(46f * S, -44f * S); } }
+        public override float MaxLunge { get { return 14f; } }
+        protected override bool CustomDeath { get { return true; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            GraphicsState st = g.Save();
+            g.ScaleTransform(S, S);
+            g.TranslateTransform(0, 10f * a.fall);
+            Color body = Tone(lion ? Color.FromArgb(200, 160, 80) : Color.FromArgb(125, 125, 130), a);
+            Color dark = Tone(lion ? Color.FromArgb(140, 95, 40) : Color.FromArgb(75, 75, 82), a);
+            float breath = (float)Math.Sin(a.time * 3) * 1.2f;
+            float walk = (float)Math.Sin(a.time * 6) * 4 * (1 - a.fall);
+
+            // 奥の脚
+            Lines(g, dark, 6, new PointF(16, -26), new PointF(18 - walk, 0));
+            Lines(g, dark, 6, new PointF(-24, -26), new PointF(-22 + walk, 0));
+            // 尾
+            PointF[] tail = lion
+                ? new[] { new PointF(-34, -36), new PointF(-50, -30), new PointF(-56, -14) }
+                : new[] { new PointF(-34, -36), new PointF(-52, -40), new PointF(-60, -30) };
+            using (Pen p = MakePen(body, lion ? 4 : 7)) g.DrawCurve(p, tail);
+            if (lion) Circle(g, dark, new PointF(-56, -12), 4);
+            // 胴
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -38, -46 + breath, 70, 26);
+            // 手前の脚
+            Lines(g, body, 7, new PointF(20, -26), new PointF(22 + walk, 0));
+            Lines(g, body, 7, new PointF(-20, -26), new PointF(-18 - walk, 0));
+            // 頭（振りかぶりで引き、噛みつきで前へ、倒れると下がる）
+            float hx = 36 - a.windup * 6 + a.strike * 14 - a.recoil * 6;
+            float hy = -46 - a.windup * 4 + a.strike * 4 + breath;
+            hx = Lerp(hx, 44, a.fall); hy = Lerp(hy, -10, a.fall);
+            if (lion) using (Brush b = new SolidBrush(dark)) g.FillEllipse(b, hx - 16, hy - 16, 30, 30);   // たてがみ
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, hx - 10, hy - 10, 20, 18);
+            float jaw = Math.Max(a.strike, a.windup * 0.4f) * 0.6f;
+            Poly(g, body, new PointF(hx + 6, hy - 6), new PointF(hx + 22, hy - 2), new PointF(hx + 8, hy + 2));
+            Poly(g, dark, new PointF(hx + 6, hy + 2), Add(new PointF(hx + 6, hy + 2), Dir(0.3f + jaw, 14)), new PointF(hx + 4, hy + 6));
+            if (!lion) Poly(g, dark, new PointF(hx - 6, hy - 8), new PointF(hx - 2, hy - 20), new PointF(hx + 2, hy - 8));   // 狼の耳
+            if (a.fall < 0.5f) Circle(g, Tone(lion ? Color.Gold : Color.FromArgb(230, 200, 60), a), new PointF(hx + 4, hy - 3), 1.8f);
+            else Line(g, dark, 1.5f, new PointF(hx + 1, hy - 3), new PointF(hx + 7, hy - 3));
+            g.Restore(st);
+        }
+    }
 
     class SirenFig : Humanoid
     {

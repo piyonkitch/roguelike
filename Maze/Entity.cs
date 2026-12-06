@@ -153,6 +153,10 @@ namespace Maze
                     {
                         ;
                     }
+                    else if (e is GorgonHead && this.isPartyMember)
+                    {                                    // ゴルゴンの首は宙に浮いているので、下をくぐり抜けられる（細い通路で帰り道をふさがないように）
+                        ;
+                    }
                     else if (e.graph == '@' && this.isPartyMember && !this.isCompanion)
                     {                                    // Hero → Companion: 位置を入れ替える
                         e.xpos = this.xpos;
@@ -212,7 +216,8 @@ namespace Maze
                             CombatLog.Add(this, e, isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
                             if (isCrit)
                             {
-                                Console.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
+                                if (this.innateCrit > 0) Console.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
+                                else Console.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
                                 revealGemEffect(this, Gem.GemAbility.CritBoost);
                             }
                             else
@@ -230,7 +235,8 @@ namespace Maze
                         }
                         else if (barrier > 0 && naturalDiff > 0)
                         {
-                            Console.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
+                            if (e.innateBarrier > 0) Console.WriteLine("{0} のたてがみが {1} の攻撃を阻んだ", e.name, this.name);
+                            else Console.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
                             CombatLog.Add(this, e, CombatKind.Barrier, 0);
                             revealGemEffect(e, Gem.GemAbility.Barrier);
                         }
@@ -695,9 +701,14 @@ namespace Maze
 
         // ─── 宝石効果ヘルパー ───────────────────────────
         // 保持しているサファイアの防御値（同季節は最強1個のみ有効）。近接攻撃と Dragon の炎に効く
+        // 生まれつき宝石と同じ力を持つ者（キルケーの館の獅子＝夏の結界、狼＝冬の牙）。宝石を持たせると倒したとき床に落ちてしまうので、
+        // 力だけを持たせる。値は宝石と同じ意味（結界・クリティカルの強さ: 1=小 2=大）
+        protected virtual int innateBarrier { get { return 0; } }
+        protected virtual int innateCrit { get { return 0; } }
+
         internal int getGemBarrier()
         {
-            int best = 0;
+            int best = innateBarrier;
             foreach (Item item in itemlist)
                 if (item.entity is Gem g && g.ability == Gem.GemAbility.Barrier)
                     if (g.power > best) best = g.power;
@@ -707,7 +718,7 @@ namespace Maze
         // 保持しているアクアマリンの最大クリティカル率（%）
         private int getGemCritChance()
         {
-            int best = 0;
+            int best = innateCrit >= 2 ? 25 : innateCrit == 1 ? 15 : 0;
             foreach (Item item in itemlist)
                 if (item.entity is Gem g && g.ability == Gem.GemAbility.CritBoost)
                 {
@@ -720,7 +731,7 @@ namespace Maze
         // 保持しているアクアマリンの最大パワー（倍率計算用: 1=小1.3倍, 2以上=大1.5倍）
         private int getGemCritPower()
         {
-            int best = 0;
+            int best = innateCrit;
             foreach (Item item in itemlist)
                 if (item.entity is Gem g && g.ability == Gem.GemAbility.CritBoost)
                     if (g.power > best) best = g.power;

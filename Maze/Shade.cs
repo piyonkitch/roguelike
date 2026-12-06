@@ -76,6 +76,33 @@ namespace Maze
             murmurWait = 8 + rnd.Next(6);   // 8〜13ターンおき
         }
 
+        // テイレシアスに会ったあと、血を求めて Hero に群がる（Logic.releaseShades()）。後から足した保存項目
+        [OptionalField] public bool swarming;
+        const int SwarmChase = 10;      // Hero へ向かう歩数
+        const int ColdTouchChance = 50; // 隣のパーティーメンバーに触れる確率（%）
+
+        // 冷たい手: 鎧（固さ）も結界も通り抜けて HP を1奪う。石になって動けない間に囲まれると危ない
+        bool coldTouch(List<Entity> entitylist)
+        {
+            foreach (Entity e in entitylist)
+            {
+                if (!e.isPartyMember || e.hit <= 0) continue;
+                if (e is Companion c && c.isInactive) continue;
+                if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) != 1) continue;
+                if (rnd.Next(100) >= ColdTouchChance) return true;   // 触れそこねても、そのターンはそこにとどまる
+                e.hit -= 1;
+                Console.WriteLine("冥府の霊の冷たい手が {0} に触れた！", e.name);
+                CombatLog.Add(this, e, CombatKind.Hit, 1);
+                if (e.hit <= 0)
+                {
+                    e.becomeCorpse();
+                    Console.WriteLine("{0} は {1} を倒した", name, e.name);
+                }
+                return true;
+            }
+            return false;
+        }
+
         public override bool avoidsAttack(Entity attacker)
         {
             return rnd.Next(100) < 50;
@@ -84,6 +111,20 @@ namespace Maze
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             if (!entitylist.Contains(this)) return;   // エルペーノールが弔われて消えた（このターンのスナップショットには残っている）
+            if (swarming)
+            {
+                if (coldTouch(entitylist)) return;
+                string route = maze.walk(xpos, ypos, target.xpos, target.ypos);
+                if (route != "" && route.Length <= SwarmChase)
+                {
+                    string d = route.Substring(0, 1);
+                    int nx = xpos + (d == "→" ? 1 : d == "←" ? -1 : 0), ny = ypos + (d == "↓" ? 1 : d == "↑" ? -1 : 0);
+                    foreach (Entity e in entitylist)   // 生き物のいるマスには入らない（触れるのは冷たい手だけ）
+                        if (e.xpos == nx && e.ypos == ny && e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@' || e.graph == '&')) return;
+                    base.manualmove(d, maze, entitylist);
+                    return;
+                }
+            }
             murmur(target);   // ささやいても動きは今までどおり
             string dir = "←→↑↓"[rnd.Next(4)].ToString();
             switch (dir)
