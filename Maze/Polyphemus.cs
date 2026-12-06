@@ -42,7 +42,7 @@ namespace Maze
     [Serializable]
     class Polyphemus : Cyclops
     {
-        Random rnd = new Random();   // 古いセーブとの互換のため残している（使っていない）
+        Random rnd = Rng.Create();   // 古いセーブとの互換のため残している（使っていない）
 
         public Polyphemus(MazeAlgo maze) : base(maze)
         {

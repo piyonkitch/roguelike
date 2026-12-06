@@ -64,7 +64,7 @@ namespace Maze
                 int nx = xpos + dxs[i], ny = ypos + dys[i];
                 foreach (Entity e in entitylist)
                 {
-                    if (e.isPartyMember && e.hit > 0 && e.xpos == nx && e.ypos == ny)
+                    if (e.isPartyMember && e.hit > 0 && e.xpos == nx && e.ypos == ny && !e.isInvisible)   // 見えない相手は狙わない
                     {
                         manualmove(dirs[i], maze, entitylist);
                         attacks++;

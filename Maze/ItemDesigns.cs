@@ -291,7 +291,9 @@ namespace Maze
                 new PointF(13, -17), new PointF(10, -3), new PointF(-10, -3), new PointF(-13, -17),
             };
             Color baseC;
-            if (kindName.Contains("Leather")) baseC = Color.FromArgb(139, 90, 43);
+            if (kindName.Contains("Cloak")) baseC = Color.FromArgb(75, 85, 100);               // 透明のクローク
+            else if (kindName.Contains("Crystal")) baseC = Color.FromArgb(165, 220, 240);      // 氷のクリスタルのチェインメール
+            else if (kindName.Contains("Leather")) baseC = Color.FromArgb(139, 90, 43);
             else if (kindName.Contains("Ring")) baseC = Color.FromArgb(150, 150, 160);
             else if (kindName.Contains("Scale")) baseC = Color.FromArgb(125, 135, 145);
             else if (kindName.Contains("Chain")) baseC = Color.FromArgb(170, 170, 180);

@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Siren : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
         private const int SONG_RANGE = 5;
 
         public Siren(MazeAlgo maze) : base(maze)
@@ -65,7 +65,7 @@ namespace Maze
                 int nx = xpos + dxs[i], ny = ypos + dys[i];
                 foreach (Entity e in entitylist)
                 {
-                    if (e.isPartyMember && e.hit > 0 && e.xpos == nx && e.ypos == ny)
+                    if (e.isPartyMember && e.hit > 0 && e.xpos == nx && e.ypos == ny && !e.isInvisible)
                     {
                         manualmove(dirs[i], maze, entitylist);
                         return;
@@ -76,7 +76,7 @@ namespace Maze
             // 魅了の歌: 射程内・射線が通るパーティメンバーを1体、40%の確率で魅了する
             foreach (Entity e in entitylist)
             {
-                if (!e.isPartyMember || e.hit <= 0 || e.charmed > 0) continue;
+                if (!e.isPartyMember || e.hit <= 0 || e.charmed > 0 || e.isInvisible) continue;   // 見えない相手には歌えない
                 if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) > SONG_RANGE) continue;
                 if (!isSeeThru(maze, xpos, ypos, e.xpos, e.ypos)) continue;
 

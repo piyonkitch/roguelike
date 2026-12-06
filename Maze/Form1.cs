@@ -241,7 +241,7 @@ namespace Maze
                 else
                 {
                     // 文字の色: Companion は青、ほかは各自の mapColor（既定は赤）
-                    using (Brush brush = new SolidBrush(e.isCompanion ? System.Drawing.Color.Blue : e.mapColor))
+                    using (Brush brush = new SolidBrush(e.isInvisible ? System.Drawing.Color.Gray : e.isCompanion ? System.Drawing.Color.Blue : e.mapColor))   // 透明のクロークを着ている者は灰色
                         g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
                 }
             }

@@ -414,6 +414,8 @@ namespace Maze
         {
             Armor ar = entity.armor;
             Color plate = ar.name == "Leather Armor" ? Color.FromArgb(150, 100, 60)
+                        : ar is Cloak ? Color.FromArgb(75, 85, 100)          // 透明のクローク: くすんだ灰青の布
+                        : ar is CrystalMail ? Color.FromArgb(165, 220, 240)  // 氷のクリスタル: 淡い水色
                         : ar.isRust ? Color.FromArgb(160, 95, 65)
                         : Color.FromArgb(170, 175, 185);
             Line(g, c, w * 2.0f, r.hip, r.neckTop);

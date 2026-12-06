@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Gold : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Gold(MazeAlgo maze, int floor)
             : base(maze)

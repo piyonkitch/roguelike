@@ -42,7 +42,7 @@ namespace Maze
     [Serializable]
     class Shade : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Shade(MazeAlgo maze) : base(maze)
         {

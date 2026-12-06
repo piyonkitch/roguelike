@@ -42,7 +42,7 @@ namespace Maze
     [Serializable]
     class Circe : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Circe(MazeAlgo maze) : base(maze)
         {
@@ -83,7 +83,7 @@ namespace Maze
 
             foreach (Entity e in entitylist)
             {
-                if (!e.isPartyMember || e.hit <= 0) continue;
+                if (!e.isPartyMember || e.hit <= 0 || e.isInvisible) continue;   // 見えない相手には杖を向けられない
                 if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) > 1) continue;
                 if (e.polymorphed > 0) continue;
                 if (e.itemlist.Any(item => item.entity is MolyRoot)) continue; // モーリュの根で無効化

@@ -68,7 +68,7 @@ namespace Maze
         private Use myuse;                      // インスタンスごとの use() の実体をしまうところ
         private string nickname;                // 識別されていない時の名前
         private string realname;                // 識別済みの時の名前
-        static private Random rnd = new Random();
+        static private Random rnd = Rng.Create();
 
         //
         // スクロールの諸元
@@ -101,7 +101,7 @@ namespace Maze
         // スタティックコンストラクタで、nickname をシャッフルしておく
         static Scroll()
         {
-            Random rnd = new Random();
+            Random rnd = Rng.Create();
             for (int i = 0; i < scrolldef.Count() * 3; i++)
             {
                 int j = rnd.Next(scrolldef.Count());
@@ -217,6 +217,7 @@ namespace Maze
         {
             user.frozen = 4 + rnd.Next(4);                  // rogue を参考に、4-8ターン寝る
             user.frozenBy = null;                           // 眠りでは凍傷を負わない
+            user.asleep = true;                             // 眠っている間は回復する（Entity.naturalRegen()）
             Console.WriteLine("眠たい");
             CombatLog.SetUseEffect(user, UseEffect.Sleep, true);
             effectShown = true;

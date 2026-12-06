@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Armor : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
         public int hardness { get; set; }
         private bool rustable; // 錆びやすい
         public bool needsProtect { get { return rustable || isRust; } }  // Protect の Scroll がまだ役に立つか（錆びる・錆びている）

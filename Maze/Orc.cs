@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Orc : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Orc(MazeAlgo maze) : base(maze) {
             name = "Orc";

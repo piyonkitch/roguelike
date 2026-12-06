@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Kobold : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Kobold(MazeAlgo maze) : base(maze) {
             name = "Kobold";

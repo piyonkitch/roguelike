@@ -42,7 +42,7 @@ namespace Maze
     class Ice : Entity
     {
         bool angry;
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Ice(MazeAlgo maze) : base(maze)
         {
@@ -59,7 +59,7 @@ namespace Maze
             // 隣にいる生き物（Hero・Companion・ほかの敵）から、毎ターン1体をランダムに選んで凍らせようとする。
             // すでに凍っている相手は凍らせない（重ねがけすると凍結が解けず、Hero のターンが永遠に回らなくなる）
             List<Entity> near = entitylist.Where(e => e != this && e.hit > 0 &&
-                (e.isPartyMember || char.IsLetter(e.graph)) && !e.isNonHostile && e.frozen <= 0 &&
+                (e.isPartyMember || char.IsLetter(e.graph)) && !e.isNonHostile && e.frozen <= 0 && !e.isInvisible &&
                 Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) == 1).ToList();
             if (near.Count == 0) return;
             Entity victim = near[rnd.Next(near.Count)];

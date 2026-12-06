@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Dwarf : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         // 移動速度制御（2ターンに1回行動）
         private bool skipTurn = false;

@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Dragon : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Dragon(MazeAlgo maze) : base(maze) {
             graph = graphOrig = 'D';
@@ -49,6 +49,13 @@ namespace Maze
             hit = hitmax = 10;
             strength = strengthmax = 4;
             toughness = 4;
+        }
+
+        // 見えない者（透明のクローク）に攻撃されてから、手探りで炎を吐くターン数
+        [System.Runtime.Serialization.OptionalField] int gropeTurns;
+        public override void beat(Entity attacker)
+        {
+            if (attacker != null && attacker.isInvisible) gropeTurns = 3;
         }
 
         // 炎が (tx,ty) まで届くか（壁を越えない）。隣は届く。縦か横に2マスなら間のマスが壁でないこと。
@@ -72,22 +79,42 @@ namespace Maze
             int victimDist = int.MaxValue;
             foreach (Entity e in entitylist)
             {
-                if (!e.isPartyMember || e.hit <= 0) continue;
+                if (!e.isPartyMember || e.hit <= 0 || e.isInvisible) continue;   // 見えない相手は狙えない
                 if (e is Companion c && c.isInactive) continue;
                 int d = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
                 if (d > 2 || !breathReaches(maze, e.xpos, e.ypos)) continue;
                 if (d < victimDist || (d == victimDist && rnd.Next(2) == 0)) { victim = e; victimDist = d; }
             }
+            // 見えない者に攻撃されたばかりで、狙える相手がいなければ、手探りで適当な方向へ炎を吐く（そこにいれば当たる）
+            bool groping = false;
+            if (victim == null && gropeTurns > 0)
+            {
+                gropeTurns--;
+                int gx = xpos + rnd.Next(-2, 3), gy = ypos + rnd.Next(-2, 3);
+                bool inside = gx >= 0 && gy >= 0 && gx < Constant.NGRID && gy < Constant.NGRID;   // 地図の外には吐かない
+                if (inside && Math.Abs(gx - xpos) + Math.Abs(gy - ypos) <= 2 && !(gx == xpos && gy == ypos) && breathReaches(maze, gx, gy))
+                {
+                    Console.WriteLine("{0} は見えない相手に向かって、手探りで炎を吐いた", name);
+                    foreach (Entity e in entitylist)
+                        if (e.isPartyMember && e.hit > 0 && e.xpos == gx && e.ypos == gy) { victim = e; break; }
+                    if (victim == null) return;     // 誰もいない所に吐いた
+                    groping = true;
+                }
+            }
             if (victim != null)
             {
-                Console.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
+                if (!groping) Console.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
                 // 炎は鎧（固さ）では防げないが、サファイアの結界は効く（ダメージ 2〜3 から結界の値を引く）。
                 // 鎧で防げると Dragon が「固い敵」の1つになってしまうので、鎧を着ても安心できない敵のままにし、
                 // 結界の宝石（2階・3階の宝石クエスト）を集める意味を持たせる
                 if (rnd.Next(100) < 30)             // 30%の確率でヒット
                 {
                     int barrier = victim.getGemBarrier();
-                    int damage = Math.Max(0, rnd.Next(2) + 2 - barrier);
+                    // 氷のクリスタルのチェインメールは炎をさらに2減らす（結界とは別に効く）
+                    int iceGuard = victim.armor is CrystalMail ? CrystalMail.BreathGuard : 0;
+                    int fire = rnd.Next(2) + 2;
+                    int damage = Math.Max(0, fire - barrier - iceGuard);
+                    if (iceGuard > 0 && fire - barrier > 0) Console.WriteLine("氷の鎧が炎を受け止めた");
                     if (barrier > 0) Entity.revealGemEffect(victim, Gem.GemAbility.Barrier);
                     if (damage == 0)
                     {

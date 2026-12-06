@@ -42,7 +42,7 @@ namespace Maze
     [Serializable]
     class Stair : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Stair(MazeAlgo maze)
             : base(maze)

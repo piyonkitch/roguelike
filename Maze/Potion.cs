@@ -69,7 +69,7 @@ namespace Maze
         private Use myuse;                      // インスタンスごとの use() の実体をしまうところ
         private string nickname;                // 識別されていない時の名前
         private string realname;                // 識別済みの時の名前
-        private Random rnd = new Random();
+        private Random rnd = Rng.Create();
 
         //
         // ポーションの諸元
@@ -101,7 +101,7 @@ namespace Maze
         // スタティックコンストラクタで、nickname をシャッフルしておく
         static Potion()
         {
-            Random rnd = new Random();
+            Random rnd = Rng.Create();
             for (int i = 0; i < potiondef.Count() * 3; i++)
             {
                 int j = rnd.Next(potiondef.Count());

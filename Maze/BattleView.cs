@@ -840,6 +840,7 @@ namespace Maze
                 a.stone = a.frozen && (e.frozenBy is GorgonHead || hitStone);   // ゴルゴンの首に石にされた（氷のかわりに石で描く）
                 a.charmed = alive && ((e.charmed > 0 && !pendCharm) || hitCharm);
                 a.pig = (e.polymorphed > 0 && !pendPig) || hitPig;
+                if (e.isInvisible) a.alpha = Math.Min(a.alpha, 0.4f);   // 透明のクロークを着ている者は半透明で描く
             }
             return a;
         }

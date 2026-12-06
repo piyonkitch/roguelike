@@ -239,15 +239,12 @@ namespace Maze
 
                 hero = new Hero(maze);
                 entitylist.Add(hero);
-                System.Threading.Thread.Sleep(20);
 
                 companions = new List<Entity>();
                 companions.Add(new Companion(maze));
                 placeCompanionNearHero(companions[0]);
-                System.Threading.Thread.Sleep(20);
                 companions.Add(new Companion(maze));
                 placeCompanionNearHero(companions[1]);
-                System.Threading.Thread.Sleep(20);
                 foreach (Entity c in companions) entitylist.Add(c);
 
                 initEnemyAndThings();
@@ -315,7 +312,6 @@ namespace Maze
                 // 上り階段を Hero の入口位置に配置（1階には上り階段なし）
                 if (floor > 1)
                     entitylist.Add(new StairUp(maze, hero.xpos, hero.ypos));
-                System.Threading.Thread.Sleep(20);
 
                 foreach (Entity c in companions)
                 {
@@ -492,7 +488,7 @@ namespace Maze
             if (floor == 6)
             {
                 carveStrait6();
-                // 海峡が不良なら作り直しになるので、残りの配置（Thread.Sleep を伴う）を省いて早めに抜ける
+                // 海峡が不良なら作り直しになるので、残りの配置を省いて早めに抜ける
                 if (!strait6Valid) return;
 
                 // Companion は海峡を作る前に配置されているため、壁の帯に埋まったり、渦の上や向こう側に
@@ -519,19 +515,16 @@ namespace Maze
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("A"), 1)); i++)
             {
                 entitylist.Add(new Acid(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Bat
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("B"), 1)); i++)
             {
                 entitylist.Add(new Bat(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Dragon
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("D"), 1)); i++)
             {
                 entitylist.Add(new Dragon(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Hobbit（全員に名前をつける。3階の最後の1体はBilbo＝クエストギバー。1階の Sting を3階まで運ぶ依頼になる）
             // Bilbo 以外は宝石クエストの昔話を1つずつ語る（2階の1人目＝話0、2人目＝話1、3階の1人目＝話2）
@@ -539,7 +532,6 @@ namespace Maze
             for (int i = 0; i < hobbitCount; i++)
             {
                 Hobbit h = new Hobbit(maze);
-                System.Threading.Thread.Sleep(20);
                 h.loreIndex = Math.Max(0, (floor - 2) * 2 + i);
                 if (floor == 3 && i == hobbitCount - 1)
                 {
@@ -557,43 +549,36 @@ namespace Maze
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("I"), 1)); i++)
             {
                 entitylist.Add(new Ice(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Kobold
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("K"), 1)); i++)
             {
                 entitylist.Add(new Kobold(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Orc
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("O"), 1)); i++)
             {
                 entitylist.Add(new Orc(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Gold
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("$"), 1)); i++)
             {
                 entitylist.Add(new Gold(maze, floor));
-                System.Threading.Thread.Sleep(20);
             }
             // Potion
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("!"), 1)); i++)
             {
                 entitylist.Add(new Potion(maze, floor));
-                System.Threading.Thread.Sleep(20);
             }
             // Scroll
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("?"), 1)); i++)
             {
                 entitylist.Add(new Scroll(maze, floor));
-                System.Threading.Thread.Sleep(20);
             }
             // Weapon
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf(")"), 1)); i++)
             {
                 entitylist.Add(new Weapon(maze, floor));
-                System.Threading.Thread.Sleep(20);
             }
             // クエストアイテム: 1階にのみ「Sting」を配置
             if (floor == 1)
@@ -601,32 +586,27 @@ namespace Maze
                 Weapon sting = new Weapon(maze, 1);
                 sting.engraveName = "Sting";
                 entitylist.Add(sting);
-                System.Threading.Thread.Sleep(20);
             }
 
             // Dwarf（elist の d 列。大文字 D は Dragon が使用済みのため小文字 d を割り当てている）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("d"), 1)); i++)
             {
                 entitylist.Add(new Dwarf(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Siren
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("S"), 1)); i++)
             {
                 entitylist.Add(new Siren(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // Polyphemus
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("P"), 1)); i++)
             {
                 entitylist.Add(new Polyphemus(maze));
-                System.Threading.Thread.Sleep(20);
             }
             // 呪われた乗組員（Scylla・Charybdisは6階生成時に carveStrait6() で別途配置される）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("C"), 1)); i++)
             {
                 entitylist.Add(new CursedSailor(maze));
-                System.Threading.Thread.Sleep(20);
             }
 
             // Circe・モーリュの根・冥府の霊・テイレシアス: 7階にのみ配置
@@ -634,39 +614,41 @@ namespace Maze
             {
                 Circe circe = new Circe(maze);
                 entitylist.Add(circe);
-                System.Threading.Thread.Sleep(20);
                 // キルケーの館を守る狼2頭と獅子1頭（原作第10歌）。キルケーのそばに置く
                 foreach (Entity beast in new Entity[] { new Wolf(maze), new Wolf(maze), new Lion(maze) })
                 {
                     placeNear(beast, circe.xpos, circe.ypos, 4);
                     entitylist.Add(beast);
-                    System.Threading.Thread.Sleep(20);
                 }
                 entitylist.Add(new MolyRoot(maze));
-                System.Threading.Thread.Sleep(20);
                 for (int i = 0; i < 3; i++)
                 {
                     entitylist.Add(new Shade(maze));
-                    System.Threading.Thread.Sleep(20);
                 }
                 entitylist.Add(new Teiresias(maze));
-                System.Threading.Thread.Sleep(20);
                 // エルペーノールの霊と、届けてほしいと頼まれる櫂（名前付きの武器。弱い）
                 entitylist.Add(new Elpenor(maze));
-                System.Threading.Thread.Sleep(20);
                 Weapon oar = new Weapon(maze, 2);   // 木の櫂なので錆びない（2階の武器を元にすると錆びない）
                 oar.name = "櫂";
                 oar.engraveName = Elpenor.OarName;
                 oar.sharpness = 1;
                 entitylist.Add(oar);
-                System.Threading.Thread.Sleep(20);
             }
 
             // Armor
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("["), 1)); i++)
             {
                 entitylist.Add(new Armor(maze, floor));
-                System.Threading.Thread.Sleep(20);
+            }
+            // 特別な鎧: 2階に透明のクローク、3階に氷のクリスタルのチェインメール（Hero から行ける場所に置く）
+            if (floor == 2 || floor == 3)
+            {
+                Armor special;
+                do
+                {
+                    special = floor == 2 ? (Armor)new Cloak(maze) : new CrystalMail(maze);
+                } while (maze.walk(hero.xpos, hero.ypos, special.xpos, special.ypos) == "");
+                entitylist.Add(special);
             }
             // Stair: Hero から行ける場所が出るまで置き直し、行ける階段だけを足す
             // （以前は行けなかった階段も entitylist に残り、壁に囲まれた余分な > ができていた）
@@ -676,7 +658,6 @@ namespace Maze
                 do
                 {
                     stair = new Stair(maze);
-                    System.Threading.Thread.Sleep(20);
                 } while (maze.walk(hero.xpos, hero.ypos, stair.xpos, stair.ypos) == "");
                 if (floor == 4)
                 {
@@ -693,11 +674,11 @@ namespace Maze
             // 4階のみ大アンバーと大アクアマリンの2個が登場する
             switch (floor)
             {
-                case 2: entitylist.Add(Gem.CreateLargeRoseQuartz(maze)); System.Threading.Thread.Sleep(20); break;
-                case 3: entitylist.Add(Gem.CreateLargeSapphire(maze));   System.Threading.Thread.Sleep(20); break;
+                case 2: entitylist.Add(Gem.CreateLargeRoseQuartz(maze)); break;
+                case 3: entitylist.Add(Gem.CreateLargeSapphire(maze)); break;
                 case 4:
-                    entitylist.Add(Gem.CreateLargeAmber(maze));       System.Threading.Thread.Sleep(20);
-                    entitylist.Add(Gem.CreateLargeAquamarine(maze));  System.Threading.Thread.Sleep(20);
+                    entitylist.Add(Gem.CreateLargeAmber(maze));
+                    entitylist.Add(Gem.CreateLargeAquamarine(maze));
                     break;
             }
             // 小さな宝石は宝石クエストの対象である1-4階にのみ配置する
@@ -706,7 +687,6 @@ namespace Maze
                 for (int i = 0; i < 2; i++)
                 {
                     entitylist.Add(createRandomSmallGem(maze));
-                    System.Threading.Thread.Sleep(20);
                 }
             }
 
@@ -775,8 +755,7 @@ namespace Maze
             for (int y = 0; y < Constant.NGRID; y++)
                 maze.setWall(column, y, true);
 
-            Random rnd = new Random();
-            System.Threading.Thread.Sleep(20);
+            Random rnd = Rng.Create();
             int scyllaGateY = rnd.Next(1, Constant.NGRID - 1);
             int charybdisGateY;
             do { charybdisGateY = rnd.Next(1, Constant.NGRID - 1); } while (Math.Abs(charybdisGateY - scyllaGateY) < 4);
@@ -839,6 +818,21 @@ namespace Maze
             e.xpos = c[0]; e.ypos = c[1];
         }
 
+        // 敵に渡す「追いかける相手」。Hero が透明のクロークを着ていれば、敵には見えないので、
+        // かわりに適当な床のマスを渡す（敵はそちらへ向かったり、ふだんどおり歩き回ったりする）。
+        // パーティーとゴルゴンの首（ペルセポネが Hero のもとへ送るもの）には本物の Hero を渡す
+        private Entity targetFor(Entity e)
+        {
+            if (!hero.isInvisible || e.isPartyMember || e is GorgonHead) return hero;
+            Entity blind = hero.Clone();
+            for (int t = 0; t < 50; t++)
+            {
+                int x = waveRnd.Next(Constant.NGRID), y = waveRnd.Next(Constant.NGRID);
+                if (!maze.isWall(x, y)) { blind.xpos = x; blind.ypos = y; break; }
+            }
+            return blind;
+        }
+
         // Companion を Hero の近くに置く。穴も敵のいるマス（6階の Scylla 等）も通らずに
         // Hero のもとへ歩いて行ける位置を選ぶ（見つからなければ最後の候補のまま）
         private void placeCompanionNearHero(Entity c)
@@ -883,8 +877,7 @@ namespace Maze
 
         private Gem createRandomSmallGem(MazeAlgo maze)
         {
-            Random rnd = new Random();
-            System.Threading.Thread.Sleep(20);
+            Random rnd = Rng.Create();
             switch (rnd.Next(8))
             {
                 case 0: return Gem.CreateSmallRoseQuartz(maze);
@@ -1011,11 +1004,12 @@ namespace Maze
             do
             {                    // hero.frozen が > 0、または hero.charmed が > 0 なら繰り返す
                 if (hero.polymorphed > 0) hero.polymorphed--;
+                hero.naturalRegen();              // 自然回復（ほかの者は Entity.move() で）
                 Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
 
                 foreach (Entity e in entitylist.ToList())  // ToList() でスナップショットを作りループ中の変更を許容
                 {
-                    e.move(maze, entitylist, hero);
+                    e.move(maze, entitylist, targetFor(e));
                 }
 
                 // ' ' になってしまった Entity を削る (他の Entity と重なった時にうまくいかないので)
@@ -1087,7 +1081,7 @@ namespace Maze
                 {
                     hero.applyFrostbite();      // Ice Jerry に凍らされている間は凍傷を負うことがある
                     hero.frozen--;
-                    if (hero.frozen <= 0) hero.frozenBy = null;
+                    if (hero.frozen <= 0) { hero.frozenBy = null; hero.asleep = false; }
                 }
                 // Hero が倒れたら（凍傷など）、続きのターンは進めない
             } while (hero.hit > 0 && ++worldTurns < MaxWorldTurnsPerTick && (wasFrozen || applyHeroCharm()));
@@ -1279,7 +1273,7 @@ namespace Maze
         // 7階の冥府探訪クエストの進捗を確認する（Hero・Companionどちらがテイレシアスに隣接しても達成）
         // ポセイドンの怒りの大波（6階）。10〜16ターンおきに、1ターン前に予告してから、
         // 生き物を波の向きへ最大2マス押す。Hero が穴（カリュブディス）に押し流されたら落として true を返す
-        private readonly Random waveRnd = new Random();
+        private readonly Random waveRnd = Rng.Create();
         private bool applyPoseidonWave()
         {
             PolyphemusQuest q = polyphemusQuest;

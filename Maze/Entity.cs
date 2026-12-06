@@ -73,7 +73,7 @@ namespace Maze
         public Weapon weapon { get; set; }  // 武器 XXX public である必要があるか？
         public Armor armor { get; set; }    // 鎧 XXX public である必要があるか？
 
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Entity(MazeAlgo maze)
         {
@@ -176,6 +176,9 @@ namespace Maze
                         if (this.isCompanion && e is Hobbit) return false;
                         // Companion は Ice Jerry も攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
                         if (this.isCompanion && e is Ice) return false;
+                        // Companion は、自分からは戦わない相手（怒る前のほかのキュクロプス）も攻撃しない。
+                        // Hero について歩く道の上にいると、ぶつかって攻撃になり、怒らせていた
+                        if (this.isCompanion && e.isPeaceful) return false;
                         // 戦わない相手（Teiresias・降参した Circe）は誰からも攻撃されない（クエストの案内役を倒してしまわないため）
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
@@ -285,11 +288,12 @@ namespace Maze
         public virtual void move(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             if (!isLive()) return;
+            naturalRegen();
             if (frozen > 0)
             {
                 applyFrostbite();               // Ice Jerry に凍らされている間は凍傷を負うことがある
                 frozen--;
-                if (frozen <= 0) frozenBy = null;
+                if (frozen <= 0) { frozenBy = null; asleep = false; }
                 return;
             }
             if (charmed > 0)
@@ -343,7 +347,7 @@ namespace Maze
             if (rallyTurns > 0)
             {
                 rallyTurns--;
-                if (rallyTarget != null && rallyTarget.isLive() && entitylist.Contains(rallyTarget))
+                if (rallyTarget != null && rallyTarget.isLive() && entitylist.Contains(rallyTarget) && !rallyTarget.isInvisible)
                 {
                     r = maze.walk(xpos, ypos, rallyTarget.xpos, rallyTarget.ypos);
                     if (r != "") return r.Substring(0, 1);
@@ -410,6 +414,7 @@ namespace Maze
         static int GearPower(Entity e)
         {
             if (e is Weapon w) return EnemyGearBonus(w.sharpness);
+            if (e is Cloak || e is CrystalMail) return -1;   // 特別な鎧は敵が拾いに行ったり着たりしない（透明の敵になってしまうため）
             if (e is Armor a) return EnemyGearBonus(a.hardness);
             return -1;
         }
@@ -528,9 +533,21 @@ namespace Maze
                 case "↑": { if (ypos > 0                  && tryMove(xpos, ypos-1, maze, entitylist)) ypos--; break; }
                 case "↓": { if (ypos < Constant.NGRID - 1 && tryMove(xpos, ypos+1, maze, entitylist)) ypos++; break; }
             }
+        }
 
-            // 20% の確率でヒットを回復
-            if (rnd.Next(100) < 20 && hit < hitmax) hit++;
+        // 自然回復: 毎ターン、生きている者は（動いても立ち止まっていても）20% で HP+1。
+        // 凍っている・石になっている・時間が止まっている間は回復しない。眠っている間（Scroll of Sleep）は回復する。
+        // 以前は「1歩動こうとしたとき」（manualmove）だけ回復していたので、立ち止まっている Companion や
+        // 動かない敵（Scylla・キルケー・Ice Jerry など）は回復しなかった。Hero は Logic.tick()、ほかの者は move() から呼ぶ
+        [OptionalField] public bool asleep;     // Scroll of Sleep で眠っている（frozen が 0 になったら false に戻す）
+        // 透明のクロークを着ていて、敵から見えない（MagicArmor.cs の Cloak）
+        public bool isInvisible { get { return armor is Cloak && hit > 0; } }
+
+        internal void naturalRegen()
+        {
+            if (hit <= 0 || hit >= hitmax) return;
+            if (frozen > 0 && !(asleep && frozenBy == null)) return;
+            if (rnd.Next(100) < 20) hit++;
         }
 
         public virtual bool isUsable()

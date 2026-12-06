@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Weapon : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
         private string origName;
         public override string name
         {

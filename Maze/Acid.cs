@@ -42,7 +42,7 @@ namespace Maze
     class Acid : Entity
     {
         bool angry;
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Acid(MazeAlgo maze) : base(maze)
         {

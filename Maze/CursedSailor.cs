@@ -42,7 +42,7 @@ namespace Maze
     [Serializable]
     class CursedSailor : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public CursedSailor(MazeAlgo maze) : base(maze)
         {

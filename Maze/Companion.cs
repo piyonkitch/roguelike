@@ -398,7 +398,7 @@ namespace Maze
             if (e is Weapon w)
                 return w.engraveName == null && weapon != null && w.sharpness <= ((Weapon)weapon).sharpness;
             if (e is Armor a)
-                return armor != null && a.hardness <= ((Armor)armor).hardness;
+                return armor != null && ArmorValue(a) <= ArmorValue((Armor)armor);
             if (e is Scroll s) return scrollUseless(s);
             if (e is Gem g) return gemPower(this, g.ability) >= g.power && g.ability != Gem.GemAbility.None;  // 効かない宝石は拾いに行かない
             return e.isUsable() && e.isHarmful();
@@ -440,6 +440,14 @@ namespace Maze
                 Console.WriteLine("{0} は {1} を {2} のために置いた", name, itemName, needy.name);
                 return;     // 1ターンに1個
             }
+        }
+
+        // 鎧の値打ち: 固さに、特別な鎧の力を足して比べる（固さだけで比べると、クロークや氷の鎧を「弱い鎧」として捨ててしまう）
+        static int ArmorValue(Armor a)
+        {
+            if (a is Cloak) return 100;                     // 透明: 敵に狙われない。Companion を守る一番の力なので、いつもこれを選ぶ
+            if (a is CrystalMail) return a.hardness + 2;    // Dragon の炎に強い（Chain Mail より選び、Banded Mail とは同じ）
+            return a.hardness;
         }
 
         // 今の階。Logic.tick() が毎ターン入れる（強化の Scroll を読む時期の判断に使う）
@@ -679,7 +687,7 @@ namespace Maze
                 if (e == armor) continue;                       // 装備中はスキップ
 
                 Armor newArmor = (Armor)e;
-                if (armor == null || newArmor.hardness > ((Armor)armor).hardness)
+                if (armor == null || ArmorValue(newArmor) > ArmorValue((Armor)armor))
                 {
                     // 古い鎧をunequip & drop
                     if (armor != null)

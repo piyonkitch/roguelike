@@ -42,7 +42,7 @@ namespace Maze
     class Hobbit : Entity
     {
         bool angry;
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public bool isQuestGiver { get; set; }
         public bool questCompleted { get; set; }

@@ -55,7 +55,7 @@ namespace Maze
         // initialize a maze (dungeon) using random number generator.
         public override void initmaze()
         {
-            Random rnd = new Random();
+            Random rnd = Rng.Create();
 
             for (int y = 0; y < Constant.NGRID; y++)
             {

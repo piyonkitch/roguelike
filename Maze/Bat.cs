@@ -41,7 +41,7 @@ namespace Maze
     [Serializable]
     class Bat : Entity
     {
-        Random rnd = new Random();
+        Random rnd = Rng.Create();
 
         public Bat(MazeAlgo maze)
             : base(maze)

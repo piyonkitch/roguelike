@@ -29,6 +29,8 @@ roguelike/
     ├── GorgonHead.cs       # ゴルゴンの首（graph='M'）。7階でテイレシアスに会うと現れる。攻撃できず、見つめられると石になる
     ├── [アイテム].cs       # Gold, Weapon, Armor, Potion, Scroll, Stair, StairUp, Item
     ├── StairUp.cs          # 上り階段エンティティ（graph='<'）
+    ├── MagicArmor.cs       # 特別な鎧: 透明のクローク（Cloak。2階）と氷のクリスタルのチェインメール（CrystalMail。3階）
+    ├── Rng.cs              # 乱数の配り役。種を指定しない乱数は必ず Rng.Create() で作る
     ├── Gem.cs              # 宝石エンティティ（graph='*'）本物・偽物共通クラス
     ├── Altar.cs            # 祭壇エンティティ（graph='_'）4階に4つ配置
     ├── BattleView.cs       # 戦闘ビュー（画面左）: CombatLog・タイムライン・エフェクト・背景
@@ -94,6 +96,18 @@ roguelike/
 - **炎は壁を越えない**（`Dragon.breathReaches()`）: 隣は届く。縦か横に2マスなら間のマスが壁でないこと。斜め隣なら角を作る2マスのどちらかが壁でないこと。届く相手がいなければ炎を吐かずに動く
 - 炎で倒れた者は `becomeCorpse()`（近接攻撃で倒れたときと同じ）
 
+### 特別な鎧（MagicArmor.cs）
+- **透明のクローク**（`Cloak`、name「Cloak of Invisibility」、固さ2・錆びない。2階に1個、Hero から行ける場所に置く）: 着ている者は敵に見えない（`Entity.isInvisible`）
+  - 敵は追いかけてこない（`Logic.targetFor()`: Hero が透明なら、敵には本物の Hero のかわりに適当な床のマスを「追いかける相手」として渡す。パーティーとゴルゴンの首には本物を渡す）。群れの仲間呼び（`rallyTarget`）も見えない相手には向かわない
+  - Dragon は狙って炎を吐かない。Siren の魅了・Ice Jerry の凍結・Scylla の攻撃・キルケーの豚化も見えない相手を選ばない。ゴルゴンの首は「こちらが首を見ると石になる」ので効く
+  - 攻撃しても姿は出ない。ただし敵が歩いてきて着ている者のマスに入ろうとすれば、体がそこにあるので攻撃になる
+  - 見えない者に攻撃された Dragon は、3ターンのあいだ、狙える相手がいなければ手探りで2マス以内の適当なマスに炎を吐く（そこにいれば当たる。地図の外には吐かない）
+  - 地図では着ている者の `@` を灰色、戦闘ビューでは半透明（`Anim.alpha`）で描く
+- **氷のクリスタルのチェインメール**（`CrystalMail`、name「Crystal Chain Mail」、固さ3・錆びない。3階に1個）: Dragon の炎のダメージを2減らす（`CrystalMail.BreathGuard`。サファイアの結界とは別に効く。「氷の鎧が炎を受け止めた」）
+- 敵はどちらも拾いに行かず、着ない（`Entity.GearPower()` が -1。透明の敵になってしまうため）
+- Companion は鎧を `Companion.ArmorValue()` で比べる: クロークはいつも一番（100）、氷の鎧は固さ+2。固さだけで比べると「弱い鎧」として捨ててしまうため
+- ボットで測った遊び方（約200回ずつ）: 「クロークと氷の鎧を別々の Companion に渡す」と、5階に着く Companion が平均0.04→1.2体に増えた。「氷の鎧は Hero が4階まで着る」と4階の死亡が減るかわりに Companion が減る。クリア率はどちらも5%前後
+
 ### Scroll
 - 6種類: Identify・Enchant Weapon（構えている武器 +1）・Enchant Armor（着ている鎧 +1）・Protect Weapon・Protect Armor（錆びなくする）・Sleep（有害、4〜7ターン眠る）。強化に上限はない（読むたびに +1）。武器・鎧を替えると強化した分はなくなる
 - **効果がはっきり出たら、その場で識別される**（Rogue・NetHack と同じ。`Scroll.use()`。各効果の関数が成功したときに `effectShown` を立てる）。「（Scroll of ... だとわかった）」と出る。武器・鎧がなくて何も起きなかった（「損した気がする」）、識別する物がなかった（「損した気分がした」）ときは識別されない
@@ -101,7 +115,7 @@ roguelike/
 
 ### 成長
 - 経験値5点でHPmax増加（+1〜3）・**MPmax増加（+1〜3）**、経験値リセット
-- 移動のたびに20%でHP自然回復
+- **自然回復**: 毎ターン、生きている者は（動いても立ち止まっていても）20% で HP+1（`Entity.naturalRegen()`。Hero は `Logic.tick()`、ほかの者は `Entity.move()` から呼ぶ）。凍っている・石になっている・時間が止まっている間は回復しない。眠っている間（Scroll of Sleep。`Entity.asleep`）は回復する。以前は「1歩動こうとしたとき」（`manualmove()`）だけ回復していたので、Hero のそばで待つ Companion や動かない敵（Scylla・キルケー・Ice Jerry など）は回復しなかった（2026-12-06 に変更）
 
 ### パーティ
 - Hero（赤）+ Companion 2体（青）の3人パーティ
@@ -393,14 +407,14 @@ roguelike/
 ## 既知の設計上の注意点
 
 - ゲームオーバー判定は `Logic` ではなく `Form1.show()` 内で行われている（`Form1.cs` にコメントあり）
-- `Entity` の乱数 `rnd` はフィールドに直接 `new Random()` しているため、短時間に複数インスタンスを生成すると同じシードになる可能性がある。`Logic.initEnemyAndThings()` で `Thread.Sleep(20)` を挟んでいるのはこの回避策
+- **乱数は `Rng.Create()` で作る**（`Rng.cs`）。`new Random()` は時計から種を作るので、短い間に続けて作ると同じ種になる。以前は物を1つ置くたびに `Thread.Sleep(20)` で待って避けていた（1階を作るのに1〜数秒かかっていた）が、`Rng` が1つの乱数から種を配るので待たなくてよくなった（2026-12-06。7階を20回作る時間が約50秒→0.1秒）。種を固定したい所（戦闘ビューの背景・効果音）だけは `new Random(種)` のまま
 - `entitylist` を `foreach` 中に変更できないため、死体の持ち物ドロップは `tick()` 内でループ外に分離して処理している
 - `tick()` の `foreach` は `entitylist.ToList()` でスナップショットを取っている。Companion の自動装備drop など `move()` 内で `entitylist` を変更する処理があるため
 - `Entity` に `isPartyMember`・`isCompanion` フラグあり。敵との `@` 衝突を攻撃にするか入れ替えにするかの判定に使用
 - `Companion` の `pendingMagicEffects`・`magicRnd` は `[NonSerialized]`。デシリアライズ後は `ensureTransients()` で再初期化される
 - `tryMove()` の `else` 分岐はすべての未知グラフ記号を「敵」として攻撃する。新しいエンティティを追加する際は `>` や `<` のように明示的に素通り処理を追加すること
 - 攻撃されてはいけない NPC（クエストの案内役など）は `Entity.isNonHostile` を true にする（Teiresias、降参した Circe、Elpenor）。攻撃はできるが自分からは戦わない相手は `Entity.isPeaceful`（怒る前のほかのキュクロプス。Companion が攻撃しない）。`tryMove()` の攻撃分岐、Companion の敵選び・魔法を撃つかどうかの判断、魔法が当たったときのダメージ（無効）がこれを見る。`e is Teiresias` のような個別の型判定は増やさないこと
-- `Companion` が `tryMove()` で Hobbit のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Hobbit`）
+- `Companion` が `tryMove()` で Hobbit のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Hobbit`）。Ice Jerry と、自分からは戦わない相手（`isPeaceful`＝怒る前のほかのキュクロプス）も同じ（Hero について歩く道の上にいると、ぶつかって攻撃になり怒らせていた）
 - 視界は `Logic.addVision()` にまとめられており、`newvision()` から **Heroのみ** 呼ぶ。Companion の視界は合成しない。`isEntitySeeable()` でも Hero の視界のみ判定し、Companion 自身は `isInactive` でなければ常時 `true` を返す
 - 描画時に同一マスに複数エンティティが重なった場合、`Form1.entityPriority()` で優先度を判定し最上位のものだけ表示する（Hero > Companion > 生きている敵 > 死体 > アイテム）
 - 射線確保移動（Companion AI）で `manualmove()` が失敗した場合（Hobbit等に阻まれた場合）は `return` せず次の行動に進む。移動成功判定は座標変化で確認する
