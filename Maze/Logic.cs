@@ -174,6 +174,10 @@ namespace Maze
         private bool isMazeAcceptable()
         {
             if (countReachableCells(hero.xpos, hero.ypos) < 80) return false;
+            // 下り階段を置けなかった地図は作り直す（Hero から行ける場所がない）
+            if (stairMissing) return false;
+            // 大蜘蛛の巣は、下り階段と Sting への道の妨げにしない: 巣の危ない範囲を通らずに、スタート地点から > と Sting へ行けること
+            if (entitylist.Any(e => e is Spider) && !nestsLeaveWayOpen()) return false;
             // 6階は海峡の両ゲートが通れ、奥側に下り階段が置けていること
             if (floor == 6 && !strait6Valid) return false;
             // 大きな原石は Hero から到達可能でなければならない
@@ -483,6 +487,7 @@ namespace Maze
 
         private void initEnemyAndThings()
         {
+            stairMissing = false;
             // 6階は中央に壁の帯を作り、Scylla側かCharybdis側のどちらかを必ず通らないと
             // 反対側（下り階段）へ渡れないようにする。他の配置より先に地形を確定させる
             if (floor == 6)
@@ -503,9 +508,9 @@ namespace Maze
 
             string   clist =     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz$[)!?>";
             string[] elist = {
-                                 "0300000000400000000000000000000000000000000000000000522941",
-                                 "0000000220400020000000000000010000000000000000000000522341",
-                                 "0000000240000060000000000000000000000000000000000000522341",
+                                 "0300000000400000000000000000000000000000000020000000522941",
+                                 "1000000220400020000000000000010000000000000000000000522341",
+                                 "2000000240000060000000000000000000000000000000000000522341",
                                  "0006000000000020000000000000000000000000000000000000522341",
                                  "0000000000300031003000000000000000000000000000000000522341",
                                  "0040000000000000000000000000000000000000000000000000512340",   // 6・7階の鎧は1個（7階に着く前に固くなりすぎないよう）
@@ -559,6 +564,45 @@ namespace Maze
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("O"), 1)); i++)
             {
                 entitylist.Add(new Orc(maze));
+            }
+            // 大蜘蛛（clist の 's'）
+            for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("s"), 1)); i++)
+            {
+                Spider sp = new Spider(maze);
+                sp.homeX = sp.xpos; sp.homeY = sp.ypos;     // 最初にいた場所が巣
+                entitylist.Add(sp);
+                // 巣の宝: 金貨と、1つ目の巣は Mace（錆びない）、2つ目は Ring Mail（2階相当の装備）
+                entitylist.Add(new Gold(maze, floor, NestGold, sp.xpos, sp.ypos));
+                Entity gear = i == 0 ? (Entity)new Weapon(maze, 2) : new Armor(maze, 2);
+                gear.xpos = sp.xpos; gear.ypos = sp.ypos;
+                entitylist.Add(gear);
+            }
+            // 2階: Dwarf の鍛冶屋（Hero から行ける場所に1人）
+            if (floor == 2)
+            {
+                // 置き直しは200回まで（Hero が小さな囲いの中にいる地図では行ける空きマスがなく、永遠に置き直して止まっていた。
+                // そういう地図は isMazeAcceptable() で作り直しになるので、置けなければ置かずに進む）
+                for (int tries = 0; tries < 200; tries++)
+                {
+                    DwarfSmith smith = new DwarfSmith(maze);
+                    if (maze.walk(hero.xpos, hero.ypos, smith.xpos, smith.ypos) == "" ||
+                        entitylist.Any(o => o.xpos == smith.xpos && o.ypos == smith.ypos)) continue;
+                    entitylist.Add(smith);
+                    break;
+                }
+            }
+            // 3階: Orc に捕らわれた Hobbit。Hero から遠い場所に置き、Orc を2体見張りにつける
+            if (floor == 3)
+            {
+                int[] cell = pickFarCell(8);
+                if (cell != null)
+                {
+                    CaptiveHobbit captive = new CaptiveHobbit(maze) { xpos = cell[0], ypos = cell[1] };
+                    captive.name = nextHobbitName();
+                    entitylist.Add(captive);
+                    foreach (Orc guard in entitylist.OfType<Orc>().Take(2).ToList())
+                        placeNear(guard, cell[0], cell[1], 2);
+                }
             }
             // Gold
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("$"), 1)); i++)
@@ -643,22 +687,25 @@ namespace Maze
             // 特別な鎧: 2階に透明のクローク、3階に氷のクリスタルのチェインメール（Hero から行ける場所に置く）
             if (floor == 2 || floor == 3)
             {
-                Armor special;
-                do
+                for (int tries = 0; tries < 200; tries++)   // 置き直しは200回まで（上の鍛冶屋と同じ理由）
                 {
-                    special = floor == 2 ? (Armor)new Cloak(maze) : new CrystalMail(maze);
-                } while (maze.walk(hero.xpos, hero.ypos, special.xpos, special.ypos) == "");
-                entitylist.Add(special);
+                    Armor special = floor == 2 ? (Armor)new Cloak(maze) : new CrystalMail(maze);
+                    if (maze.walk(hero.xpos, hero.ypos, special.xpos, special.ypos) == "") continue;
+                    entitylist.Add(special);
+                    break;
+                }
             }
             // Stair: Hero から行ける場所が出るまで置き直し、行ける階段だけを足す
             // （以前は行けなかった階段も entitylist に残り、壁に囲まれた余分な > ができていた）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf(">"), 1)); i++)
             {
-                Stair stair;
-                do
+                Stair stair = null;
+                for (int tries = 0; tries < 200; tries++)   // 置き直しは200回まで（上の鍛冶屋と同じ理由）
                 {
-                    stair = new Stair(maze);
-                } while (maze.walk(hero.xpos, hero.ypos, stair.xpos, stair.ypos) == "");
+                    Stair s = new Stair(maze);
+                    if (maze.walk(hero.xpos, hero.ypos, s.xpos, s.ypos) != "") { stair = s; break; }
+                }
+                if (stair == null) { stairMissing = true; continue; }
                 if (floor == 4)
                 {
                     // 4階の下り階段は、4つの祭壇すべてに宝石をはめるまで隠しておく（updateGemQuest() が出す）
@@ -747,6 +794,37 @@ namespace Maze
         // どちらかのゲートを通らなければ先に進めない。
         // carveStrait6() の結果が「両方のゲートが通れる海峡」になっているか（isMazeAcceptable() で参照）
         private bool strait6Valid;
+        private bool stairMissing;
+        private const int NestGold = 25;     // 大蜘蛛の巣の宝の金貨
+
+        // 大蜘蛛の巣の危ない範囲（巣から2マス以内と、そこから糸が届くマス）を通らずに、
+        // Hero のスタート地点から下り階段と Sting へ歩いて行けるか。スタート地点そのものも危ない範囲に入っていないこと
+        private bool nestsLeaveWayOpen()
+        {
+            var danger = new HashSet<int>();
+            foreach (Spider sp in entitylist.OfType<Spider>()) danger.UnionWith(sp.DangerCells(maze));
+            int N = Constant.NGRID;
+            if (danger.Contains(hero.xpos * N + hero.ypos)) return false;
+            bool[,] seen = new bool[N, N];
+            var q = new Queue<int[]>();
+            q.Enqueue(new[] { hero.xpos, hero.ypos }); seen[hero.xpos, hero.ypos] = true;
+            while (q.Count > 0)
+            {
+                int[] p = q.Dequeue();
+                foreach (var d in new[] { new[] { 1, 0 }, new[] { -1, 0 }, new[] { 0, 1 }, new[] { 0, -1 } })
+                {
+                    int x = p[0] + d[0], y = p[1] + d[1];
+                    if (x < 0 || y < 0 || x >= N || y >= N || seen[x, y] || maze.isWall(x, y) || danger.Contains(x * N + y)) continue;
+                    seen[x, y] = true; q.Enqueue(new[] { x, y });
+                }
+            }
+            foreach (Entity e in entitylist)
+            {
+                bool needed = e.graph == '>' || (e is Weapon w && w.engraveName == "Sting");
+                if (needed && !seen[e.xpos, e.ypos]) return false;
+            }
+            return true;
+        }   // initEnemyAndThings() で下り階段を置けなかった（isMazeAcceptable() で作り直させる）
 
         private void carveStrait6()
         {
@@ -1498,6 +1576,15 @@ namespace Maze
         private void heroStep(string dir)
         {
             int ox = hero.xpos, oy = hero.ypos;
+            // Dwarf の鍛冶屋にぶつかったら、仕事を頼む（そのターンは動かない）
+            int tx = ox + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ty = oy + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
+            DwarfSmith smith = entitylist.OfType<DwarfSmith>().FirstOrDefault(d => d.xpos == tx && d.ypos == ty && d.hit > 0);
+            if (smith != null && hero.charmed <= 0)
+            {
+                smith.Serve(hero);
+                tick();
+                return;
+            }
             if (hero.charmed <= 0) hero.manualmove(dir, maze, entitylist);
             if (checkAndHandleHeroFall()) return;
             if (hero.xpos != ox || hero.ypos != oy) tellAltarHint();
@@ -1542,6 +1629,21 @@ namespace Maze
                 { onStair = true; break; }
             }
             if (!onStair) return;
+
+            // 3階: 助け出した Hobbit が近くにいれば、ここで別れてお礼をくれる
+            CaptiveHobbit captive = entitylist.OfType<CaptiveHobbit>().FirstOrDefault(c => c.rescued && !c.delivered && c.hit > 0 &&
+                Math.Abs(c.xpos - hero.xpos) + Math.Abs(c.ypos - hero.ypos) <= 3);
+            if (captive != null)
+            {
+                captive.delivered = true;
+                hero.gold += CaptiveHobbit.RewardGold;
+                Potion potion = Potion.CreateHealing(maze);
+                potion.graph = ' ';
+                hero.itemlist.Add(new Item(potion));
+                Console.WriteLine("{0}：「ここまで来れば大丈夫。ありがとう！ これはお礼だよ」（金貨{1}枚と Healing Potion をもらった）", captive.name, CaptiveHobbit.RewardGold);
+                CombatLog.AddGive(captive, hero, potion, CaptiveHobbit.RewardGold);
+                entitylist.Remove(captive);
+            }
 
             // 現フロアを保存（> 座標を戻り先に）
             saveCurrentFloor(hero.xpos, hero.ypos);

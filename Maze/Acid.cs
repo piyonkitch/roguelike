@@ -52,19 +52,32 @@ namespace Maze
             angry = false;
         }
 
+        // 2ターンに1歩さまよう酸のかたまり（2・3階）。隣のパーティーメンバーに 30% で酸を吐き、鎧を錆びさせる（錆は1回だけ −1）。
+        // 殴られると、殴った武器が錆びる（beat()）。錆は Protect の Scroll で防げ、Dwarf の鍛冶屋で直せる。
+        // 以前は動かず、怒ると隣の Hero の鎧を毎ターン錆びさせて固さを0まで下げていたうえ、どの階にも出ていなかった
+        const int SpitChance = 30;
+        int stepWait;
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
-            if (!angry) return;
-
-            if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) > 1)
+            foreach (Entity e in entitylist)
             {
-                return;               // 遠いので何もしない
+                if (!e.isPartyMember || e.hit <= 0 || e.isInvisible) continue;
+                if (e is Companion c && c.isInactive) continue;
+                if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) != 1) continue;
+                if (rnd.Next(100) >= SpitChance) break;
+                Console.WriteLine("{0} が {1} に酸を吐いた！", name, e.name);
+                bool rusted = e.armor != null && !e.armor.isRust && e.armor.needsProtect;
+                if (e.armor != null) e.armor.rust();
+                CombatLog.Add(this, e, CombatKind.AcidSpit, rusted ? 1 : 0);
+                return;
             }
-
-            if (target.armor != null)
-            {
-                target.armor.rust();
-            }
+            if (++stepWait % 2 != 0) return;
+            string dir = "←→↑↓"[rnd.Next(4)].ToString();
+            int nx = xpos + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ny = ypos + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
+            foreach (Entity e in entitylist)   // 生き物のいるマスには入らない（体当たりはしない。酸を吐くだけ）
+                if (e.xpos == nx && e.ypos == ny && e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@' || e.graph == '&')) return;
+            manualmove(dir, maze, entitylist);
         }
 
         public override void beat(Entity attacker)

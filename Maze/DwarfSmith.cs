@@ -1,0 +1,104 @@
+/*
+Copyright(c) 2015, 2026, piyonkitch<kazuo.horikawa.ko@gmail.com>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+ list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+ this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of roguelike nor the names of its
+ contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED.IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+using System;
+using System.Collections.Generic;
+
+namespace Maze
+{
+    // Dwarf の鍛冶屋（2階に1人。graph 'd'、地図は金色）。動かず、攻撃されない（isNonHostile）。
+    // Hero がぶつかると（Logic.heroStep()）、金貨と引きかえに仕事をする。優先順:
+    //   錆びた武器を直す・錆びた鎧を直す（金貨 RepairPrice。錆で下がった1を戻し、錆を落とす）
+    //   → 武器か鎧を +1 鍛える（金貨 enchantPrice。頼むたびに EnchantStep ずつ高くなる。武器の強さが鎧の固さ以下なら武器、それ以外は鎧）
+    // 金貨に使い道を作るため（それまで金貨は集めても使えなかった）
+    [Serializable]
+    class DwarfSmith : Entity
+    {
+        public const int RepairPrice = 10;
+        public const int FirstEnchantPrice = 30;
+        public const int EnchantStep = 10;
+        public int enchantPrice = FirstEnchantPrice;
+        bool wasAdjacent;
+
+        public DwarfSmith(MazeAlgo maze) : base(maze)
+        {
+            name = "Dwarf Smith";
+            graph = graphOrig = 'd';
+            hit = hitmax = 20;
+            strength = strengthmax = 3;
+            toughness = 2;
+            levitation = true;
+        }
+
+        public override bool isNonHostile { get { return true; } }
+        public override System.Drawing.Color mapColor { get { return System.Drawing.Color.Gold; } }
+
+        void Say(string line, Entity to)
+        {
+            Console.WriteLine("{0}：「{1}」", name, line);
+            CombatLog.AddTalk(this, to, line);
+        }
+
+        // Hero が隣に来た最初のターンに、商売の案内をする
+        protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            bool adjacent = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
+            if (adjacent && !wasAdjacent)
+                Say("金貨を払えば、錆を落としたり、武器や鎧を鍛えたりしてやろう。（ぶつかると頼める。直すのは" + RepairPrice + "枚、鍛えるのは" + enchantPrice + "枚）", target);
+            wasAdjacent = adjacent;
+        }
+
+        // Hero がぶつかったときの仕事。何かしたら true
+        public bool Serve(Entity hero)
+        {
+            Weapon w = hero.weapon; Armor a = hero.armor;
+            if (w != null && w.isRust) return Repair(hero, w, "武器");
+            if (a != null && a.isRust) return Repair(hero, a, "鎧");
+            if (w == null && a == null) { Say("鍛える物を身につけてから来な", hero); return false; }
+            bool doWeapon = a == null || (w != null && w.sharpness <= a.hardness);
+            if (hero.gold < enchantPrice) { Say("金貨が足りないな（" + enchantPrice + "枚いる）", hero); return false; }
+            hero.gold -= enchantPrice;
+            if (doWeapon) w.enchant(); else a.enchant();
+            Say((doWeapon ? w.name : a.name) + "を鍛えてやった（+1）。金貨" + enchantPrice + "枚だ", hero);
+            CombatLog.AddGive(this, hero, doWeapon ? (Entity)w : a, 0);
+            enchantPrice += EnchantStep;
+            return true;
+        }
+
+        bool Repair(Entity hero, Entity gear, string what)
+        {
+            if (hero.gold < RepairPrice) { Say("錆を落とすには金貨" + RepairPrice + "枚いるぞ", hero); return false; }
+            hero.gold -= RepairPrice;
+            gear.repairRust();
+            Say(what + "の錆を落としてやった。金貨" + RepairPrice + "枚だ", hero);
+            CombatLog.AddGive(this, hero, gear, 0);
+            return true;
+        }
+    }
+}

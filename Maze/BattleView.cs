@@ -51,7 +51,9 @@ namespace Maze
         Charm,      // Siren の魅了
         Polymorph,  // Circe の豚化
         Frostbite,  // 凍傷（Ice Jerry に凍らされている間に HP が減る。attacker は凍らせた Ice Jerry）
-        Petrify,    // ゴルゴンの首の視線。damage は石化の段階（1・2 は石になりかけ、3 で石になった）
+        Petrify,    // ゴルゴンの首の視線。damage は石化の段階（1 は石になりかけ、3 で石になった）
+        Web,        // 大蜘蛛の糸（2ターン動けなくなる）
+        AcidSpit,   // Acid Blob の酸（damage 1 なら鎧が錆びた）
         Meet,       // Teiresias との対面（クエスト完了）
         // ここから下は戦闘以外の場面
         Pickup,     // 物を拾う（死体を食べる・金貨を拾うを含む）
@@ -298,6 +300,8 @@ namespace Maze
                             break;
                         case CombatKind.Breath: Cue(cues, Sfx.Breath, t0 + 0.3f * D); break;
                         case CombatKind.Freeze: Cue(cues, Sfx.IceFreeze, t0 + 0.3f * D); break;
+                        case CombatKind.Web: Cue(cues, Sfx.Bite, t0 + 0.3f * D); break;
+                        case CombatKind.AcidSpit: Cue(cues, Sfx.AcidSpit, t0 + 0.3f * D); break;
                         case CombatKind.Frostbite: Cue(cues, Sfx.Frostbite, t0 + 0.5f * D); break;
                         case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
                         case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); break;
@@ -344,7 +348,7 @@ namespace Maze
             Entity e = a.e;
             if (e is Cyclops) { swing = Sfx.SwingHeavy; hit = Sfx.GiantSmash; return; }   // Polyphemus も含む
             if (e is Shade) { hit = Sfx.ShadeWhisper; return; }
-            if (e is Bat || e is Dragon || e is Scylla || e is CirceBeast) { hit = Sfx.Bite; return; }
+            if (e is Bat || e is Dragon || e is Scylla || e is CirceBeast || e is Spider) { hit = Sfx.Bite; return; }
             if (e is Acid) { hit = Sfx.AcidSpit; return; }
             if (e is Ice) { hit = Sfx.IceFreeze; return; }
             Humanoid h = a.fig as Humanoid;
@@ -760,6 +764,8 @@ namespace Maze
                 case CombatKind.Polymorph: return 0.3f;
                 case CombatKind.Frostbite: return 0.6f;
                 case CombatKind.Freeze: return 0.2f;
+                case CombatKind.Web: return 0.2f;
+                case CombatKind.AcidSpit: return 0.3f;
                 case CombatKind.Petrify: return 0.25f;
                 default: return 0f;
             }
@@ -776,7 +782,7 @@ namespace Maze
         {
             Anim a = new Anim { time = time + actor.phase, dir = actor.dir };
             bool pendFreeze = false, pendCharm = false, pendPig = false;
-            bool hitFreeze = false, hitCharm = false, hitPig = false, hitStone = false;
+            bool hitFreeze = false, hitCharm = false, hitPig = false, hitStone = false, hitWeb = false;
 
             foreach (Sched s in lane.evs)
             {
@@ -801,6 +807,7 @@ namespace Maze
                     float it = lt - 0.5f * D;
                     bool pending = it < 0;
                     if (kind == CombatKind.Freeze) { if (pending) pendFreeze = true; else hitFreeze = true; }
+                    if (kind == CombatKind.Web) { if (pending) pendFreeze = true; else { hitFreeze = true; hitWeb = true; } }
                     if (kind == CombatKind.Petrify && s.ev.damage >= 3) { if (pending) pendFreeze = true; else { hitFreeze = true; hitStone = true; } }
                     if (kind == CombatKind.Charm) { if (pending) pendCharm = true; else hitCharm = true; }
                     if (kind == CombatKind.Polymorph) { if (it < 0.2f * D) pendPig = true; else hitPig = true; }
@@ -838,6 +845,7 @@ namespace Maze
                 bool alive = e.hit > 0;
                 a.frozen = alive && ((e.frozen > 0 && !pendFreeze) || hitFreeze);
                 a.stone = a.frozen && (e.frozenBy is GorgonHead || hitStone);   // ゴルゴンの首に石にされた（氷のかわりに石で描く）
+                a.web = a.frozen && !a.stone && (e.frozenBy is Spider || hitWeb);   // 蜘蛛の糸にからまれた（氷のかわりに糸で描く）
                 a.charmed = alive && ((e.charmed > 0 && !pendCharm) || hitCharm);
                 a.pig = (e.polymorphed > 0 && !pendPig) || hitPig;
                 if (e.isInvisible) a.alpha = Math.Min(a.alpha, 0.4f);   // 透明のクロークを着ている者は半透明で描く
@@ -1243,6 +1251,21 @@ namespace Maze
                             using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * (1 - k)), 150, 150, 145)))
                                 g.FillRectangle(b, to.X + (float)Math.Cos(ang) * r - sz, to.Y + (float)Math.Sin(ang) * r - sz, sz * 2, sz * 2);
                         }
+                    }
+                    break;
+                }
+
+                case CombatKind.Web:
+                case CombatKind.AcidSpit:
+                {
+                    Color dot = s.ev.kind == CombatKind.Web ? Color.FromArgb(230, 245, 245, 245) : Color.FromArgb(220, 150, 220, 60);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float u = (lt - 0.25f * D) / (0.3f * D) - i * 0.06f;
+                        if (u < 0 || u > 1) continue;
+                        float j = (float)Math.Sin(i * 2.3f) * 5 * S;
+                        using (Brush b = new SolidBrush(dot))
+                            g.FillEllipse(b, from.X + dx * u + perp.X * j - 2f, from.Y + dy * u + perp.Y * j - 2f, 4, 4);
                     }
                     break;
                 }
@@ -1832,11 +1855,13 @@ namespace Maze
                     else { text = "かわした"; c = Color.Silver; }
                     break;
                 case CombatKind.Freeze: text = "凍結！"; c = Color.PaleTurquoise; break;
+                case CombatKind.Web: text = "糸！"; c = Color.WhiteSmoke; break;
+                case CombatKind.AcidSpit: text = ev.damage > 0 ? "錆びた！" : "酸"; c = Color.YellowGreen; break;
                 case CombatKind.Charm: text = "魅了！"; c = Color.HotPink; break;
                 case CombatKind.Polymorph: text = "豚化！"; c = Color.Pink; break;
                 case CombatKind.Frostbite: text = "凍傷 -" + ev.damage; c = Color.LightSkyBlue; break;
                 case CombatKind.Petrify:
-                    text = ev.damage >= 3 ? "石になった！" : "石化 " + ev.damage + "/3";
+                    text = ev.damage >= 3 ? "石になった！" : "石化 " + ev.damage + "/2";
                     c = ev.damage >= 3 ? Color.Silver : Color.FromArgb(200, 230, 170);
                     break;
                 case CombatKind.Meet: text = "予言者テイレシアス"; c = Color.Gold; break;

@@ -104,12 +104,20 @@ namespace Maze
 
         public override void rust()
         {
-            if (rustable)
+            // 錆は1回だけ（−1まで）。何度錆びても、それ以上は下がらない
+            if (rustable && !isRust)
             {
                 isRust = true;
                 sharpness = (sharpness > 0) ? sharpness - 1 : 0;
                 Console.WriteLine("武器が錆びた");
             }
+        }
+
+        public override void repairRust()
+        {
+            if (!isRust) return;
+            isRust = false;
+            sharpness++;
         }
 
         public override void enchant()

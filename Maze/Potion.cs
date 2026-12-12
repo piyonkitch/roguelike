@@ -115,6 +115,16 @@ namespace Maze
             } 
         }
 
+        // Healing Potion を1つ作る（捕らわれた Hobbit のお礼など）
+        public static Potion CreateHealing(MazeAlgo maze)
+        {
+            Potion p = new Potion(maze, 1);
+            p.nickname = potiondef[0].nickname;
+            p.myuse    = potiondef[0].myuse;
+            p.realname = potiondef[0].realname;
+            return p;
+        }
+
         public Potion(MazeAlgo maze, int floor)
             : base(maze)
         {

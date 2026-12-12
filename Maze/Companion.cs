@@ -151,6 +151,21 @@ namespace Maze
             if (isInactive) return;   // 別フロアに落下中は行動しない
             ensureTransients();
 
+            // 大蜘蛛の巣の危ない範囲（巣から2マス以内と、そこから糸が届くマス）には入らない。中にいたら、まず外へ出る。
+            // 巣だけを避けても、外側で糸を受けて噛まれるので守れなかった（ボットで約400回: 大蜘蛛に倒された Companion 43→45。範囲まで避けると 2）
+            avoidCells = null;
+            foreach (Entity e in entitylist)
+                if (e is Spider sp && sp.hit > 0)
+                {
+                    if (avoidCells == null) avoidCells = new HashSet<int>();
+                    avoidCells.UnionWith(sp.DangerCells(maze));
+                }
+            if (avoidCells != null && avoidCells.Contains(xpos * Constant.NGRID + ypos))
+            {
+                string outDir = stepOutOf(avoidCells, maze);
+                if (outDir != null) { base.manualmove(outDir, maze, entitylist); autoEquip(entitylist); return; }
+            }
+
             // MP自然回復（20%）
             if (magicRnd.Next(100) < 20 && mp < mpmax) mp++;
 
@@ -243,6 +258,7 @@ namespace Maze
                         if (e is Hobbit) continue;  // Hobbitは攻撃しない
                         if (e is Dwarf) continue;   // Dwarfは攻撃しない
                         if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                        if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                         if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
                         foreach (MagicDir dir in MAGIC_DIRS)
@@ -267,6 +283,7 @@ namespace Maze
                     if (e is Hobbit) continue;  // Hobbitは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
                     if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                     if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
                     string[] moves4 = { "←", "→", "↑", "↓" };
@@ -302,6 +319,7 @@ namespace Maze
                     if (e is Hobbit) continue;  // Hobbitは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
                     if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                     if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
                     bool adjacent = (Math.Abs(e.xpos - xpos) == 1 && e.ypos == ypos) ||
                                     (e.xpos == xpos && Math.Abs(e.ypos - ypos) == 1);
@@ -379,6 +397,8 @@ namespace Maze
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
                 if (wouldDiscard(e)) continue;
+                // 大蜘蛛の巣の宝など、生きている大蜘蛛の近くの物は拾いに行かない（巣に入って糸と噛みつきでやられるため）
+                if (entitylist.Any(sp => sp is Spider && sp.hit > 0 && Math.Abs(sp.xpos - e.xpos) + Math.Abs(sp.ypos - e.ypos) <= Spider.NestRange + Spider.WebRange)) continue;
                 int distToItem = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
                 if (distToItem == 0) continue;                  // すでに同じマスにいる
                 if (distToItem > ITEM_SEARCH_RANGE) continue;  // 遠すぎる
@@ -522,6 +542,35 @@ namespace Maze
         }
 
         // 敵から遠ざかり、かつHeroから離れすぎない方向を返す（なければ""）
+        // 危ない範囲の中から、外へ出る一番近い道の最初の1歩（なければ null）
+        private string stepOutOf(HashSet<int> danger, MazeAlgo maze)
+        {
+            int N = Constant.NGRID;
+            var prev = new Dictionary<int, int>();
+            var q = new Queue<int>();
+            int s = xpos * N + ypos;
+            prev[s] = -1; q.Enqueue(s);
+            int[][] dirs = { new[] { 1, 0 }, new[] { -1, 0 }, new[] { 0, 1 }, new[] { 0, -1 } };
+            while (q.Count > 0)
+            {
+                int p = q.Dequeue();
+                if (p != s && !danger.Contains(p))
+                {
+                    int cur = p;
+                    while (prev[cur] != s) cur = prev[cur];
+                    int dx = cur / N - xpos, dy = cur % N - ypos;
+                    return dx == 1 ? "→" : dx == -1 ? "←" : dy == 1 ? "↓" : "↑";
+                }
+                foreach (var d in dirs)
+                {
+                    int x = p / N + d[0], y = p % N + d[1];
+                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || maze.isPit(x, y) || prev.ContainsKey(x * N + y)) continue;
+                    prev[x * N + y] = p; q.Enqueue(x * N + y);
+                }
+            }
+            return null;
+        }
+
         private string getBestFleeMove(Entity enemy, Entity hero, MazeAlgo maze)
         {
             const int MAX_DIST_FROM_HERO = 6;
@@ -572,7 +621,7 @@ namespace Maze
                     if (f == this) continue;
                     // 魔法は経路上の誰にでも当たるので、味方と、敵ではない相手（Hobbit・Dwarf・Teiresias・降参した Circe）が
                     // 射線上にいるときは撃たない
-                    bool mustNotHit = f.isPartyMember || ((f is Hobbit || f is Dwarf || f is Ice || f.isNonHostile || f.isPeaceful) && f.hit > 0);
+                    bool mustNotHit = f.isPartyMember || ((f is Hobbit || f is Dwarf || f is Ice || f is Spider || f.isNonHostile || f.isPeaceful) && f.hit > 0);
                     if (!mustNotHit) continue;
                     if (f.xpos == tx && f.ypos == ty) return true;
                 }

@@ -157,6 +157,12 @@ namespace Maze
                     {                                    // ゴルゴンの首は宙に浮いているので、下をくぐり抜けられる（細い通路で帰り道をふさがないように）
                         ;
                     }
+                    else if (e is CaptiveHobbit ch && ch.rescued && ch.hit > 0 && this.isPartyMember && !this.isCompanion)
+                    {                                    // Hero → 助け出した Hobbit: 位置を入れ替える（ついて歩く Hobbit が細い通路で行く手をふさがないように）
+                        e.xpos = this.xpos;
+                        e.ypos = this.ypos;
+                        return true;
+                    }
                     else if (e.graph == '@' && this.isPartyMember && !this.isCompanion)
                     {                                    // Hero → Companion: 位置を入れ替える
                         e.xpos = this.xpos;
@@ -176,9 +182,15 @@ namespace Maze
                         if (this.isCompanion && e is Hobbit) return false;
                         // Companion は Ice Jerry も攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
                         if (this.isCompanion && e is Ice) return false;
+                        // Companion は大蜘蛛も攻撃しない（巣に近づかなければ戦わずに済む相手なので、自分からは手を出さない）
+                        if (this.isCompanion && e is Spider) return false;
                         // Companion は、自分からは戦わない相手（怒る前のほかのキュクロプス）も攻撃しない。
                         // Hero について歩く道の上にいると、ぶつかって攻撃になり、怒らせていた
                         if (this.isCompanion && e.isPeaceful) return false;
+                        // パーティー以外の者は大蜘蛛を攻撃しない（Kobold などが巣に迷い込んでぶつかり、宝の番人を倒してしまわないように）
+                        if (!this.isPartyMember && e is Spider) return false;
+                        // 敵は、捕らわれた Hobbit を攻撃しない（見張りの Orc が群れで歩き回るうちにぶつかって倒してしまい、助ける前にほとんど倒れていた）
+                        if (!this.isPartyMember && e is CaptiveHobbit) return false;
                         // 戦わない相手（Teiresias・降参した Circe）は誰からも攻撃されない（クエストの案内役を倒してしまわないため）
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
@@ -203,6 +215,8 @@ namespace Maze
                         //
                         // 自分の強さ - 相手の耐久性 - サファイア結界（±1のランダム性を持たせる）
                         int naturalDiff = this.getStrength() - e.getToughness() + rnd.Next(-1, 2);
+                        // Sting は大蜘蛛によく効く（ダメージ +2）
+                        if (e is Spider && this.weapon != null && this.weapon.engraveName == "Sting") naturalDiff += 2;
                         int barrier     = e.getGemBarrier();
                         int critChance  = this.getGemCritChance();
                         bool isCrit     = critChance > 0 && rnd.Next(100) < critChance;
@@ -523,12 +537,21 @@ namespace Maze
             ;           // 物やheroは、tick()では移動しない
         }
 
+        // Companion が入らないマス（大蜘蛛の巣の危ない範囲）。Companion.doMove() が毎ターン入れる。空なら制限なし
+        [NonSerialized] internal HashSet<int> avoidCells;
+
         public void manualmove(string dir, MazeAlgo maze, List<Entity> entitylist)
         {
             // 生きていなかったら、動けない
             if (!isLive()) return;
             // 凍ってたら、動けない
             if (frozen > 0) return;
+            // 危ない範囲の外から中へは入らない（その場で待つ）。中にいるときは出る方向へだけ動く（Companion）
+            if (avoidCells != null && avoidCells.Count > 0)
+            {
+                int tx = xpos + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ty = ypos + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
+                if (avoidCells.Contains(tx * Constant.NGRID + ty) && !avoidCells.Contains(xpos * Constant.NGRID + ypos)) return;
+            }
 
             switch (dir) {
                 case "←": { if (xpos > 0                  && tryMove(xpos-1, ypos, maze, entitylist)) xpos--; break; }
@@ -706,6 +729,11 @@ namespace Maze
         public virtual void enchant()               // 魔法でエンチャントする
         {
             ;                                       // 通常の物はエンチャントできない
+        }
+
+        public virtual void repairRust()            // 錆を落とす（Dwarf の鍛冶屋）
+        {
+            ;
         }
 
         public virtual void protect()               // 魔法で錆び防止する

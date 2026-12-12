@@ -90,6 +90,7 @@ namespace Maze
         public bool charmed;        // 魅了中
         public bool frozen;         // 凍結中
         public bool stone;          // 凍結中のうち、ゴルゴンの首に石にされた（氷のかわりに石で描く）
+        public bool web;            // 凍結中のうち、大蜘蛛の糸にからまれた（氷のかわりに糸で描く）
         public float crouch;        // かがむ（物を拾う） 0..1
         public float drink;         // 瓶を口元へ傾ける 0..1
         public float read;          // 巻物を両手で広げる 0..1
@@ -134,7 +135,7 @@ namespace Maze
             Draw(g, a);
             g.Restore(st);
 
-            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else DrawIceBlock(g); }
+            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else DrawIceBlock(g); }
             if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - 12f), 7f, a);
         }
 
@@ -222,6 +223,22 @@ namespace Maze
                 g.DrawString(s, f, b, -sz.Width / 2, -sz.Height / 2);
             }
             g.Restore(st);
+        }
+
+        // 蜘蛛の糸にからまれた体: 白い糸を斜めに何本も巻きつける
+        protected void DrawWebCoat(Graphics g)
+        {
+            RectangleF r = new RectangleF(-HalfWidth - 4, Top - 4, (HalfWidth + 4) * 2, -Top + 6);
+            using (Brush b = new SolidBrush(Color.FromArgb(50, 240, 240, 240))) g.FillEllipse(b, r);
+            using (Pen p = new Pen(Color.FromArgb(210, 245, 245, 245), 1.2f))
+            {
+                for (int i = 0; i < 7; i++)
+                {
+                    float y = r.Y + r.Height * (i + 0.5f) / 7;
+                    g.DrawLine(p, r.X + 2, y - 6, r.Right - 2, y + 6);
+                    g.DrawLine(p, r.X + 2, y + 6, r.Right - 2, y - 6);
+                }
+            }
         }
 
         // 石になった体: 灰色に覆い、ひびを入れる

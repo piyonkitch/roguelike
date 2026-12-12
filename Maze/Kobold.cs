@@ -56,6 +56,13 @@ namespace Maze
             // 群れの動き: 仲間を攻撃した相手 → 近くの Hero → 近くの強い武器・鎧 → 仲間のそば → ランダム
             string dir = packStep(maze, entitylist, target, 3);
 
+            // 大蜘蛛の巣（巣から2マス以内）には入らない
+            {
+                int nx = xpos + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ny = ypos + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
+                foreach (Entity e in entitylist)
+                    if (e is Spider sp && sp.hit > 0 && sp.homeX >= 0 && Math.Abs(nx - sp.homeX) + Math.Abs(ny - sp.homeY) <= Spider.NestRange) return;
+            }
+
             // 仲間は攻撃しない。
             switch (dir)
             {

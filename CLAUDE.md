@@ -19,6 +19,9 @@ roguelike/
     ├── Constant.cs         # 定数 (NGRID=20, VISION_DISTANCE=4)
     ├── Companion.cs        # AI制御のコンパニオン（2体）
     ├── [敵].cs             # Acid, Bat, Dragon, Dwarf, Hobbit, Ice, Kobold, Orc
+    ├── Spider.cs           # 大蜘蛛（graph='s'）。1階に2体。巣から離れず、2マス先まで糸を投げる
+    ├── DwarfSmith.cs       # Dwarf の鍛冶屋（graph='d'、金色）。2階。金貨で錆を落とし、武器・鎧を鍛える
+    ├── CaptiveHobbit.cs    # Orc に捕らわれた Hobbit（Hobbit を継承）。3階。助けて > まで連れて行くとお礼
     ├── [オデュッセイア系敵].cs # Siren, Polyphemus, CursedSailor, Scylla, Circe, Shade（5〜7階）
     ├── Cyclops.cs          # キュクロプスの一族（graph='P'）。Polyphemus の基底クラス。そのものはポリュペモスの叫びで来て帰る仲間
     ├── Elpenor.cs          # エルペーノールの霊（Shade を継承、graph='G'）。7階で櫂を届けてもらう依頼役
@@ -76,6 +79,8 @@ roguelike/
 - `init()` / `generateNewFloor()` は条件を満たすまで迷路を再生成する（`do...while` ループ）
 - 条件: Hero から BFS(幅優先サーチ) で到達可能なマスが **80マス以上**、かつ **到達可能な武器が1個以上**
 - 1階では到達可能な武器として **Sting** が存在することを必須とする
+- 下り階段を置けなかった地図（`stairMissing`）は作り直す。階段・鍛冶屋・特別な鎧の置き直しは200回までにしている（Hero が小さな囲いの中にいる地図では行ける空きマスがなく、永遠に置き直して止まっていた）
+- 1階は、大蜘蛛の巣の危ない範囲（`Spider.DangerCells()`）を通らずにスタート地点から `>` と Sting へ歩いて行けること、スタート地点が危ない範囲に入っていないこと（`nestsLeaveWayOpen()`）
 
 ### 戦闘
 - ダメージ = `攻撃者のstrength - 防御者のtoughness + ランダム(-1〜+1)`（0以下なら無効）
@@ -159,6 +164,20 @@ roguelike/
 - 有害判定: Poison/LoseStrength/Amnesia Potion、Scroll of Sleep
 - **拾っても捨てるだけの物は探しに行かない**（`Companion.wouldDiscard()`）: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な Potion、`scrollUseless()` の Scroll。探しに行くと「拾う→すぐ捨てる→Hero について1歩離れる→また拾いに戻る」を繰り返してそばから離れなくなるため
 
+### 1〜4階の追加の敵・NPC（2026-12）
+- 1〜4階が単調だったので、使っていなかった「錆」を生かす敵と、金貨の使い道・寄り道のクエストを足した。配置数は `elist`（Acid は `A` 列、大蜘蛛は `s` 列）
+- **錆**: `Weapon.rust()`・`Armor.rust()` は錆びていない錆びる物だけを錆びさせる（1回だけ −1。何度錆びても −1 のまま）。Protect の Scroll で錆びなくなる。`repairRust()` で錆を落とすと1が戻る
+- **Acid Blob**（`A`、HP 3。2階に1体、3階に2体）: 2ターンに1歩さまよい、生き物のいるマスには入らない。隣のパーティーメンバー（見えない者は除く）に 30% で酸を吐き、鎧を錆びさせる（`CombatKind.AcidSpit`）。殴られると、殴った武器が錆びる（`beat()`）
+- **Dwarf の鍛冶屋**（`DwarfSmith`、`d`、金色、HP 20、`isNonHostile`。2階に1人、Hero から行ける場所）: 初めて隣に来たときに案内する。Hero がぶつかると（`Logic.heroStep()`）仕事を1つ頼める（そのターンは進む）。順番は「錆びた武器を直す → 錆びた鎧を直す（金貨10枚）→ 武器か鎧を +1 鍛える（武器の強さが鎧の固さ以下なら武器、それ以外は鎧。30枚から、頼むたびに10枚ずつ高くなる）」
+- **大蜘蛛**（`Spider`、`s`、HP 8・強さ3・固さ1。1階に2体）: 1階の Hero には強すぎる敵で、最初は避けて、Sting を手に入れたり強くなったりしてから倒しに来る相手
+  - 最初にいた場所が巣（`homeX`・`homeY`）。巣から2マス以内（`NestRange`）しか動かず、Hero が歩いて6歩以内なら近づく
+  - 8方向・2マス先まで糸を投げる（`WebRange`。壁で止まる。Companion の魔法と同じ届き方）。25% で当たり、2ターン動けなくする（`frozen`。`CombatKind.Web`、戦闘ビューは蜘蛛の巣の膜 `Anim.web`）。見えない者・すでに動けない者には投げない。隣の相手には噛みつく
+  - **巣の宝**: 巣に金貨25枚と、1つ目の巣は武器（`Weapon(maze, 2)`）、2つ目は鎧（`Armor(maze, 2)`）を置く
+  - **Sting がよく効く**（`Entity.tryMove()` でダメージ +2）
+  - パーティー以外は大蜘蛛を攻撃しない。Kobold は巣（巣から2マス以内）に入らない
+  - **Companion は大蜘蛛を攻撃せず（魔法・近接とも）、巣の危ない範囲（巣から2マス以内と、そこから糸が届くマス。`DangerCells()`）に外から入らない**。中にいたら、まず外へ出る（`Entity.avoidCells`・`Companion.stepOutOf()`）。その範囲の物は拾いに行かない。ボットで約400回ずつ測ると、大蜘蛛に倒される Companion は「避けない」43回・「巣だけ避ける」45回・「範囲を避ける」2回だった
+- **捕らわれた Hobbit**（`CaptiveHobbit`、`h`、HP 8。3階、Hero から遠い場所に1人、Orc 2体が見張り）: 見張りの Orc が3マス以内にいなくなってからパーティーメンバーが隣に来ると助け出せる。助けたあとは Hero について歩き、Hero がそのマスへ進むと位置を入れ替える。3階の `>` から下りるとき3マス以内にいれば、お礼に金貨60枚と Healing Potion（`Potion.CreateHealing()`）をくれて去る。敵は捕らわれた Hobbit を攻撃しない
+
 ### Dwarf
 - 文字: `d`、HP=5、strength=3、toughness=1
 - **2ターンに1回**行動（迅速性が低い）
@@ -207,7 +226,9 @@ roguelike/
 | 記号 | 種類 |
 |------|------|
 | `@`  | Hero / Companion |
-| `d`  | Dwarf |
+| `d`  | Dwarf（金色は2階の鍛冶屋） |
+| `s`  | 大蜘蛛（1階） |
+| `A`  | Acid Blob（2・3階） |
 | `$`  | Gold |
 | `)`  | Weapon |
 | `[`  | Armor |

@@ -50,6 +50,8 @@ namespace Maze
             else if (e is Acid) f = new AcidFig();
             else if (e is Ice) f = new IceFig();
             else if (e is Dwarf) f = new DwarfFig();
+            else if (e is DwarfSmith) f = new SmithFig();
+            else if (e is Spider) f = new SpiderFig();
             else if (e is Hobbit) f = new HobbitFig(e.name == "Bilbo");
             else if (e is Dragon) f = new DragonFig();
             else if (e is Siren) f = new SirenFig();
@@ -359,6 +361,46 @@ namespace Maze
         {
             for (int i = 0; i < 3; i++)
                 Line(g, c, 1.2f, Add(p, Dir(i * 1.047f, s)), Add(p, Dir(i * 1.047f + 3.14f, s)));
+        }
+    }
+
+    // Dwarf の鍛冶屋: Dwarf の色違い（革の前掛けの茶色）で、金槌を持つ
+    class SmithFig : DwarfFig
+    {
+        public SmithFig() { color = Color.FromArgb(120, 80, 45); defaultWeapon = WeaponKind.Mace; }
+    }
+
+    // 大蜘蛛: 黒い胴に8本の脚。噛みつくときに体を前へ突き出す
+    class SpiderFig : Figure
+    {
+        public SpiderFig() { height = 0.7f; }
+        public override float Top { get { return -40f; } }
+        public override float CenterY { get { return -20f; } }
+        public override float HalfWidth { get { return 34f; } }
+        public override PointF Mouth { get { return new PointF(26f, -18f); } }
+        public override float MaxLunge { get { return 12f; } }
+        protected override bool CustomDeath { get { return true; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            GraphicsState st = g.Save();
+            g.TranslateTransform(0, 6f * a.fall);
+            Color body = Tone(Color.FromArgb(45, 40, 45), a);
+            Color leg = Tone(Color.FromArgb(70, 60, 65), a);
+            float bob = (float)Math.Sin(a.time * 5) * 1.5f * (1 - a.fall);
+            float lunge = a.strike * 6 - a.windup * 4;
+            for (int i = 0; i < 4; i++)
+            {
+                float k = (float)Math.Sin(a.time * 8 + i) * 3 * (1 - a.fall);
+                float bx = -6 + i * 8 + lunge * 0.5f;
+                Lines(g, leg, 2.5f, new PointF(bx, -20 + bob), new PointF(bx - 14 + k, -30 + bob), new PointF(bx - 20 + k, 0));
+                Lines(g, leg, 2.5f, new PointF(bx, -20 + bob), new PointF(bx + 10 - k, -30 + bob), new PointF(bx + 16 - k, 0));
+            }
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -26 + lunge * 0.3f, -32 + bob, 28, 24);   // 腹
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, 0 + lunge, -28 + bob, 18, 16);          // 頭胸部
+            Circle(g, Tone(Color.FromArgb(200, 40, 40), a), new PointF(12 + lunge, -23 + bob), 1.8f);         // 目
+            Circle(g, Tone(Color.FromArgb(200, 40, 40), a), new PointF(15 + lunge, -21 + bob), 1.4f);
+            g.Restore(st);
         }
     }
 
