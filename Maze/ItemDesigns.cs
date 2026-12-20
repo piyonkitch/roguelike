@@ -44,6 +44,7 @@ namespace Maze
         {
             Figure f = null;
             if (e is MolyRoot) f = new MolyFig();
+            else if (e is LotusFruit) f = new LotusFig();
             else if (e is InoVeil) f = new VeilFig();
             else if (e is Potion p) f = new PotionFig(PotionColor(p.appearance));
             else if (e is Scroll s) f = new ScrollFig(s.label);
@@ -66,7 +67,7 @@ namespace Maze
         // 生き物の死体（表示記号が % に変わった、HP 0 の生き物）
         public static bool IsCorpse(Entity e)
         {
-            return e.hit <= 0 && !(e is MolyRoot) && !(e is InoVeil) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
+            return e.hit <= 0 && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
                 && !(e is Potion) && !(e is Scroll) && !(e is Gem) && !(e is Altar);
         }
 
@@ -427,6 +428,30 @@ namespace Maze
             Color petal = Tone(Color.FromArgb(250, 248, 235), a);
             for (int i = 0; i < 5; i++) Circle(g, petal, Add(fc, Dir(i * 1.2566f, 3f)), 2.6f);
             Circle(g, Tone(Color.FromArgb(240, 210, 90), a), fc, 1.6f);
+        }
+    }
+
+    // ロートスの実: 地図では食べ物と同じ % だが、絵では本来の姿（蜜色の実のついた枝）で描く
+    class LotusFig : Figure
+    {
+        public LotusFig() { height = 0.3f; }
+        public override float Top { get { return -26f; } }
+        public override float CenterY { get { return -12f; } }
+        public override float HalfWidth { get { return 11f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            Color twig = Tone(Color.FromArgb(110, 80, 50), a);
+            Line(g, twig, 1.8f, new PointF(-9, -1), new PointF(8, -18));
+            Color leaf = Tone(Color.FromArgb(90, 150, 70), a);
+            Poly(g, leaf, new PointF(-2, -8), new PointF(-10, -14), new PointF(-3, -12));
+            Poly(g, leaf, new PointF(4, -14), new PointF(4, -24), new PointF(7, -16));
+            Color fruit = Tone(Color.FromArgb(235, 165, 60), a);
+            float glow = (float)Math.Sin(a.time * 2) * 0.4f;
+            Circle(g, fruit, new PointF(-4, -4), 3.6f + glow);
+            Circle(g, fruit, new PointF(3, -9), 3.4f + glow);
+            Circle(g, fruit, new PointF(8, -17), 3f + glow);
+            Circle(g, Tone(Color.FromArgb(255, 230, 170), a), new PointF(-5, -5), 1.1f);
         }
     }
 

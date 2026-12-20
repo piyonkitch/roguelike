@@ -45,6 +45,7 @@ namespace Maze
         Bite, Breath, AcidSpit, IceFreeze, SirenSong, CirceWarp, GiantSmash, ShadeWhisper,   // 敵の攻撃
         Frostbite,                                              // 凍傷（凍結の音を小さめに）
         Wave, Petrify,                                          // ポセイドンの大波、ゴルゴンの首の石化
+        Thunder,                                                // ゼウスの雷（太陽神の牛を倒した罰）
         Coin, Potion, Scroll,                                   // 拾う（金貨・ポーション・巻物）
     }
 
@@ -178,6 +179,10 @@ namespace Maze
                 case Sfx.Petrify:
                     return Add(NoiseBurst(r, 0.55f, 0.25f, 350, 0.45f), Thump(0.55f, 130, 70, 0.12f, 0.35f),
                                Delay(Click(r, 0.12f, 0.004f, 0.5f), 0.32f, 0.55f));
+                // 雷: ばりっと裂ける高い音のあと、低い轟きが尾を引く
+                case Sfx.Thunder:
+                    return Add(NoiseBurst(r, 0.25f, 0.04f, 7000, 0.7f), Click(r, 0.1f, 0.01f, 0.8f),
+                               Delay(Add(NoiseBurst(r, 1.0f, 0.5f, 300, 0.7f), Thump(1.0f, 60, 35, 0.6f, 0.5f)), 0.08f, 1.08f));
                 case Sfx.SirenSong: return Melody(new[] { 659.3f, 784f, 987.8f, 1318.5f }, 0.11f);
                 case Sfx.CirceWarp: return Warp(0.45f);
                 case Sfx.GiantSmash: return Add(Thump(0.6f, 90, 35, 0.35f, 0.95f), NoiseBurst(r, 0.6f, 0.15f, 500, 0.6f), Thump(0.6f, 50, 45, 0.3f, 0.4f));

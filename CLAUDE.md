@@ -23,6 +23,9 @@ roguelike/
     ├── DwarfSmith.cs       # Dwarf の鍛冶屋（graph='d'、金色）。2階。金貨で錆を落とし、武器・鎧を鍛える
     ├── CaptiveHobbit.cs    # Orc に捕らわれた Hobbit（Hobbit を継承）。3階。助けて > まで連れて行くとお礼
     ├── [オデュッセイア系敵].cs # Siren, Polyphemus, CursedSailor, Scylla, Circe, Shade（5〜7階）
+    ├── LotusFruit.cs       # ロートスの実（graph='%'）。5階。Companion が食べると座り込み、置いていくこともある
+    ├── Laestrygonian.cs    # ライストリューゴーン族（graph='H'。Cyclops を継承）。6階の手前側。岩を投げる巨人
+    ├── HeliosCattle.cs     # 太陽神ヘーリオスの牛（graph='q'）。6階の奥側。倒すとゼウスの雷が落ちる
     ├── Cyclops.cs          # キュクロプスの一族（graph='P'）。Polyphemus の基底クラス。そのものはポリュペモスの叫びで来て帰る仲間
     ├── Elpenor.cs          # エルペーノールの霊（Shade を継承、graph='G'）。7階で櫂を届けてもらう依頼役
     ├── InoVeil.cs          # イーノーのヴェール（graph='"'）。ポリュペモス討伐の報酬。大波に流されない所持品
@@ -234,13 +237,15 @@ roguelike/
 | `[`  | Armor |
 | `!`  | Potion |
 | `?`  | Scroll |
-| `%`  | 食べ物・死体（7階のモーリュの根も同じ記号で偽装している） |
+| `%`  | 食べ物・死体（7階のモーリュの根・5階のロートスの実も同じ記号） |
 | `>`  | 下り階段 |
 | `<`  | 上り階段 |
 | `*`  | 宝石（Gem）本物・偽物共通。色で種類を推測する |
 | `_`  | 祭壇（Altar）4階のみ。空=灰色、嵌め込み済=宝石色 |
 | `S`  | Siren（5階） |
 | `P`  | Polyphemus（5階、赤）／ほかのキュクロプス（5階、橙。ポリュペモスの叫びで来る） |
+| `H`  | ライストリューゴーン族（6階、灰緑） |
+| `q`  | 太陽神の牛（6階、金色） |
 | `C`  | CursedSailor（6階） |
 | `Y`  | Scylla（6階） |
 | `X`  | Circe（7階） |
@@ -343,6 +348,10 @@ roguelike/
   - 戦闘ビューは戦闘以外の場面 `CombatKind.Wave`（`CombatLog.AddWave(who, dx)`。波が横切り人物が押される）、効果音 `Sfx.Wave`
   - 7階でテイレシアスに会ったとき、怒りを買っていれば「海神ポセイドンは、息子ポリュペモスを傷つけられた恨みを忘れていない…」と語る
 
+- **ロートスの実**（`LotusFruit`、graph `%`、name「ロートスの実」。原作第9歌の食べると故郷を忘れる実。`elist` の `f` 列、5階に2個）
+  - Companion が上を歩くと食べてしまい、`LotusTurns`（15）ターン座り込んで動かない（`Companion.lotusDazed`、`[OptionalField]`）。Hero が隣（マンハッタン距離1）に来ると「X は Y を引きずって連れ戻した」で元に戻る。時間が過ぎれば「我に返った」
+  - **座り込んだまま Hero が階を移ると置いていかれる**（`Logic.leaveDazedCompanions()`。`ctrlStairDown`・`ctrlStairUp`・`heroFall` が `saveCurrentFloor` の前に呼ぶ）。`isInactive = true`・`leftOnFloor = 階`（`[OptionalField]`）にしてその階に残す。Hero がその階に戻ると「置いていった X と再会した」（`reactivateCompanionsOnCurrentFloor()`）。置いていかれた Companion は、ほかの階へ移るときの「Hero の近くに置き直す」対象にならない
+  - Hero は食べずに持ち物に入れる（「甘い香り…」と注意）。`u` で食べると HP が満タンになるかわりに、その階の地図を忘れる（`amnesia`。`UseEffect.Lotus`）。パーティー以外が拾うと食べるが何も起きない
 #### 6階：スキュラとカリュブディスの海峡
 
 | 敵/ギミック | graph | HP | str | tough | 行動 |
@@ -358,6 +367,19 @@ roguelike/
   - 地形編集には `breakWall()` ではなく副作用のない `MazeAlgo.setWall()` を使う（詳細は「既知の設計上の注意点」を参照）
 - **クエスト「危険な海峡を渡れ」**: 6階到達で自動発生（`StraitQuest.triggered`）。7階へ渡り切れば（階段経由でもCharybdis経由でも）完了
 - **報酬**: 未定（後日検討）
+- **ライストリューゴーン族**（`Laestrygonian : Cyclops`、graph `H`、灰緑、HP 10・強さ5・固さ2。原作第10歌の岩を投げる巨人族。`elist` の `L` 列、6階に2体）
+  - 海峡の手前側（Hero のいる側）に置く（`Logic.placeOnStraitSide()`。Hero から歩いて7歩以上、マンハッタン距離で岩の届く距離＋1より遠く、穴を通らずに行ける床）。`carveStrait6()` が `strait6Column`・`strait6FarSide` を覚える
+  - 隣のパーティーメンバーは殴る。そうでなければ、8方向・`RockRange`（3）マス先まで（壁で止まる。`Spider.RayCells()`。大蜘蛛の糸と共通）の一番近いパーティーメンバーへ岩を投げる。当たる確率 `RockChance`（35%）、ダメージは `RockDamage`（3）〜4 − 鎧の固さの半分 − サファイアの結界。0以下なら「はね返った」。投げたら次のターンは投げない（`reload = 2`。次のターンの頭で1減るため）。それ以外は巨人の追いかけ方（`giantStep()`）で、群れ（`isPackAnimal`）
+  - 戦闘ビューは `CombatKind.Rock`（弧を描いて飛ぶ岩が砕ける）。音は重く振る音＋当たれば巨人の一撃
+- **太陽神ヘーリオスの牛**（`HeliosCattle`、graph `q`、金色、HP 6・強さ0・固さ1、`levitation`。原作第12歌。`elist` の `q` 列、6階の奥側に3頭）
+  - 生きている間は `isPeaceful`。50% でぶらぶら歩く（壁・穴・生き物のマスには入らない）。パーティー以外は攻撃しない
+  - Hero が初めてぶつかると「金色に輝く牛だ…」と警告してそのターンは進む（`warned`）。2回目からは攻撃になる
+  - 倒した者（`killer`）がパーティーメンバーなら「空が急に暗くなった…」。`BoltDelay`（3）ターン後にゼウスの雷が `BoltDamage`（4）ダメージ（鎧も結界も効かない。`StraitQuest.bolts`＝`HeliosBolt` の一覧、`[OptionalField]`。`Logic.updateHeliosWrath()`）。狙われた者がその階にいない間は落ちない。数えるのは1頭につき1回（`countCattleKill()`。倒したターンに肉を食べられても数えるよう、`tick()` の床から片づけるループからも呼ぶ）
+  - 肉（死体）は食べると HP +`MeatHeal`（3）
+  - **Companion は牛を攻撃しないが、HP が最大の1/3以下で Hero が `TemptDistance`（4）より遠いと、隣の牛を「飢えに耐えかね」て攻撃する**（`Entity.tempted` を立てて `tryMove()`。原作の、オデュッセウスが眠っている間に仲間が牛を食べた話）
+  - 戦闘ビューは戦闘以外の場面 `CombatKind.Lightning`（`CombatLog.AddLightning()`。空が光りジグザグの稲妻）、効果音 `Sfx.Thunder`
+- 乗組員のつぶやきに「金色の牛には手を出すな」「岩を投げる巨人」の2つを足した
+- ボットで測った（5階の手前で保存した状態56個から約400回ずつ、2026-12-20）: クリア率は追加あり 49.5%・なし 46.8%、5〜7階の死亡率も同じで、全体の難しさはほとんど変わらない。岩で Hero は死なず、Companion が6階で倒れる数が 9→15 体に増えた。ロートスの実はボットが必ず連れ戻すので置いていく場面、牛はボットが近づかないので雷の場面は測れていない（テスト OdyAddTest で動きのみ確認）
 
 #### 7階：キルケーの島と冥府（最終フロア）
 

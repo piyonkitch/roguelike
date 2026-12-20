@@ -186,7 +186,10 @@ namespace Maze
                         if (this.isCompanion && e is Spider) return false;
                         // Companion は、自分からは戦わない相手（怒る前のほかのキュクロプス）も攻撃しない。
                         // Hero について歩く道の上にいると、ぶつかって攻撃になり、怒らせていた
-                        if (this.isCompanion && e.isPeaceful) return false;
+                        // ただし、飢えて誘惑に負けた Companion（tempted）は太陽神の牛を狩る
+                        if (this.isCompanion && e.isPeaceful && !(e is HeliosCattle && this.tempted)) return false;
+                        // パーティー以外の者は太陽神の牛を攻撃しない（牛を倒した罰は、倒したパーティーメンバーにだけ下る）
+                        if (!this.isPartyMember && e is HeliosCattle) return false;
                         // パーティー以外の者は大蜘蛛を攻撃しない（Kobold などが巣に迷い込んでぶつかり、宝の番人を倒してしまわないように）
                         if (!this.isPartyMember && e is Spider) return false;
                         // 敵は、捕らわれた Hobbit を攻撃しない（見張りの Orc が群れで歩き回るうちにぶつかって倒してしまい、助ける前にほとんど倒れていた）
@@ -708,6 +711,9 @@ namespace Maze
         // 自分からは戦わない相手か（ポリュペモスの叫びで来て帰っていくキュクロプス）。isNonHostile と違い攻撃はできる
         // （攻撃されると怒って戦う）。Companion は敵として扱わず、射線上にいれば魔法を撃たない
         public virtual bool isPeaceful { get { return false; } }
+
+        // 飢えて誘惑に負けた Companion が、太陽神の牛を狩ろうとしている間だけ true（Companion.doMove() が立てて、すぐ戻す）
+        [NonSerialized] internal bool tempted;
 
         // 地図に描く文字の色（Form1.show()）。既定は赤。見分けたい者だけ上書きする（ほかのキュクロプス＝橙、エルペーノール＝青白）
         public virtual System.Drawing.Color mapColor { get { return System.Drawing.Color.Red; } }

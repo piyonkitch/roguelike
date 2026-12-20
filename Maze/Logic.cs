@@ -92,6 +92,16 @@ namespace Maze
     {
         public bool triggered;
         public bool completed;
+        // 太陽神の牛を倒した者に落ちるゼウスの雷（後から足した保存項目）
+        [OptionalField] public List<HeliosBolt> bolts;
+    }
+
+    // 落ちるのを待っているゼウスの雷: target に turns ターン後に落ちる
+    [Serializable]
+    class HeliosBolt
+    {
+        public Entity target;
+        public int turns;
     }
 
     // 冥府探訪クエスト進捗：7階でキルケーの豚化を越え、テイレシアスと出会う
@@ -331,6 +341,20 @@ namespace Maze
             newvision();
         }
 
+        // ロートスの実を食べて座り込んでいる Companion は、Hero が階を移るとき、その階に置いていく（その階の entitylist に残す）。
+        // Hero がその階に戻ると reactivateCompanionsOnCurrentFloor() で合流する
+        private void leaveDazedCompanions()
+        {
+            foreach (Entity c in companions)
+            {
+                if (!(c is Companion comp) || comp.isInactive || comp.lotusDazed <= 0 || !entitylist.Contains(comp)) continue;
+                comp.isInactive = true;
+                comp.lotusDazed = 0;
+                comp.leftOnFloor = floor;
+                Console.WriteLine("{0} はロートスの島に座り込んだまま、置いていかれた…（この階に戻れば合流できる）", comp.name);
+            }
+        }
+
         // 現フロアの entitylist に含まれる非アクティブ Companion を復活させる。
         // entitylist 未登録（未訪問フロアへ落下）の Companion も Hero 近くに追加して復活させる。
         private void reactivateCompanionsOnCurrentFloor()
@@ -338,7 +362,11 @@ namespace Maze
             foreach (Entity c in entitylist)
             {
                 if (c is Companion comp && comp.isInactive)
+                {
+                    if (comp.leftOnFloor != 0) Console.WriteLine("置いていった {0} と再会した", comp.name);
                     comp.isInactive = false;
+                    comp.leftOnFloor = 0;
+                }
             }
 
             // entitylist に入っていない非アクティブ Companion を拾い直す
@@ -346,6 +374,7 @@ namespace Maze
             {
                 if (!(c is Companion fallen) || !fallen.isInactive) continue;
                 if (entitylist.Contains(fallen)) continue;
+                if (fallen.leftOnFloor != 0) continue;   // ロートスの実で座り込んで、別の階に置いていかれた（その階の entitylist にいる）
                 fallen.isInactive = false;
                 placeCompanionNearHero(fallen);
                 entitylist.Add(fallen);
@@ -385,6 +414,7 @@ namespace Maze
             {
                 if (e.graph == '>') { returnX = e.xpos; returnY = e.ypos; break; }
             }
+            leaveDazedCompanions();
             saveCurrentFloor(returnX, returnY);
 
             floor++;
@@ -512,8 +542,8 @@ namespace Maze
                                  "1000000220400020000000000000010000000000000000000000522341",
                                  "2000000240000060000000000000000000000000000000000000522341",
                                  "0006000000000020000000000000000000000000000000000000522341",
-                                 "0000000000300031003000000000000000000000000000000000522341",
-                                 "0040000000000000000000000000000000000000000000000000512340",   // 6・7階の鎧は1個（7階に着く前に固くなりすぎないよう）
+                                 "0000000000300031003000000000000200000000000000000000522341",
+                                 "0040000000020000000000000000000000000000003000000000512340",   // 6・7階の鎧は1個（7階に着く前に固くなりすぎないよう）
                                  "0000000000000000000000000000000000000000000000000000512340",
                              };
             // AcidBlob
@@ -651,6 +681,23 @@ namespace Maze
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("C"), 1)); i++)
             {
                 entitylist.Add(new CursedSailor(maze));
+            }
+            // ロートスの実（clist の 'f'。5階）
+            for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("f"), 1)); i++)
+            {
+                entitylist.Add(new LotusFruit(maze));
+            }
+            // ライストリュゴネス（clist の 'L'）は海峡の手前（Hero の側）、太陽神の牛（clist の 'q'）は海峡の向こう（下り階段の側）。
+            // 原作の順（ライストリュゴネス → … → スキュラとカリュブディス → トリナキエの牛）に合わせる
+            for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("L"), 1)); i++)
+            {
+                Laestrygonian giant = new Laestrygonian(maze);
+                if (placeOnStraitSide(giant, false, 7)) entitylist.Add(giant);
+            }
+            for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("q"), 1)); i++)
+            {
+                HeliosCattle cow = new HeliosCattle(maze);
+                if (placeOnStraitSide(cow, true, 0)) entitylist.Add(cow);
             }
 
             // Circe・モーリュの根・冥府の霊・テイレシアス: 7階にのみ配置
@@ -794,6 +841,32 @@ namespace Maze
         // どちらかのゲートを通らなければ先に進めない。
         // carveStrait6() の結果が「両方のゲートが通れる海峡」になっているか（isMazeAcceptable() で参照）
         private bool strait6Valid;
+        private int strait6Column, strait6FarSide;   // 6階の海峡の壁の帯の列と、Hero から見た向こう側の向き（+1 なら東）
+
+        // 6階で e を海峡の手前（farSide が false）か向こう（true）の床に置く。手前は Hero から歩いて minWalk 歩以上、
+        // マンハッタン距離でもライストリュゴネスの岩が届かない所。壁・穴・生き物のいるマスには置かない。置けなければ false
+        private bool placeOnStraitSide(Entity e, bool farSide, int minWalk)
+        {
+            if (floor != 6 || strait6FarSide == 0) return true;   // 海峡のない階では、コンストラクタが選んだ場所のまま
+            Random r = Rng.Create();
+            for (int tries = 0; tries < 300; tries++)
+            {
+                int x = r.Next(Constant.NGRID), y = r.Next(Constant.NGRID);
+                if (maze.isWall(x, y) || maze.isPit(x, y)) continue;
+                if (Math.Sign(x - strait6Column) != (farSide ? strait6FarSide : -strait6FarSide)) continue;
+                if (entitylist.Any(o => o.xpos == x && o.ypos == y && o.hit > 0 && (char.IsLetter(o.graph) || o.graph == '@' || o.graph == '&'))) continue;
+                if (!farSide)
+                {
+                    if (Math.Abs(x - hero.xpos) + Math.Abs(y - hero.ypos) <= Laestrygonian.RockRange + 1) continue;
+                    if (!isReachableAvoidingPits(hero.xpos, hero.ypos, x, y)) continue;
+                    string w = maze.walk(hero.xpos, hero.ypos, x, y);
+                    if (w == "" || w.Length < minWalk) continue;
+                }
+                e.xpos = x; e.ypos = y;
+                return true;
+            }
+            return false;
+        }
         private bool stairMissing;
         private const int NestGold = 25;     // 大蜘蛛の巣の宝の金貨
 
@@ -845,6 +918,8 @@ namespace Maze
                     maze.setWall(column + dx, gy, false);
 
             int farSide  = (hero.xpos < column) ? 1 : -1; // Heroから見て下り階段側の方向
+            strait6Column = column;
+            strait6FarSide = farSide;
             int nearX    = column - farSide;              // ゲートの手前側（Hero側）の列
             int farX     = column + farSide;              // ゲートの向こう側の列
             int scyllaX  = farX;
@@ -1096,6 +1171,8 @@ namespace Maze
                     Entity eDel = entitylist[i];
                     if (eDel.graph == ' ')
                     {
+                        // 倒したその場で肉を食べられた太陽神の牛も、罰を数えてから消す
+                        if (eDel is HeliosCattle eaten) countCattleKill(eaten);
                         entitylist.Remove(eDel);
                     }
                 }
@@ -1136,6 +1213,8 @@ namespace Maze
                 updateGemQuest();
                 updatePolyphemusQuest();
                 updateStraitQuest();
+                updateHeliosWrath();
+                if (hero.hit <= 0) return;   // ゼウスの雷で倒れた
                 updateUnderworldQuest();
                 updateGorgonGaze();
 
@@ -1328,6 +1407,43 @@ namespace Maze
         }
 
         // 6階の海峡越えクエストの進捗を確認する（Scylla側の突破・Charybdisでの強制落下のどちらでも達成扱い）
+        public const int BoltDelay = 3;    // 太陽神の牛を倒してから雷が落ちるまでのターン数
+        public const int BoltDamage = 4;   // ゼウスの雷のダメージ（鎧も結界も効かない）
+
+        // 倒された太陽神の牛を1回だけ数え、倒したパーティーメンバーに雷を予約する
+        private void countCattleKill(HeliosCattle cow)
+        {
+            if (cow.hit > 0 || cow.wrathCounted) return;
+            cow.wrathCounted = true;
+            if (cow.killer == null || !cow.killer.isPartyMember) return;
+            if (straitQuest.bolts == null) straitQuest.bolts = new List<HeliosBolt>();
+            straitQuest.bolts.Add(new HeliosBolt { target = cow.killer, turns = BoltDelay });
+            Console.WriteLine("空が急に暗くなった…太陽神ヘリオスが、牛を殺した {0} のことをゼウスに訴えている…", cow.killer.name);
+        }
+
+        // 太陽神の牛を倒した者に、数ターン後ゼウスの雷を落とす（原作第12歌）。倒した者がこの階にいないときは、戻ってくるまで待つ
+        private void updateHeliosWrath()
+        {
+            foreach (HeliosCattle cow in entitylist.OfType<HeliosCattle>().ToList()) countCattleKill(cow);
+            if (straitQuest.bolts == null) return;
+            foreach (HeliosBolt bolt in straitQuest.bolts.ToList())
+            {
+                Entity t = bolt.target;
+                if (t == null || t.hit <= 0) { straitQuest.bolts.Remove(bolt); continue; }
+                if (!entitylist.Contains(t) || (t is Companion c && c.isInactive)) continue;
+                if (--bolt.turns > 0) continue;
+                straitQuest.bolts.Remove(bolt);
+                t.hit -= BoltDamage;
+                Console.WriteLine("ゼウスの雷が {0} を打った！（{1} のダメージ）", t.name, BoltDamage);
+                CombatLog.AddLightning(t, BoltDamage);
+                if (t.hit <= 0)
+                {
+                    Console.WriteLine("{0} は雷に打たれて倒れた", t.name);
+                    t.becomeCorpse();
+                }
+            }
+        }
+
         private void updateStraitQuest()
         {
             if (straitQuest.completed) return;
@@ -1585,6 +1701,15 @@ namespace Maze
                 tick();
                 return;
             }
+            // 太陽神の牛に初めてぶつかったときは手を止めて知らせる（もう一度ぶつかると攻撃する）
+            HeliosCattle cow = entitylist.OfType<HeliosCattle>().FirstOrDefault(c => c.xpos == tx && c.ypos == ty && c.hit > 0);
+            if (cow != null && !cow.warned && hero.charmed <= 0)
+            {
+                cow.warned = true;
+                Console.WriteLine("金色に輝く牛だ…太陽神ヘリオスの牛に手を出せば、神々の怒りを買うだろう。（もう一度ぶつかると攻撃する）");
+                tick();
+                return;
+            }
             if (hero.charmed <= 0) hero.manualmove(dir, maze, entitylist);
             if (checkAndHandleHeroFall()) return;
             if (hero.xpos != ox || hero.ypos != oy) tellAltarHint();
@@ -1646,6 +1771,7 @@ namespace Maze
             }
 
             // 現フロアを保存（> 座標を戻り先に）
+            leaveDazedCompanions();
             saveCurrentFloor(hero.xpos, hero.ypos);
             floor++;
 
@@ -1689,6 +1815,7 @@ namespace Maze
             if (floor <= 1) return;
 
             // 現フロアを保存
+            leaveDazedCompanions();
             saveCurrentFloor(hero.xpos, hero.ypos);
             floor--;
 

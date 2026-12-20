@@ -55,6 +55,8 @@ namespace Maze
             else if (e is Hobbit) f = new HobbitFig(e.name == "Bilbo");
             else if (e is Dragon) f = new DragonFig();
             else if (e is Siren) f = new SirenFig();
+            else if (e is Laestrygonian) f = new LaestrygonianFig();
+            else if (e is HeliosCattle) f = new CattleFig();
             else if (e is Polyphemus) f = new PolyphemusFig();
             else if (e is Cyclops) f = new CyclopsFig();
             else if (e is CursedSailor) f = new CursedSailorFig();
@@ -648,6 +650,70 @@ namespace Maze
             Color talon = Tone(Color.FromArgb(230, 200, 120), a);
             foreach (PointF f in new[] { r.lFoot, r.rFoot })
                 for (int i = -1; i <= 1; i++) Line(g, talon, 1.2f, f, new PointF(f.X + 3 + i * 3, f.Y + 1));
+        }
+    }
+
+    // ライストリュゴネス: 灰緑の肌の巨人。目は2つで、牙をむく
+    class LaestrygonianFig : PolyphemusFig
+    {
+        public LaestrygonianFig() { height = 1.85f; color = Color.FromArgb(115, 135, 105); }
+
+        protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            PointF h = r.head; float R = r.headR;
+            Circle(g, c, h, R);
+            using (Pen p = MakePen(Tone(Darken(color, 0.55f), a), 2f)) g.DrawEllipse(p, h.X - R, h.Y - R, R * 2, R * 2);
+            bool squint = a.recoil > 0.3f || a.fall > 0;
+            foreach (float ex in new[] { 0.05f, 0.55f })
+            {
+                PointF eye = new PointF(h.X + R * ex, h.Y - R * 0.2f);
+                if (squint) Line(g, Tone(Color.FromArgb(40, 30, 20), a), 2.5f, new PointF(eye.X - R * 0.18f, eye.Y), new PointF(eye.X + R * 0.18f, eye.Y));
+                else Circle(g, Tone(Color.FromArgb(200, 40, 30), a), eye, R * 0.14f);
+            }
+            Line(g, Tone(Darken(color, 0.4f), a), 2.5f, new PointF(h.X + R * 0.05f, h.Y + R * 0.5f), new PointF(h.X + R * 0.8f, h.Y + R * 0.45f));
+            Color tusk = Tone(Color.FromArgb(240, 235, 210), a);
+            Poly(g, tusk, new PointF(h.X + R * 0.2f, h.Y + R * 0.45f), new PointF(h.X + R * 0.28f, h.Y + R * 0.2f), new PointF(h.X + R * 0.36f, h.Y + R * 0.45f));
+            Poly(g, tusk, new PointF(h.X + R * 0.6f, h.Y + R * 0.43f), new PointF(h.X + R * 0.68f, h.Y + R * 0.18f), new PointF(h.X + R * 0.76f, h.Y + R * 0.43f));
+        }
+    }
+
+    // 太陽神ヘリオスの牛: 金色の毛並みと、日輪のような角の牛
+    class CattleFig : Figure
+    {
+        public CattleFig() { height = 1.0f; }
+        public override float Top { get { return -66f; } }
+        public override float CenterY { get { return -32f; } }
+        public override float HalfWidth { get { return 42f; } }
+        public override PointF Mouth { get { return new PointF(46f, -40f); } }
+        public override float MaxLunge { get { return 6f; } }
+        protected override bool CustomDeath { get { return true; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            GraphicsState st = g.Save();
+            g.TranslateTransform(0, 10f * a.fall);
+            Color body = Tone(Color.FromArgb(225, 180, 70), a);
+            Color dark = Tone(Color.FromArgb(160, 115, 40), a);
+            float breath = (float)Math.Sin(a.time * 2) * 1f;
+            float walk = (float)Math.Sin(a.time * 3) * 2 * (1 - a.fall);
+            Lines(g, dark, 6, new PointF(16, -26), new PointF(17 - walk, 0));
+            Lines(g, dark, 6, new PointF(-22, -26), new PointF(-21 + walk, 0));
+            using (Pen p = MakePen(body, 3)) g.DrawCurve(p, new[] { new PointF(-36, -40), new PointF(-44, -30), new PointF(-42, -16) });
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -38, -50 + breath, 72, 30);
+            Lines(g, body, 7, new PointF(20, -26), new PointF(21 + walk, 0));
+            Lines(g, body, 7, new PointF(-18, -26), new PointF(-17 - walk, 0));
+            float hx = Lerp(38 - a.recoil * 6, 44, a.fall), hy = Lerp(-44 + breath, -10, a.fall);
+            using (Brush b = new SolidBrush(body)) g.FillEllipse(b, hx - 11, hy - 10, 22, 20);
+            using (Brush b = new SolidBrush(Tone(Color.FromArgb(240, 205, 160), a))) g.FillEllipse(b, hx + 3, hy - 2, 12, 9);   // 鼻先
+            Color horn = Tone(Color.FromArgb(255, 235, 150), a);
+            using (Pen p = MakePen(horn, 2.5f))
+            {
+                g.DrawArc(p, hx - 14, hy - 20, 14, 14, 180, 120);
+                g.DrawArc(p, hx - 2, hy - 20, 14, 14, 240, 120);
+            }
+            if (a.fall < 0.5f) Circle(g, Tone(Color.FromArgb(60, 40, 20), a), new PointF(hx + 2, hy - 3), 1.8f);
+            else Line(g, dark, 1.5f, new PointF(hx - 1, hy - 3), new PointF(hx + 5, hy - 3));
+            g.Restore(st);
         }
     }
 

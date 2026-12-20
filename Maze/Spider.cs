@@ -65,8 +65,14 @@ namespace Maze
         // (fx,fy) から8方向に WebRange マス先まで、壁で止まりながら糸が届くマス
         public static IEnumerable<int[]> WebCells(MazeAlgo maze, int fx, int fy)
         {
+            return RayCells(maze, fx, fy, WebRange);
+        }
+
+        // (fx,fy) から8方向に range マス先まで、壁で止まりながら届くマス（Companion の魔法・大蜘蛛の糸・ライストリュゴネスの岩）
+        public static IEnumerable<int[]> RayCells(MazeAlgo maze, int fx, int fy, int range)
+        {
             foreach (var d in Dirs8)
-                for (int k = 1; k <= WebRange; k++)
+                for (int k = 1; k <= range; k++)
                 {
                     int x = fx + d[0] * k, y = fy + d[1] * k;
                     if (!In(x, y) || maze.isWall(x, y)) break;

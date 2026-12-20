@@ -54,6 +54,7 @@ namespace Maze
         Petrify,    // ゴルゴンの首の視線。damage は石化の段階（1 は石になりかけ、3 で石になった）
         Web,        // 大蜘蛛の糸（2ターン動けなくなる）
         AcidSpit,   // Acid Blob の酸（damage 1 なら鎧が錆びた）
+        Rock,       // ライストリュゴネスの投げた岩（damage 0 ならそれた・はね返った）
         Meet,       // Teiresias との対面（クエスト完了）
         // ここから下は戦闘以外の場面
         Pickup,     // 物を拾う（死体を食べる・金貨を拾うを含む）
@@ -65,10 +66,11 @@ namespace Maze
         Embed,      // 祭壇に宝石を嵌め込む
         GemsComplete, // 4つの祭壇に宝石が揃った
         Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）
+        Lightning,  // 太陽神の牛を倒した者に落ちたゼウスの雷（damage はダメージ）
     }
 
     // Potion・Scroll の効果（戦闘ビューの演出の種類）
-    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep }
+    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep, Lotus }
 
     // Dwarf の壁掘りの段階
     enum DigStage { Knock, Break, Gold }
@@ -143,6 +145,11 @@ namespace Maze
         public static void AddWave(Entity who, int dx)
         {
             Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx });
+        }
+
+        public static void AddLightning(Entity who, int damage)
+        {
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Lightning, damage = damage });
         }
 
         public static void AddDig(Entity dwarf, DigStage stage)
@@ -302,6 +309,8 @@ namespace Maze
                         case CombatKind.Freeze: Cue(cues, Sfx.IceFreeze, t0 + 0.3f * D); break;
                         case CombatKind.Web: Cue(cues, Sfx.Bite, t0 + 0.3f * D); break;
                         case CombatKind.AcidSpit: Cue(cues, Sfx.AcidSpit, t0 + 0.3f * D); break;
+                        case CombatKind.Rock: Cue(cues, Sfx.SwingHeavy, t0 + 0.2f * D); if (ev.damage > 0) Cue(cues, Sfx.GiantSmash, t0 + 0.55f * D); break;
+                        case CombatKind.Lightning: Cue(cues, Sfx.Thunder, t0 + 0.2f * D); break;
                         case CombatKind.Frostbite: Cue(cues, Sfx.Frostbite, t0 + 0.5f * D); break;
                         case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
                         case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); break;
@@ -522,6 +531,7 @@ namespace Maze
                 case CombatKind.Give: return 1000f;
                 case CombatKind.Embed: return 1000f;
                 case CombatKind.Wave: return 900f;
+                case CombatKind.Lightning: return 900f;
                 default: return 1500f;   // GemsComplete
             }
         }
@@ -560,6 +570,10 @@ namespace Maze
                     lane.actors.Add(s.atk);
                     break;
                 }
+                case CombatKind.Lightning:
+                    s.atk = MakeActor(ev.attacker, 180, 1, 0);
+                    lane.actors.Add(s.atk);
+                    break;
                 case CombatKind.Wave:
                     // 押される向きと反対側に立たせ、そこから押し流す
                     s.atk = MakeActor(ev.attacker, ev.damage > 0 ? 130 : 230, ev.damage > 0 ? -1 : 1, 0);
@@ -766,6 +780,7 @@ namespace Maze
                 case CombatKind.Freeze: return 0.2f;
                 case CombatKind.Web: return 0.2f;
                 case CombatKind.AcidSpit: return 0.3f;
+                case CombatKind.Rock: return ev.damage > 0 ? 1f : 0.2f;
                 case CombatKind.Petrify: return 0.25f;
                 default: return 0f;
             }
@@ -959,6 +974,12 @@ namespace Maze
                         a.recoil = Math.Max(a.recoil, 0.6f * Hold(lt, 0.2f * D, 0.3f * D, 0.6f * D, 0.9f * D));
                         if (u > 0 && u < 1) m.rot += (float)Math.Sin(u * Math.PI) * 10 * Math.Sign(ev.damage);
                     }
+                    break;
+
+                case CombatKind.Lightning:
+                    if (s.atk != actor || lt < 0) break;
+                    a.recoil = Math.Max(a.recoil, Hold(lt, 0.2f * D, 0.25f * D, 0.5f * D, 0.8f * D));
+                    if (lt >= 0.2f * D && lt < 0.45f * D) a.flash = Math.Max(a.flash, 1 - (lt - 0.2f * D) / (0.25f * D));
                     break;
 
                 case CombatKind.GemsComplete:
@@ -1255,6 +1276,32 @@ namespace Maze
                     break;
                 }
 
+                case CombatKind.Rock:
+                {
+                    // 大きな岩が弧を描いて飛び、当たれば砕ける
+                    float u = (lt - 0.2f * D) / (0.35f * D);
+                    if (u >= 0 && u <= 1)
+                    {
+                        float arc = (float)Math.Sin(u * Math.PI) * 50 * S;
+                        float rr = 9 * S + 2;
+                        PointF p = new PointF(from.X + dx * u, from.Y + dy * u - arc);
+                        using (Brush b = new SolidBrush(Color.FromArgb(235, 120, 112, 100))) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                        using (Pen pn = new Pen(Color.FromArgb(235, 70, 64, 58), 1.5f)) g.DrawEllipse(pn, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                    }
+                    if (s.ev.damage > 0 && lt >= 0.55f * D && lt < 0.85f * D)
+                    {
+                        float k = (lt - 0.55f * D) / (0.3f * D);
+                        for (int i = 0; i < 7; i++)
+                        {
+                            double ang = -0.3 - i * 0.4;
+                            float r = (6 + 26 * k) * S, sz = 2.5f * S + 1;
+                            using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * (1 - k)), 120, 112, 100)))
+                                g.FillRectangle(b, to.X + (float)Math.Cos(ang) * r - sz, to.Y + (float)Math.Sin(ang) * r + k * 10 * S - sz, sz * 2, sz * 2);
+                        }
+                    }
+                    break;
+                }
+
                 case CombatKind.Web:
                 case CombatKind.AcidSpit:
                 {
@@ -1358,6 +1405,32 @@ namespace Maze
             }
         }
 
+        // ゼウスの雷: 空が白く光り、頭上からジグザグの稲妻が落ちる
+        void DrawLightning(Graphics g, Lane lane, PointF head, float lt, float D, float S)
+        {
+            if (lt < 0.1f * D || lt > 0.55f * D) return;
+            float k = (lt - 0.1f * D) / (0.45f * D);
+            int al = (int)(255 * (1 - k));
+            using (Brush b = new SolidBrush(Color.FromArgb((int)(120 * (1 - k)), 255, 255, 235)))
+                g.FillRectangle(b, 0, 0, pic.Width, lane.groundY);
+            Random r = new Random(11);
+            var pts = new List<PointF>();
+            float x = head.X + 30 * S, y = 0;
+            pts.Add(new PointF(x, y));
+            while (y < head.Y - 6)
+            {
+                y = Math.Min(head.Y - 6, y + (14 + 10 * (float)r.NextDouble()) * S);
+                x = head.X + ((float)r.NextDouble() - 0.5f) * 36 * S * (1 - y / Math.Max(1, head.Y));
+                pts.Add(new PointF(x, y));
+            }
+            using (Pen glow = new Pen(Color.FromArgb(al / 2, 255, 240, 120), 7f))
+            using (Pen core = new Pen(Color.FromArgb(al, 255, 255, 230), 2.5f))
+            {
+                g.DrawLines(glow, pts.ToArray());
+                g.DrawLines(core, pts.ToArray());
+            }
+        }
+
         void DrawSoloEffect(Graphics g, Lane lane, Sched s, float t, float time, Dictionary<Actor, Anim> anims, Dictionary<Actor, Motion> motions)
         {
             float lt = t - s.start, D = s.dur;
@@ -1405,6 +1478,11 @@ namespace Maze
                 case CombatKind.Wave:
                     DrawWave(g, lane, Math.Sign(ev.damage), lt, D, S, time);
                     DrawRising(g, "大波！", Color.FromArgb(150, 210, 255), head, lt - 0.3f * D, fs);
+                    break;
+
+                case CombatKind.Lightning:
+                    DrawLightning(g, lane, head, lt, D, S);
+                    DrawRising(g, "雷！ -" + ev.damage, Color.FromArgb(255, 245, 140), head, lt - 0.3f * D, fs);
                     break;
 
                 case CombatKind.Talk:
@@ -1526,6 +1604,10 @@ namespace Maze
                 case UseEffect.LoseStrength:
                     DrawAura(g, body, 32 * S, Color.FromArgb(90, 90, 110), glowAl);
                     text = "力が抜けた…"; tc = Color.Silver; break;
+                case UseEffect.Lotus:
+                    DrawAura(g, body, 34 * S, Color.FromArgb(255, 170, 210), glowAl);
+                    DrawSparkles(g, body, 30 * S, Color.FromArgb(255, 200, 230), after, "+");
+                    text = "甘い…ここはどこ？"; tc = Color.Pink; break;
                 case UseEffect.Amnesia:
                     using (Font f = new Font("Meiryo UI", 8 + 4 * lane.scale, FontStyle.Bold))
                         for (int i = 0; i < 3; i++)
@@ -1856,6 +1938,7 @@ namespace Maze
                     break;
                 case CombatKind.Freeze: text = "凍結！"; c = Color.PaleTurquoise; break;
                 case CombatKind.Web: text = "糸！"; c = Color.WhiteSmoke; break;
+                case CombatKind.Rock: text = ev.damage > 0 ? "-" + ev.damage : "それた"; c = ev.damage > 0 ? Color.FromArgb(255, 90, 70) : Color.Silver; break;
                 case CombatKind.AcidSpit: text = ev.damage > 0 ? "錆びた！" : "酸"; c = Color.YellowGreen; break;
                 case CombatKind.Charm: text = "魅了！"; c = Color.HotPink; break;
                 case CombatKind.Polymorph: text = "豚化！"; c = Color.Pink; break;

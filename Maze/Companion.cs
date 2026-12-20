@@ -30,6 +30,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.Serialization;
 
 namespace Maze
 {
@@ -46,6 +47,11 @@ namespace Maze
 
         // 別フロアに落下中：true の間はAI・表示・戦闘すべて停止
         public bool isInactive { get; set; } = false;
+        public const int TemptDistance = 4;   // Hero がこれより遠いと、弱った Companion は太陽神の牛の誘惑に負ける
+        // ロートスの実を食べて座り込んでいる残りターン数（5階）。Hero が隣に来ると連れ戻せる
+        [OptionalField] public int lotusDazed;
+        // 座り込んだまま置いていかれた階（0 なら置いていかれていない）。Hero がその階に戻ると合流する（Logic.leaveDazedCompanions()）
+        [OptionalField] public int leftOnFloor;
 
         // 魔法エフェクト（非シリアライズ：描画用一時データ）
         [NonSerialized]
@@ -150,6 +156,37 @@ namespace Maze
         {
             if (isInactive) return;   // 別フロアに落下中は行動しない
             ensureTransients();
+
+            // ロートスの実を食べて座り込んでいる: 戦わず、ついても来ない。Hero が隣に来ると連れ戻せる（原作では引きずって船へ連れ戻した）
+            if (lotusDazed > 0)
+            {
+                if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1)
+                {
+                    lotusDazed = 0;
+                    Console.WriteLine("{0} は {1} を引きずって連れ戻した", target.name, name);
+                }
+                else if (--lotusDazed == 0)
+                {
+                    Console.WriteLine("{0} は我に返った", name);
+                }
+                return;
+            }
+
+            // 太陽神の牛の誘惑（6階。原作では、オデュッセウスが眠っている間に飢えた仲間が牛を食べた）:
+            // HP が 1/3 以下で、Hero が離れている（4マスより遠い）と、隣の牛を狩ってしまう
+            if (hit <= hitmax / 3 && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) > TemptDistance)
+            {
+                HeliosCattle cow = entitylist.OfType<HeliosCattle>().FirstOrDefault(c => c.hit > 0 && Math.Abs(c.xpos - xpos) + Math.Abs(c.ypos - ypos) == 1);
+                if (cow != null)
+                {
+                    if (cow.killer != this) Console.WriteLine("{0} は飢えに耐えかね、太陽神の牛に手をかけた！", name);
+                    tempted = true;
+                    base.manualmove(cow.xpos > xpos ? "→" : cow.xpos < xpos ? "←" : cow.ypos > ypos ? "↓" : "↑", maze, entitylist);
+                    tempted = false;
+                    autoEquip(entitylist);
+                    return;
+                }
+            }
 
             // 大蜘蛛の巣の危ない範囲（巣から2マス以内と、そこから糸が届くマス）には入らない。中にいたら、まず外へ出る。
             // 巣だけを避けても、外側で糸を受けて噛まれるので守れなかった（ボットで約400回: 大蜘蛛に倒された Companion 43→45。範囲まで避けると 2）
