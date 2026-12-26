@@ -8,6 +8,7 @@ paths:
 ### セーブ・ロード
 - `BinaryFormatter` で `roguelike.bin` に保存
 - 保存するもの一式を `SaveData`（Logic.cs）にまとめ、**1回の `Serialize` で書き出す**。Hero・Companion は現フロアと `savedFloors` の各 `entitylist` に同じ参照で入っているため、別々に `Serialize` するとロード後に他フロアのリストの Hero・Companion が別物のコピーになる（本物の Hero がマップに出ず、敵からも攻撃されなくなる不具合の原因だった）
+- `SaveData` を作る・戻すのは `toSaveData()`・`restore()`（後始末は `afterLoad()`）。ブラウザ版も同じ物を使い、形だけが違う（`Web/SaveCodec.cs`。`.claude/rules/web.md`）。**セーブする物を足すときは `SaveData`・`toSaveData()`・`takeFrom()` の3か所**を直す
 - `SaveData` には `hero` と `companions` も入れる（別フロアに落下中の Companion は `entitylist` にいないため）
 - 旧形式（各データを別々に `Serialize`）のセーブも読める（`loadOldFormat()`）。ロード後に `removeStalePartyCopies()` で他フロアのリストから本物でない Hero・Companion を取り除く
 - 保存済みフロアへ戻る処理（階段・落下）は `ensurePartyInEntitylist()` で、本物の Hero と行動中の Companion が `entitylist` にいることを保証する

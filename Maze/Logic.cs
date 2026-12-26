@@ -1971,6 +1971,76 @@ namespace Maze
             hero.takeOffArmor();
         }
 
+        // 今のゲームをセーブデータ一式にまとめる・セーブデータ一式から戻す。ブラウザ版（Web/SaveCodec.cs）も使う
+        internal SaveData toSaveData()
+        {
+            return new SaveData
+            {
+                maze            = maze,
+                floor           = floor,
+                hero            = hero,
+                companions      = companions,
+                entitylist      = entitylist,
+                savedFloors     = savedFloors,
+                gemQuest        = gemQuest,
+                turnCounter     = turnCounter,
+                polyphemusQuest = polyphemusQuest,
+                straitQuest     = straitQuest,
+                underworldQuest = underworldQuest,
+                potionDefs      = Potion.ExportDefs(),
+                scrollDefs      = Scroll.ExportDefs(),
+            };
+        }
+
+        internal void restore(SaveData sd)
+        {
+            takeFrom(sd);
+            afterLoad(sd);
+        }
+
+        private void takeFrom(SaveData sd)
+        {
+            maze            = sd.maze;
+            floor           = sd.floor;
+            hero            = sd.hero;
+            companions      = sd.companions;
+            entitylist      = sd.entitylist;
+            savedFloors     = sd.savedFloors;
+            gemQuest        = sd.gemQuest;
+            turnCounter     = sd.turnCounter;
+            polyphemusQuest = sd.polyphemusQuest;
+            straitQuest     = sd.straitQuest;
+            underworldQuest = sd.underworldQuest;
+        }
+
+        // 読み込んだあとの後始末。sdata は、旧形式のセーブなら null
+        private void afterLoad(SaveData sdata)
+        {
+            // Potion・Scroll のラベルと効果の対応・識別を戻す。古いセーブ（対応表がない）なら、セーブにある物から拾い直す
+            if (sdata != null && sdata.potionDefs != null) Potion.ImportDefs(sdata.potionDefs);
+            else Potion.RebuildFrom(allSavedThings().OfType<Potion>());
+            if (sdata != null && sdata.scrollDefs != null) Scroll.ImportDefs(sdata.scrollDefs);
+            else Scroll.RebuildFrom(allSavedThings().OfType<Scroll>());
+
+            // 他フロアのリストに残った Hero・Companion のコピー（旧形式のセーブで発生）を取り除く
+            removeStalePartyCopies();
+
+            // 以前の不具合で、持ち物や床の一覧に同じ物が2回入っていることがある。1つにまとめる
+            removeDuplicateThings();
+
+            // Companion の非シリアライズフィールドを再初期化
+            foreach (Entity c in companions)
+            {
+                if (c is Companion comp) comp.ensureTransients();
+            }
+
+            // 魔法エフェクトをリセット
+            magicEffects.Clear();
+
+            // 視界を現在のHero・Companion位置で更新
+            newvision();
+        }
+
         public void ctrlSave()
         {
             try
@@ -1978,22 +2048,7 @@ namespace Maze
                 using (Stream stream = File.Create("roguelike.bin"))
                 {
                     BinaryFormatter formatter = new BinaryFormatter();
-                    formatter.Serialize(stream, new SaveData
-                    {
-                        maze            = maze,
-                        floor           = floor,
-                        hero            = hero,
-                        companions      = companions,
-                        entitylist      = entitylist,
-                        savedFloors     = savedFloors,
-                        gemQuest        = gemQuest,
-                        turnCounter     = turnCounter,
-                        polyphemusQuest = polyphemusQuest,
-                        straitQuest     = straitQuest,
-                        underworldQuest = underworldQuest,
-                        potionDefs      = Potion.ExportDefs(),
-                        scrollDefs      = Scroll.ExportDefs(),
-                    });
+                    formatter.Serialize(stream, toSaveData());
                 }
             }
             catch (System.IO.IOException ex)
@@ -2016,49 +2071,13 @@ namespace Maze
                     BinaryFormatter formatter = new BinaryFormatter();
 
                     object first = formatter.Deserialize(stream);
-                    if (first is SaveData sd)
-                    {
-                        maze            = sd.maze;
-                        floor           = sd.floor;
-                        hero            = sd.hero;
-                        companions      = sd.companions;
-                        entitylist      = sd.entitylist;
-                        savedFloors     = sd.savedFloors;
-                        gemQuest        = sd.gemQuest;
-                        turnCounter     = sd.turnCounter;
-                        polyphemusQuest = sd.polyphemusQuest;
-                        straitQuest     = sd.straitQuest;
-                        underworldQuest = sd.underworldQuest;
-                    }
+                    if (first is SaveData sd) takeFrom(sd);
                     else
                     {
                         loadOldFormat((MazeDist)first, formatter, stream);
                     }
 
-                    // Potion・Scroll のラベルと効果の対応・識別を戻す。古いセーブ（対応表がない）なら、セーブにある物から拾い直す
-                    SaveData sdata = first as SaveData;
-                    if (sdata != null && sdata.potionDefs != null) Potion.ImportDefs(sdata.potionDefs);
-                    else Potion.RebuildFrom(allSavedThings().OfType<Potion>());
-                    if (sdata != null && sdata.scrollDefs != null) Scroll.ImportDefs(sdata.scrollDefs);
-                    else Scroll.RebuildFrom(allSavedThings().OfType<Scroll>());
-
-                    // 他フロアのリストに残った Hero・Companion のコピー（旧形式のセーブで発生）を取り除く
-                    removeStalePartyCopies();
-
-                    // 以前の不具合で、持ち物や床の一覧に同じ物が2回入っていることがある。1つにまとめる
-                    removeDuplicateThings();
-
-                    // Companion の非シリアライズフィールドを再初期化
-                    foreach (Entity c in companions)
-                    {
-                        if (c is Companion comp) comp.ensureTransients();
-                    }
-
-                    // 魔法エフェクトをリセット
-                    magicEffects.Clear();
-
-                    // 視界を現在のHero・Companion位置で更新
-                    newvision();
+                    afterLoad(first as SaveData);
                 }
             }
             catch (System.IO.IOException ex)

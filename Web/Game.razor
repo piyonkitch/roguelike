@@ -29,6 +29,9 @@
             <div class="menu-back" @onclick="() => menuOpen = false"></div>
             <div class="menu">
                 <button @onclick="() => Choose(Dialog.Help)">ヘルプ</button>
+                <button @onclick="SaveGame">セーブ</button>
+                <button @onclick="() => Choose(Dialog.Load)">ロード</button>
+                <button @onclick="ToggleSound">@(SoundFx.muted ? "音を出す" : "音を消す")</button>
                 <button @onclick="() => Choose(Dialog.NewGame)">新しく始める</button>
                 @foreach (int f in Warps)   @* Debug ビルドのときだけ出る *@
                 {
@@ -78,6 +81,20 @@
                 <h2>やられた</h2>
                 <p>地下 @logic.floor 階で力尽きた。</p>
                 <button @onclick="Restart">もう一度遊ぶ</button>
+                @if (savedAt != null) { <button @onclick="LoadGame">セーブから続ける（@savedAt）</button> }
+            }
+            else if (dialog == Dialog.Load && savedAt == null)
+            {
+                <h2>ロード</h2>
+                <p>セーブがありません。</p>
+                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+            }
+            else if (dialog == Dialog.Load)
+            {
+                <h2>ロード</h2>
+                <p>セーブ: @savedAt<br />今のゲームは消えます。セーブしたところに戻りますか？</p>
+                <button @onclick="LoadGame">ロードする</button>
+                <button @onclick="() => dialog = Dialog.None">やめる</button>
             }
             else
             {
@@ -92,7 +109,7 @@
 
 @code {
     struct Cell { public string kind, style, text; }
-    enum Dialog { None, Help, Dead, NewGame }
+    enum Dialog { None, Help, Dead, NewGame, Load }
 
     // 画面のキー。col は4分の1マス単位（下の段は、本物のキーボードのように少し右へずれる）。
     // alt は、長押しして上へずらすと働く大文字のキー（game.js が受け持つ）
@@ -132,12 +149,14 @@
     int selected = -1;
     List<string> bag = new List<string>();
     Dialog dialog = Dialog.None;
+    string savedAt;     // セーブの日時と階（なければ null）。窓を開くときに読む
     System.Threading.Timer magicTimer;
     DotNetObjectReference<Game> self;
 
     protected override void OnInitialized()
     {
         Console.SetOut(log);
+        SoundFx.muted = Read("mute") == "1";
         logic = new Logic();
         logic.init();
         battle = new BattleScreen(logic);
@@ -147,6 +166,9 @@
 
     // game.js が1秒に約30回呼ぶ
     [JSInvokable] public void DrawBattle(double ratio) { battle.Draw(ratio); }
+
+    // game.js が暇なときに呼ぶ。効果音を1つ合成しておく
+    [JSInvokable] public bool WarmSound() { return Sound.WarmOne(); }
 
     protected override async System.Threading.Tasks.Task OnAfterRenderAsync(bool first)
     {
@@ -191,7 +213,7 @@
          .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? " 完了！" : "");
         status = s.ToString();
 
-        if (logic.hero.hit <= 0) dialog = Dialog.Dead;
+        if (logic.hero.hit <= 0) { FindSave(); dialog = Dialog.Dead; }
     }
 
     void Put(int x, int y, char graph, System.Drawing.Color col)
@@ -287,7 +309,60 @@
     // Potion・Scroll のラベルなど static の値も作り直したいので、ページごと読み直す（Windows 版の Application.Restart と同じ）
     void Restart() { _ = JS.InvokeVoidAsync("roguelike.reload"); }
 
-    void Choose(Dialog d) { menuOpen = false; dialog = d; }
+    void Choose(Dialog d) { menuOpen = false; FindSave(); dialog = d; }
+
+    //
+    // セーブ・ロード: このブラウザの中に1つだけ保存する。1行目に日時と階、2行目に中身（SaveCodec）
+    //
+    string Read(string name) { return ((IJSInProcessRuntime)JS).Invoke<string>("roguelike.read", name); }
+    bool Write(string name, string text) { return ((IJSInProcessRuntime)JS).Invoke<bool>("roguelike.write", name, text); }
+
+    void FindSave()
+    {
+        string s = Read("save");
+        int nl = s == null ? -1 : s.IndexOf('\n');
+        savedAt = nl < 0 ? null : s.Substring(0, nl);
+    }
+
+    void SaveGame()
+    {
+        menuOpen = false;
+        string head = DateTime.Now.ToString("M月d日 H:mm") + "、地下" + logic.floor + "階";
+        bool ok = Write("save", head + "\n" + SaveCodec.Encode(logic.toSaveData()));
+        Console.WriteLine(ok ? "セーブした（" + head + "）" : "セーブできなかった（ブラウザの保存場所が使えないか、いっぱい）");
+    }
+
+    void LoadGame()
+    {
+        dialog = Dialog.None;
+        SaveData data;
+        try
+        {
+            string s = Read("save");
+            data = SaveCodec.Decode(s.Substring(s.IndexOf('\n') + 1));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("セーブを読み込めなかった（壊れているか、形が違う）");
+            Console.Error.WriteLine(ex);    // ブラウザの開発者ツールに出る
+            Show();     // 倒れたあとなら、もう一度「やられた」の窓を出す
+            return;
+        }
+        logic.restore(data);
+        bagOpen = false;
+        selected = -1;
+        CombatLog.Drain();
+        Console.WriteLine("ロードした");
+        AfterAction();
+    }
+
+    void ToggleSound()
+    {
+        menuOpen = false;
+        SoundFx.muted = !SoundFx.muted;
+        if (SoundFx.muted) Sound.Stop();
+        Write("mute", SoundFx.muted ? "1" : "0");
+    }
 
     void Warp(int f)
     {

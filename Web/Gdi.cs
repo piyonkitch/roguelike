@@ -356,14 +356,3 @@ namespace System.Windows.Forms
         public void Start() { }
     }
 }
-
-namespace System.Media
-{
-    // 効果音は次の段階で作る（Program.cs で SoundFx.silentForTest を true にしているので、まだ呼ばれない）
-    class SoundPlayer
-    {
-        public SoundPlayer(System.IO.Stream wav) { }
-        public void Play() { }
-        public void Stop() { }
-    }
-}

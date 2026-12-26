@@ -62,10 +62,12 @@ namespace Maze
         static MemoryStream playing;    // 再生中の WAV（再生が終わるまで保持する）
         internal static bool silentForTest = false;   // 画面を使わないテスト用プログラムでスピーカーから鳴らさないため（ゲームでは常に false）
 
+        internal static bool muted = false;           // 音を消す（ブラウザ版のメニューだけが使う。Windows 版は常に ON）
+
         // 1ターン分の音を鳴らす。cues は（音, 開始時刻ms）の並び
         public static void PlayScene(List<KeyValuePair<Sfx, float>> cues)
         {
-            if (cues == null || cues.Count == 0 || silentForTest) return;
+            if (cues == null || cues.Count == 0 || silentForTest || muted) return;
             try
             {
                 byte[] wav = ToWav(Mix(cues));
@@ -103,28 +105,34 @@ namespace Maze
                 int off = (int)(c.Value * Rate / 1000f);
                 for (int i = 0; i < w.Length; i++) mix[off + i] += w[i];
             }
-            for (int i = 0; i < len; i++) mix[i] = (float)Math.Tanh(mix[i] * 1.1f) * 0.85f;
+            for (int i = 0; i < len; i++) if (mix[i] != 0f) mix[i] = (float)Math.Tanh(mix[i] * 1.1f) * 0.85f;
             return mix;
         }
 
         public static byte[] ToWav(float[] samples)
         {
-            using (MemoryStream ms = new MemoryStream())
-            using (BinaryWriter w = new BinaryWriter(ms))
+            // 1つずつ BinaryWriter で書くと、ブラウザ版で1ターンごとに絵が引っかかるので、配列に直に書く
+            int dataBytes = samples.Length * 2;
+            byte[] b = new byte[44 + dataBytes];
+            Put(b, 0, 0x46464952); Put(b, 4, 36 + dataBytes);       // "RIFF"
+            Put(b, 8, 0x45564157); Put(b, 12, 0x20746d66);          // "WAVE" "fmt "
+            Put(b, 16, 16); Put(b, 20, 1 | 1 << 16);                // PCM・モノラル
+            Put(b, 24, Rate); Put(b, 28, Rate * 2);
+            Put(b, 32, 2 | 16 << 16);                               // 1サンプル2バイト・16bit
+            Put(b, 36, 0x61746164); Put(b, 40, dataBytes);          // "data"
+            for (int i = 0, o = 44; i < samples.Length; i++, o += 2)
             {
-                int dataBytes = samples.Length * 2;
-                w.Write(new[] { 'R', 'I', 'F', 'F' }); w.Write(36 + dataBytes);
-                w.Write(new[] { 'W', 'A', 'V', 'E' });
-                w.Write(new[] { 'f', 'm', 't', ' ' }); w.Write(16);
-                w.Write((short)1); w.Write((short)1);            // PCM・モノラル
-                w.Write(Rate); w.Write(Rate * 2);
-                w.Write((short)2); w.Write((short)16);
-                w.Write(new[] { 'd', 'a', 't', 'a' }); w.Write(dataBytes);
-                foreach (float s in samples)
-                    w.Write((short)(Math.Max(-1f, Math.Min(1f, s)) * 32000));
-                w.Flush();
-                return ms.ToArray();
+                float s = samples[i];
+                int v = (int)((s > 1f ? 1f : s < -1f ? -1f : s) * 32000);
+                b[o] = (byte)v;
+                b[o + 1] = (byte)(v >> 8);
             }
+            return b;
+        }
+
+        static void Put(byte[] b, int at, int v)
+        {
+            for (int i = 0; i < 4; i++) b[at + i] = (byte)(v >> (8 * i));
         }
 
         //
