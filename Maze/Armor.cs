@@ -76,11 +76,12 @@ namespace Maze
                 case 5:
                     name = "Banded Mail";
                     hardness = 5;
-                    rustable = false;
+                    rustable = true;
                     break;
                 default:
                     name = "Plate Mail";
                     hardness = 6;
+                    rustable = true;
                     break;
             }
         }
