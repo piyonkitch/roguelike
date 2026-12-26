@@ -10,6 +10,8 @@ paths:
 - 起動: `Web` フォルダーで `dotnet run --urls http://localhost:5199`。`roguelike.sln` には入れていないので、Windows 版とは別にビルドする
 - 画面は `Game.razor`（Form1 と同じく `Logic` の `ctrl*()` を呼ぶだけ）。キーは `wwwroot/js/game.js` が受け取って `OnKey()` に渡す。操作を足す・変えるときは `Form1` と両方を直す
 - 画面の高さは地図（401px）＋余白だけに収める。右の列にステータス・メッセージ・画面のキー（QWERTY に近い並びで2段。`h j k l` は出さない。`W`・`T` は `w`・`t` を長押しして上へずらすと働く＝`game.js` の `holdKeys()`）を縦に積む。メニュー（ヘルプ・セーブ・ロード・音を消す・新しく始める・ライセンス・Debug のワープ）は普段は隠し、右上の ☰ で開く
+- ステータスは4行（Hero／COM1／COM2／階と宝石）。iPhone 13 mini の幅で1行に収まる長さにしている。項目を足すときは、数字が大きいとき（HP 120/120・金貨 1288 など）に折り返さないか確かめる
+- 画面の高さが小さいスマホ（画面そのものが幅480px以下・高さ820px以下。iPhone 13 mini・SE など）を縦に持ったときだけ、メッセージを3行（64px）にして戦闘ビューを上げる（`app.css` の `max-device-*`）。**ほかの画面ではメッセージの行数を変えない**
 - 地図のマスに何を何色で描くかは `MapCells`（両方の版で共用）、場面の記録は `CombatLog.cs`（共用）
 - やり直しはページの読み直し（Potion・Scroll のラベルなど static の値も作り直すため。Windows 版の `Application.Restart()` と同じ）
 - **セーブ・ロード**: `BinaryFormatter` はブラウザで動かないので、`ctrlSave()`・`ctrlLoad()` は呼ばず、`Logic.toSaveData()`・`restore()` と `SaveCodec.cs` を使う。置き場所は `localStorage` の `roguelike.save`（1つだけ。1行目に日時と階、2行目に中身。10〜50KB）。Windows 版のセーブとは互いに読めない

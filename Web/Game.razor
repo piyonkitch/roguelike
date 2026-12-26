@@ -219,14 +219,14 @@
             }
 
         var s = new System.Text.StringBuilder();
-        s.Append("HP ").Append(logic.hero.hit).Append(" / ").Append(logic.hero.hitmax)
-         .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness()).Append('\n');
-        s.Append("地下 ").Append(logic.floor).Append(" 階　経験 ").Append(logic.hero.experience).Append("　金貨 ").Append(logic.hero.gold).Append('\n');
+        s.Append("HP ").Append(logic.hero.hit).Append('/').Append(logic.hero.hitmax)
+         .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness())
+         .Append("　経験 ").Append(logic.hero.experience).Append("　金貨 ").Append(logic.hero.gold).Append('\n');
         for (int i = 0; i < logic.companions.Count; i++)
             if (logic.companions[i] is Companion c)
-                s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + " / " + c.hitmax + "　MP " + c.mp + " / " + c.mpmax).Append('\n');
+                s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + "/" + c.hitmax + "　MP " + c.mp + "/" + c.mpmax + "　経験 " + c.experience + "　金貨 " + c.gold).Append('\n');
         GemQuest q = logic.gemQuest;
-        s.Append("宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
+        s.Append("地下 ").Append(logic.floor).Append(" 階　宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
          .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? " 完了！" : "");
         status = s.ToString();
 
