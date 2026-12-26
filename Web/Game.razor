@@ -1,0 +1,293 @@
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+
+@* ブラウザ版の画面。ロジックは持たず、Windows 版の Form1 と同じく Logic の ctrl*() を呼ぶだけ *@
+
+<div class="screen">
+    <div class="battle"><p>戦闘ビュー（壺絵）は<br />次の段階で入ります</p></div>
+
+    <div class="map" role="img" aria-label="地図">
+        @for (int y = 0; y < Constant.NGRID; y++)
+            for (int x = 0; x < Constant.NGRID; x++)
+            {
+                Cell c = cells[x, y];
+                <span class="@c.kind" style="@c.style">@c.text</span>
+            }
+    </div>
+
+    <div class="side">
+        @* メニューは普段は隠し、右上の ☰ で開く。選ぶか、外側を押すか、キーを押すと閉じる *@
+        <button class="menu-open" title="メニュー" aria-label="メニュー" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">☰</button>
+        @if (menuOpen)
+        {
+            <div class="menu-back" @onclick="() => menuOpen = false"></div>
+            <div class="menu">
+                <button @onclick="() => Choose(Dialog.Help)">ヘルプ</button>
+                <button @onclick="() => Choose(Dialog.NewGame)">新しく始める</button>
+                @foreach (int f in Warps)   @* Debug ビルドのときだけ出る *@
+                {
+                    int to = f;
+                    <button @onclick="() => Warp(to)">@(to)F へワープ</button>
+                }
+            </div>
+        }
+        <pre class="status">@status</pre>
+        <pre class="log" id="log" aria-live="polite">@log.ToString()</pre>
+        @* 実際のキーボードに近い並び（1マス＝4列）。大文字は小文字の長押しで出す *@
+        <div class="keys">
+            @foreach (KeyCap k in Keyboard)
+            {
+                <button title="@k.title" aria-label="@k.title" class="@(k.arrow ? "arrow" : "")" data-alt="@k.alt" style="grid-area:@k.row / @k.col / span 1 / span 4" @onclick="() => Press(k.key)">@k.face@if (k.alt != null) {<span class="alt" aria-hidden="true">@k.alt</span>}</button>
+            }
+        </div>
+        @if (bagOpen)
+        {
+            <ul class="bag">
+                @for (int i = 0; i < bag.Count; i++)
+                {
+                    int n = i;
+                    <li class="@(n == selected ? "on" : "")" @onclick="() => selected = n" @ondblclick="@(() => Press("u"))">@bag[n]</li>
+                }
+                @if (bag.Count == 0) { <li>（何も持っていない）</li> }
+            </ul>
+        }
+    </div>
+
+</div>
+
+@if (dialog != Dialog.None)
+{
+    <div class="veil">
+        <div class="dialog" role="dialog" aria-modal="true">
+            @if (dialog == Dialog.Help)
+            {
+                <h2>操作</h2>
+                <table>
+                    @foreach (var h in Help) { <tr><th>@h.Item1</th><td>@h.Item2</td></tr> }
+                </table>
+                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+            }
+            else if (dialog == Dialog.Dead)
+            {
+                <h2>やられた</h2>
+                <p>地下 @logic.floor 階で力尽きた。</p>
+                <button @onclick="Restart">もう一度遊ぶ</button>
+            }
+            else
+            {
+                <h2>新しく始める</h2>
+                <p>今のゲームは消えます。最初からやり直しますか？</p>
+                <button @onclick="Restart">最初から始める</button>
+                <button @onclick="() => dialog = Dialog.None">やめる</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    struct Cell { public string kind, style, text; }
+    enum Dialog { None, Help, Dead, NewGame }
+
+    // 画面のキー。col は4分の1マス単位（下の段は、本物のキーボードのように少し右へずれる）。
+    // alt は、長押しして上へずらすと働く大文字のキー（game.js が受け持つ）
+    class KeyCap
+    {
+        public string key, face, title, alt; public int row, col; public bool arrow;
+        public KeyCap(string key, int row, int col, string title, string face = null, bool arrow = false, string alt = null)
+        { this.key = key; this.row = row; this.col = col; this.title = title; this.face = face ?? key; this.arrow = arrow; this.alt = alt; }
+    }
+
+    static readonly KeyCap[] Keyboard = {
+        new KeyCap("w", 1, 1, "w 武器を構える（長押しして上へ: W 鎧を着る）", alt: "W"), new KeyCap("t", 1, 13, "t 武器を外す（長押しして上へ: T 鎧を脱ぐ）", alt: "T"),
+        new KeyCap("u", 1, 21, "u 選んだ物を使う"), new KeyCap("i", 1, 25, "i 持ち物の一覧"),
+        new KeyCap("d", 2, 6, "d 選んだ物を落とす"),
+        new KeyCap("<", 2, 28, "< 上り階段"), new KeyCap(">", 2, 32, "> 下り階段"),
+        new KeyCap("ArrowUp", 1, 42, "上へ", "↑", true), new KeyCap("ArrowLeft", 2, 38, "左へ", "←", true),
+        new KeyCap("ArrowDown", 2, 42, "下へ", "↓", true), new KeyCap("ArrowRight", 2, 46, "右へ", "→", true),
+    };
+
+    static readonly (string, string)[] Help = {
+        ("↑ ↓ ← →", "移動（k j h l と、NumLock を切ったテンキーの 8 2 4 6 でも動ける）"),
+        ("> <", "下り階段・上り階段"),
+        ("i", "持ち物の一覧を開く・閉じる。開いている間は ↑↓ で選ぶ。Esc でも閉じる"),
+        ("u / Enter", "選んだ物を使う。4階の祭壇の上では、選んだ宝石を祭壇にはめ込む（4つの祭壇すべてにはめると、4階の下り階段が現れる）"),
+        ("d", "選んだ物を落とす"),
+        ("w W", "選んだ武器を構える・鎧を着る"),
+        ("t T", "武器を外す・鎧を脱ぐ"),
+        ("画面の w t", "長押しして上へずらすと W・T になる"),
+    };
+
+    Logic logic;
+    readonly MessageLog log = new MessageLog();
+    readonly Cell[,] cells = new Cell[Constant.NGRID, Constant.NGRID];
+    string status = "";
+    bool bagOpen, menuOpen;
+    int selected = -1;
+    List<string> bag = new List<string>();
+    Dialog dialog = Dialog.None;
+    System.Threading.Timer magicTimer;
+    DotNetObjectReference<Game> self;
+
+    protected override void OnInitialized()
+    {
+        Console.SetOut(log);
+        logic = new Logic();
+        logic.init();
+        CombatLog.Drain();
+        Show();
+    }
+
+    protected override async System.Threading.Tasks.Task OnAfterRenderAsync(bool first)
+    {
+        if (first)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("roguelike.listen", self);
+        }
+        await JS.InvokeVoidAsync("roguelike.scrollLog");
+    }
+
+    public void Dispose() { magicTimer?.Dispose(); self?.Dispose(); }
+
+    // 今の状態から、地図とステータス欄を作り直す
+    void Show()
+    {
+        for (int y = 0; y < Constant.NGRID; y++)
+            for (int x = 0; x < Constant.NGRID; x++)
+                cells[x, y] = new Cell {
+                    kind = !logic.maze.isVisible(x, y) ? null : logic.maze.isPit(x, y) ? "pit" : logic.maze.isWall(x, y) ? "wall" : "floor" };
+
+        foreach (Entity e in MapCells.Top(logic)) Put(e.xpos, e.ypos, e.graph, MapCells.ColorOf(e));
+
+        foreach (MagicEffect ef in logic.magicEffects)
+            for (int step = 1; step <= 2; step++)
+            {
+                int ex = ef.fromX + step * ef.dx, ey = ef.fromY + step * ef.dy;
+                if (ex < 0 || ex >= Constant.NGRID || ey < 0 || ey >= Constant.NGRID || logic.maze.isWall(ex, ey)) break;
+                if (logic.maze.isVisible(ex, ey)) Put(ex, ey, ef.symbol, System.Drawing.Color.DarkCyan);
+            }
+
+        var s = new System.Text.StringBuilder();
+        s.Append("HP ").Append(logic.hero.hit).Append(" / ").Append(logic.hero.hitmax)
+         .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness()).Append('\n');
+        s.Append("地下 ").Append(logic.floor).Append(" 階　経験 ").Append(logic.hero.experience).Append("　金貨 ").Append(logic.hero.gold).Append('\n');
+        for (int i = 0; i < logic.companions.Count; i++)
+            if (logic.companions[i] is Companion c)
+                s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + " / " + c.hitmax + "　MP " + c.mp + " / " + c.mpmax).Append('\n');
+        GemQuest q = logic.gemQuest;
+        s.Append("宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
+         .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? " 完了！" : "");
+        status = s.ToString();
+
+        if (logic.hero.hit <= 0) dialog = Dialog.Dead;
+    }
+
+    void Put(int x, int y, char graph, System.Drawing.Color col)
+    {
+        cells[x, y].text = graph.ToString();
+        cells[x, y].style = "color:rgb(" + col.R + "," + col.G + "," + col.B + ")";
+    }
+
+    void AfterAction()
+    {
+        CombatLog.Drain();      // 戦闘ビューができるまでは捨てる
+        Show();
+        if (logic.magicEffects.Count == 0) return;
+        magicTimer?.Dispose();
+        magicTimer = new System.Threading.Timer(_ => InvokeAsync(() => { logic.magicEffects.Clear(); Show(); StateHasChanged(); }), null, 1000, -1);
+    }
+
+    // 方向 0=上 1=下 2=左 3=右。持ち物の一覧が開いている間は、上下で選ぶだけで Hero は動かさない
+    void Move(int dir)
+    {
+        if (dialog != Dialog.None) return;
+        if (bagOpen)
+        {
+            if (bag.Count == 0 || dir > 1) return;
+            selected = dir == 0 ? Math.Max(0, selected - 1) : Math.Min(bag.Count - 1, selected + 1);
+            return;
+        }
+        if (dir == 0) logic.ctrlUp();
+        else if (dir == 1) logic.ctrlDown();
+        else if (dir == 2) logic.ctrlLeft();
+        else logic.ctrlRight();
+        AfterAction();
+    }
+
+    void ToggleBag()
+    {
+        bagOpen = !bagOpen;
+        selected = -1;
+        if (!bagOpen) return;
+        bag = logic.hero.itemlist.Select(i => i.name + "（" + i.num + "個）" + (i.entity == logic.hero.weapon ? "（武器）" : "") + (i.entity == logic.hero.armor ? "（鎧）" : "")).ToList();
+        if (bag.Count > 0) selected = 0;
+    }
+
+    // 一覧で選んだ物に対する操作。何も選んでいなければ一覧を閉じるだけ
+    void WithSelected(Action<int> act, bool takesTurn)
+    {
+        if (bagOpen && selected >= 0 && selected < logic.hero.itemlist.Count)
+        {
+            act(selected);
+            if (takesTurn) logic.tick();
+        }
+        bagOpen = false;
+        selected = -1;
+        AfterAction();
+    }
+
+    // キー（JavaScript の KeyboardEvent.key）とボタンの両方から呼ぶ
+    void Press(string key)
+    {
+        if (menuOpen)
+        {
+            menuOpen = false;
+            if (key == "Escape") return;    // Esc はメニューを閉じるだけ。ほかのキーは閉じてからそのまま働く
+        }
+        if (dialog != Dialog.None)
+        {
+            if (dialog == Dialog.Dead ? key == "Enter" : false) Restart();
+            else if (dialog != Dialog.Dead && (key == "Escape" || (dialog == Dialog.Help && key == "Enter"))) dialog = Dialog.None;
+            return;
+        }
+        switch (key)
+        {
+            case "ArrowUp": case "k": Move(0); break;
+            case "ArrowDown": case "j": Move(1); break;
+            case "ArrowLeft": case "h": Move(2); break;
+            case "ArrowRight": case "l": Move(3); break;
+            case ">": logic.ctrlStairDown(); AfterAction(); break;
+            case "<": logic.ctrlStairUp(); AfterAction(); break;
+            case "i": ToggleBag(); break;
+            case "Escape": bagOpen = false; break;
+            case "Enter": if (bagOpen) WithSelected(logic.ctrlUse, true); break;
+            case "u": WithSelected(logic.ctrlUse, true); break;
+            case "d": WithSelected(logic.ctrlDrop, false); break;
+            case "w": WithSelected(logic.ctrlWield, true); break;
+            case "W": WithSelected(logic.ctrlWear, true); break;
+            case "t": logic.ctrlTakeOffWeapon(); AfterAction(); break;
+            case "T": logic.ctrlTakeOffArmor(); AfterAction(); break;
+        }
+    }
+
+    [JSInvokable] public void OnKey(string key) { Press(key); StateHasChanged(); }
+
+    // Potion・Scroll のラベルなど static の値も作り直したいので、ページごと読み直す（Windows 版の Application.Restart と同じ）
+    void Restart() { _ = JS.InvokeVoidAsync("roguelike.reload"); }
+
+    void Choose(Dialog d) { menuOpen = false; dialog = d; }
+
+    void Warp(int f) { menuOpen = false; logic.ctrlDebugWarp(f); AfterAction(); }
+
+#if DEBUG
+    static readonly int[] Warps = { 5, 6, 7 };
+#else
+    static readonly int[] Warps = { };
+#endif
+}

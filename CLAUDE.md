@@ -7,6 +7,7 @@ C# Windows Forms製のローグライクゲーム。
 ```
 roguelike/
 ├── roguelike.sln
+├── Web/                    # ブラウザ版（Blazor WebAssembly）。Maze の .cs を共用する。.claude/rules/web.md
 └── Maze/
     ├── Program.cs          # エントリーポイント
     ├── Form1.cs            # UI・キー入力 (RogueLike クラス)
@@ -39,7 +40,9 @@ roguelike/
     ├── Rng.cs              # 乱数の配り役。種を指定しない乱数は必ず Rng.Create() で作る
     ├── Gem.cs              # 宝石エンティティ（graph='*'）本物・偽物共通クラス
     ├── Altar.cs            # 祭壇エンティティ（graph='_'）4階に4つ配置
-    ├── BattleView.cs       # 戦闘ビュー（画面左）: CombatLog・タイムライン・エフェクト・背景
+    ├── CombatLog.cs        # 戦闘ビューに出す場面の記録（CombatEvent・CombatLog）。ブラウザ版と共用
+    ├── MapCells.cs         # 地図のマスに何を何色で描くか。ブラウザ版と共用
+    ├── BattleView.cs       # 戦闘ビュー（画面左）: タイムライン・エフェクト・背景
     ├── StickFigure.cs      # スティックマン描画基盤（Pose・Anim・Figure・Humanoid・WeaponArt）
     ├── EnemyDesigns.cs     # 全キャラクターの戦闘ビュー用デザイン
     ├── ItemDesigns.cs      # 戦闘ビュー用の物の絵（拾えるもの・祭壇・落とし穴・カリュブディス・階段・岩の壁）
@@ -72,6 +75,7 @@ roguelike/
 | `.claude/rules/gems.md` | 宝石の力、4階の祭壇のクエスト（下り階段が現れる条件） |
 | `.claude/rules/floors-5-7.md` | ポリュペモス・海峡・キルケーと冥府の敵、クエスト、大波、ゴルゴンの首 |
 | `.claude/rules/battle-view.md` | 戦闘ビューの場面と演出、壺絵、効果音（敵・武器・アイテムを足したときに直す所） |
+| `.claude/rules/web.md` | ブラウザ版の作り、起動のしかた、進み具合 |
 | `.claude/rules/save-load.md` | セーブの形、古いセーブの読み込み |
 
 ## ゲーム仕様

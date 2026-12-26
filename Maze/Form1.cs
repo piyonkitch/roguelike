@@ -191,18 +191,6 @@ namespace Maze
             }
         }
 
-        private static int entityPriority(Entity e)
-        {
-            if (e.graph == '@' && !e.isCompanion) return 4; // Hero
-            if (e.graph == '@' && e.isCompanion)  return 3; // Companion
-            if (e is Gem)                          return 0; // 宝石はアイテム扱い（hit=1だが生物ではない）
-            if (e is Altar)                        return 0; // 祭壇はアイテム扱い
-            if (e is InoVeil || e is MolyRoot)     return 0; // 持ち物（hit=1だが生物ではない）
-            if (e.hit > 0)                         return 2; // 生きている敵
-            if (e.graph == '%')                    return 1; // 死体
-            return 0;                                        // アイテム
-        }
-
         private void show(){
             //描画先とするImageオブジェクトを作成する
             Bitmap canvas = new Bitmap(pic.Width, pic.Height);
@@ -244,38 +232,10 @@ namespace Maze
             Font fnt = new Font("Consolas", Dots * 0.9f, FontStyle.Bold, GraphicsUnit.Pixel);
             StringFormat cellFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             Func<int, int, RectangleF> cell = (cx, cy) => new RectangleF(Dots * cx, Dots * cy, Dots, Dots);
-            Dictionary<string, Entity> cellTop = new Dictionary<string, Entity>();
-            foreach (Entity e in logic.entitylist)
+            foreach (Entity e in MapCells.Top(logic))
             {
-                bool seeable = logic.isEntitySeeable(e);
-                // 階段は一度見たら遠ざかっても表示し続ける
-                if (!seeable && (e.graph == '>' || e.graph == '<' || e.graph == '_')) seeable = logic.maze.isVisible(e.xpos, e.ypos);
-                if (!seeable) continue;
-                string key = e.xpos + "," + e.ypos;
-                if (!cellTop.ContainsKey(key) || entityPriority(e) > entityPriority(cellTop[key]))
-                    cellTop[key] = e;
-            }
-            foreach (Entity e in cellTop.Values)
-            {
-                if (e is Gem gem)
-                {
-                    using (Brush brush = new SolidBrush(gem.DisplayColor))
-                        g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
-                }
-                else if (e is Altar altar)
-                {
-                    System.Drawing.Color altarColor = altar.embeddedGem != null
-                        ? altar.embeddedGem.DisplayColor
-                        : System.Drawing.Color.Gray;
-                    using (Brush brush = new SolidBrush(altarColor))
-                        g.DrawString("_", fnt, brush, cell(e.xpos, e.ypos), cellFormat);
-                }
-                else
-                {
-                    // 文字の色: Companion は青、ほかは各自の mapColor（既定は赤）
-                    using (Brush brush = new SolidBrush(e.isInvisible ? System.Drawing.Color.Gray : e.isCompanion ? System.Drawing.Color.Blue : e.mapColor))   // 透明のクロークを着ている者は灰色
-                        g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
-                }
+                using (Brush brush = new SolidBrush(MapCells.ColorOf(e)))
+                    g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);
             }
 
             // 魔法エフェクトを描画する（シアン色）
