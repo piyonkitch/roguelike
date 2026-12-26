@@ -22,4 +22,4 @@ paths:
 - 戦闘ビューの文字は、一緒に配る `wwwroot/fonts/NotoSansJP-Bold-subset.ttf`（Noto Sans JP。OFL）。入っている漢字は JIS 第1水準とソースに出てくる字だけ。第2水準の漢字を新しく使ったら `tools/make-font.py` で作り直す
 - ビルドには `wasm-tools`（`dotnet workload install wasm-tools`。管理者で実行）が必要。公開用は `dotnet publish -c Release`。`ctrlDebugWarp()` は Debug にしかないので `#if DEBUG` で囲む
 - **効果音**: 波形は Windows 版と同じ `SoundFx` が作り、`Sound.cs`（`SoundPlayer` の代わり）が `game.js` の `playWav()` に渡して鳴らす。ブラウザは何か1回押すまで音を出させないので、最初に押したときに動かす（`wakeSound()`）。合成には時間がかかるので、開いて1秒後から1音ずつ先に作っておく（`WarmSound()`）。「音を消す」は `SoundFx.muted` で、`localStorage` の `roguelike.mute` に覚える
-- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（トールキン由来の名前をやめる）・公開（GitHub Pages）
+- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（済み）・公開（GitHub Pages。まだ）

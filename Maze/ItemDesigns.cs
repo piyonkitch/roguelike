@@ -51,7 +51,7 @@ namespace Maze
             else if (e is Scroll s) f = new ScrollFig(s.label);
             else if (e is Gem gm) f = new GemFig(gm.DisplayColor, gm.isLarge);
             else if (e is Gold gd) f = new GoldFig(gd.hit);
-            else if (e is Weapon w) f = new WeaponItemFig(WeaponArt.KindOf(w), w.engraveName == "Sting", w.isRust);
+            else if (e is Weapon w) f = new WeaponItemFig(WeaponArt.KindOf(w), w.engraveName == "Kerkis", w.isRust);
             else if (e is Armor ar) f = new ArmorFig(ar.name, ar.isRust);
             else if (e is Altar al) f = new AltarFig(al);
             else if (IsCorpse(e)) f = new CorpseFig(e);
@@ -271,15 +271,15 @@ namespace Maze
         }
     }
 
-    // 地面に置かれた武器（手に持つ武器と同じ描き分け。錆びは赤茶色、Sting は青白い縁取り）
+    // 地面に置かれた武器（手に持つ武器と同じ描き分け。錆びは赤茶色、Kerkis は青白い縁取り）
     class WeaponItemFig : Figure
     {
         // 壺絵（黒像式）: VaseItems で描く
         internal override bool HasVase { get { return true; } }
-        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Weapon(c, a, kind, sting, rust); }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Weapon(c, a, kind, kerkis, rust); }
         readonly WeaponKind kind;
-        readonly bool sting, rust;
-        public WeaponItemFig(WeaponKind kind, bool sting, bool rust) { this.kind = kind; this.sting = sting; this.rust = rust; height = 0.15f; }
+        readonly bool kerkis, rust;
+        public WeaponItemFig(WeaponKind kind, bool kerkis, bool rust) { this.kind = kind; this.kerkis = kerkis; this.rust = rust; height = 0.15f; }
         float Len { get { return Humanoid.WeaponLength(kind) * 1.15f; } }
         public override float Top { get { return -14f; } }
         public override float CenterY { get { return -5f; } }
@@ -287,7 +287,7 @@ namespace Maze
 
         protected override void Draw(Graphics g, Anim a)
         {
-            WeaponArt.Draw(g, kind, new PointF(-Len * 0.45f, -3), 1.45f, 1.15f, a, sting, rust, Color.Empty);
+            WeaponArt.Draw(g, kind, new PointF(-Len * 0.45f, -3), 1.45f, 1.15f, a, kerkis, rust, Color.Empty);
         }
     }
 

@@ -46,7 +46,7 @@ namespace Maze
 
         public Ice(MazeAlgo maze) : base(maze)
         {
-            name = "Ice Jerry";
+            name = "Ice Jelly";
             graph = graphOrig = 'I';
             hit = hitmax = 5;
             angry = false;

@@ -21,7 +21,10 @@ namespace Maze.Web
         const int Magic = 0x56534c52, Version = 1, MaxObjects = 1000000;
 
         // 名前を変えたクラス: 前の名前 → 今の名前
-        static readonly Dictionary<string, string> Renamed = new Dictionary<string, string>();
+        static readonly Dictionary<string, string> Renamed = new Dictionary<string, string> {
+            { "Hobbit", "Satyr" }, { "CaptiveHobbit", "CaptiveSatyr" },
+        };
+        static string NewName(string name) { string to; return Renamed.TryGetValue(name, out to) ? to : name; }
 
         class Shape
         {
@@ -109,7 +112,9 @@ namespace Maze.Web
                     s.fields = new FieldInfo[s.kinds.Length];
                     for (int k = 0; k < s.kinds.Length; k++)
                     {
-                        int at = Array.IndexOf(now.names, r.ReadString());
+                        string name = r.ReadString();       // 「クラス名.項目名」
+                        int dot = name.IndexOf('.');
+                        int at = Array.IndexOf(now.names, NewName(name.Substring(0, dot)) + name.Substring(dot));
                         if (at >= 0 && now.kinds[at] == s.kinds[k]) s.fields[k] = now.fields[at];
                     }
                 }
@@ -290,8 +295,7 @@ namespace Maze.Web
             int lt = name.IndexOf('<');
             if (lt < 0)
             {
-                string to;
-                Type t = typeof(Logic).Assembly.GetType("Maze." + (Renamed.TryGetValue(name, out to) ? to : name));
+                Type t = typeof(Logic).Assembly.GetType("Maze." + NewName(name));
                 if (t == null || !IsGameClass(t)) throw new InvalidDataException("知らない物が入っている: " + name);
                 return t;
             }

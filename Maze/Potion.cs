@@ -115,7 +115,7 @@ namespace Maze
             } 
         }
 
-        // Healing Potion を1つ作る（捕らわれた Hobbit のお礼など）
+        // Healing Potion を1つ作る（捕らわれた Satyr のお礼など）
         public static Potion CreateHealing(MazeAlgo maze)
         {
             Potion p = new Potion(maze, 1);

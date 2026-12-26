@@ -438,12 +438,12 @@ namespace Maze
                 case CombatKind.Talk:
                 case CombatKind.Give:
                 {
-                    // 左にパーティメンバー、右に Hobbit
+                    // 左にパーティメンバー、右に Satyr
                     Entity party = ev.kind == CombatKind.Talk ? ev.defender : ev.attacker;
-                    Entity hobbit = ev.kind == CombatKind.Talk ? ev.attacker : ev.defender;
-                    if (party == null || hobbit == null) return null;
+                    Entity satyr = ev.kind == CombatKind.Talk ? ev.attacker : ev.defender;
+                    if (party == null || satyr == null) return null;
                     Actor pa = MakeActor(party, LeftX[0] + 18, 1, 0);
-                    Actor ha = MakeActor(hobbit, RightX - 20, -1, 3);
+                    Actor ha = MakeActor(satyr, RightX - 20, -1, 3);
                     lane.actors.Add(pa);
                     lane.actors.Add(ha);
                     s.atk = ev.kind == CombatKind.Talk ? ha : pa;
@@ -684,7 +684,7 @@ namespace Maze
                     ApplySolo(lane, actor, s, lt, a, m);
                     continue;
                 }
-                if (s.atk == actor && kind != CombatKind.Frostbite)   // 凍傷では凍らせた Ice Jerry は動かない
+                if (s.atk == actor && kind != CombatKind.Frostbite)   // 凍傷では凍らせた Ice Jelly は動かない
                 {
                     float w, k;
                     AttackCurve(lt, D, out w, out k);
@@ -823,7 +823,7 @@ namespace Maze
                     break;
 
                 case CombatKind.Talk:
-                    if (s.atk == actor && lt >= 0 && actor.e is Hobbit)   // 手を振るのは Hobbit だけ（乗組員・霊・キルケーは振らない）
+                    if (s.atk == actor && lt >= 0 && actor.e is Satyr)   // 手を振るのは Satyr だけ（乗組員・霊・キルケーは振らない）
                         a.wave = Math.Max(a.wave, Hold(lt, 0, 0.1f * D, D, D + 250));
                     break;
 
@@ -1536,7 +1536,7 @@ namespace Maze
                     PointF hand = HandOf(who, lane, 28, 62), rhand = HandOf(rc, lane, 26, 60);
                     if (lt >= 0.1f * D && lt < 0.55f * D)
                     {
-                        // Sting が弧を描いて Bilbo の手へ
+                        // Kerkis が弧を描いて Silenos の手へ
                         float u = Clamp01((lt - 0.1f * D) / (0.4f * D));
                         PointF p = LerpP(hand, rhand, u);
                         p.Y -= (float)Math.Sin(u * Math.PI) * 30 * S;
@@ -1844,7 +1844,7 @@ namespace Maze
             }
         }
 
-        // 吹き出し（Hobbit の台詞など）。anchor は話す人の頭上
+        // 吹き出し（Satyr の台詞など）。anchor は話す人の頭上
         void DrawBubble(Graphics g, string text, PointF anchor, float al, float scale)
         {
             if (string.IsNullOrEmpty(text) || al <= 0.01f) return;

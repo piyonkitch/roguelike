@@ -33,11 +33,11 @@ using System.Linq;
 
 namespace Maze
 {
-    // 3階の Orc に捕らわれた Hobbit（Hobbit の一種なので、Companion は攻撃しない）。
+    // 3階の Orc に捕らわれた Satyr（Satyr の一種なので、Companion は攻撃しない）。
     // 3マス以内に生きている Orc がいなくなってから、パーティーメンバーが隣に来ると助け出せる。
     // 助けると Hero について歩き、Hero が近くにいる状態で > から下りると（Logic.ctrlStairDown()）お礼をくれる。倒れると失敗
     [Serializable]
-    class CaptiveHobbit : Hobbit
+    class CaptiveSatyr : Satyr
     {
         public bool rescued;
         public bool delivered;
@@ -45,7 +45,7 @@ namespace Maze
         const int GuardRange = 3;
         public const int RewardGold = 60;
 
-        public CaptiveHobbit(MazeAlgo maze) : base(maze) { hit = hitmax = 8; }
+        public CaptiveSatyr(MazeAlgo maze) : base(maze) { hit = hitmax = 8; }
 
         void Say(string line, Entity to)
         {

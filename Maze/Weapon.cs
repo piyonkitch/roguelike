@@ -85,7 +85,7 @@ namespace Maze
                     sharpness = 4;
                     break;
                 default:
-                    name = "Vopal Weapon";
+                    name = "Vorpal Weapon";
                     rustable = false;
                     sharpness = 5;
                     break;

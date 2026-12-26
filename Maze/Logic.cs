@@ -134,6 +134,17 @@ namespace Maze
         [OptionalField] public List<string[]> scrollDefs;
     }
 
+    // クラスの名前を変える前の Windows 版のセーブを読む（前の名前 → 今のクラス）
+    class OldNameBinder : SerializationBinder
+    {
+        public override Type BindToType(string assemblyName, string typeName)
+        {
+            if (typeName == "Maze.Hobbit") return typeof(Satyr);
+            if (typeName == "Maze.CaptiveHobbit") return typeof(CaptiveSatyr);
+            return null;        // null ならいつもどおりに探す
+        }
+    }
+
     class Logic
     {
         public List<MagicEffect> magicEffects = new List<MagicEffect>();
@@ -186,7 +197,7 @@ namespace Maze
             if (countReachableCells(hero.xpos, hero.ypos) < 80) return false;
             // 下り階段を置けなかった地図は作り直す（Hero から行ける場所がない）
             if (stairMissing) return false;
-            // 大蜘蛛の巣は、下り階段と Sting への道の妨げにしない: 巣の危ない範囲を通らずに、スタート地点から > と Sting へ行けること
+            // 大蜘蛛の巣は、下り階段と Kerkis への道の妨げにしない: 巣の危ない範囲を通らずに、スタート地点から > と Kerkis へ行けること
             if (entitylist.Any(e => e is Spider) && !nestsLeaveWayOpen()) return false;
             // 6階は海峡の両ゲートが通れ、奥側に下り階段が置けていること
             if (floor == 6 && !strait6Valid) return false;
@@ -221,10 +232,10 @@ namespace Maze
             {
                 if (e.graph != ')') continue;
                 if (maze.walk(hero.xpos, hero.ypos, e.xpos, e.ypos) == "") continue;
-                // 1階はStingが到達可能であることが必須
+                // 1階はKerkisが到達可能であることが必須
                 if (floor == 1)
                 {
-                    if (e is Weapon w && w.engraveName == "Sting") return true;
+                    if (e is Weapon w && w.engraveName == "Kerkis") return true;
                 }
                 else
                 {
@@ -506,13 +517,13 @@ namespace Maze
         // 既存メソッド群
         // ─────────────────────────────────────────
 
-        // Hobbit の名前プール（Bilbo はクエストギバーとして別途生成）
-        private static readonly string[] HOBBIT_NAMES = { "Frodo", "Samwise", "Merry", "Pippin", "Lobelia", "Fatty" };
-        private int hobbitNameIdx = 0;
+        // Satyr の名前プール（Silenos はクエストギバーとして別途生成）
+        private static readonly string[] SATYR_NAMES = { "Komos", "Dorkis", "Simos", "Skirtos", "Terpon", "Briakos" };
+        private int satyrNameIdx = 0;
 
-        private string nextHobbitName()
+        private string nextSatyrName()
         {
-            return HOBBIT_NAMES[hobbitNameIdx++ % HOBBIT_NAMES.Length];
+            return SATYR_NAMES[satyrNameIdx++ % SATYR_NAMES.Length];
         }
 
         private void initEnemyAndThings()
@@ -561,22 +572,22 @@ namespace Maze
             {
                 entitylist.Add(new Dragon(maze));
             }
-            // Hobbit（全員に名前をつける。3階の最後の1体はBilbo＝クエストギバー。1階の Sting を3階まで運ぶ依頼になる）
-            // Bilbo 以外は宝石クエストの昔話を1つずつ語る（2階の1人目＝話0、2人目＝話1、3階の1人目＝話2）
-            int hobbitCount = int.Parse(elist[floor - 1].Substring(clist.IndexOf("H"), 1));
-            for (int i = 0; i < hobbitCount; i++)
+            // Satyr（全員に名前をつける。3階の最後の1体はSilenos＝クエストギバー。1階の Kerkis を3階まで運ぶ依頼になる）
+            // Silenos 以外は宝石クエストの昔話を1つずつ語る（2階の1人目＝話0、2人目＝話1、3階の1人目＝話2）
+            int satyrCount = int.Parse(elist[floor - 1].Substring(clist.IndexOf("H"), 1));
+            for (int i = 0; i < satyrCount; i++)
             {
-                Hobbit h = new Hobbit(maze);
+                Satyr h = new Satyr(maze);
                 h.loreIndex = Math.Max(0, (floor - 2) * 2 + i);
-                if (floor == 3 && i == hobbitCount - 1)
+                if (floor == 3 && i == satyrCount - 1)
                 {
-                    h.name = "Bilbo";
+                    h.name = "Silenos";
                     h.isQuestGiver = true;
                     h.hitmax = h.hit = 10;  // クエストギバーはタフ
                 }
                 else
                 {
-                    h.name = nextHobbitName();
+                    h.name = nextSatyrName();
                 }
                 entitylist.Add(h);
             }
@@ -621,14 +632,14 @@ namespace Maze
                     break;
                 }
             }
-            // 3階: Orc に捕らわれた Hobbit。Hero から遠い場所に置き、Orc を2体見張りにつける
+            // 3階: Orc に捕らわれた Satyr。Hero から遠い場所に置き、Orc を2体見張りにつける
             if (floor == 3)
             {
                 int[] cell = pickFarCell(8);
                 if (cell != null)
                 {
-                    CaptiveHobbit captive = new CaptiveHobbit(maze) { xpos = cell[0], ypos = cell[1] };
-                    captive.name = nextHobbitName();
+                    CaptiveSatyr captive = new CaptiveSatyr(maze) { xpos = cell[0], ypos = cell[1] };
+                    captive.name = nextSatyrName();
                     entitylist.Add(captive);
                     foreach (Orc guard in entitylist.OfType<Orc>().Take(2).ToList())
                         placeNear(guard, cell[0], cell[1], 2);
@@ -654,12 +665,12 @@ namespace Maze
             {
                 entitylist.Add(new Weapon(maze, floor));
             }
-            // クエストアイテム: 1階にのみ「Sting」を配置
+            // クエストアイテム: 1階にのみ「Kerkis」を配置
             if (floor == 1)
             {
-                Weapon sting = new Weapon(maze, 1);
-                sting.engraveName = "Sting";
-                entitylist.Add(sting);
+                Weapon kerkis = new Weapon(maze, 1);
+                kerkis.engraveName = "Kerkis";
+                entitylist.Add(kerkis);
             }
 
             // Dwarf（elist の d 列。大文字 D は Dragon が使用済みのため小文字 d を割り当てている）
@@ -871,7 +882,7 @@ namespace Maze
         private const int NestGold = 25;     // 大蜘蛛の巣の宝の金貨
 
         // 大蜘蛛の巣の危ない範囲（巣から2マス以内と、そこから糸が届くマス）を通らずに、
-        // Hero のスタート地点から下り階段と Sting へ歩いて行けるか。スタート地点そのものも危ない範囲に入っていないこと
+        // Hero のスタート地点から下り階段と Kerkis へ歩いて行けるか。スタート地点そのものも危ない範囲に入っていないこと
         private bool nestsLeaveWayOpen()
         {
             var danger = new HashSet<int>();
@@ -893,7 +904,7 @@ namespace Maze
             }
             foreach (Entity e in entitylist)
             {
-                bool needed = e.graph == '>' || (e is Weapon w && w.engraveName == "Sting");
+                bool needed = e.graph == '>' || (e is Weapon w && w.engraveName == "Kerkis");
                 if (needed && !seen[e.xpos, e.ypos]) return false;
             }
             return true;
@@ -1242,7 +1253,7 @@ namespace Maze
                 wasFrozen = hero.frozen > 0;
                 if (wasFrozen)
                 {
-                    hero.applyFrostbite();      // Ice Jerry に凍らされている間は凍傷を負うことがある
+                    hero.applyFrostbite();      // Ice Jelly に凍らされている間は凍傷を負うことがある
                     hero.frozen--;
                     if (hero.frozen <= 0) { hero.frozenBy = null; hero.asleep = false; }
                 }
@@ -1759,18 +1770,18 @@ namespace Maze
             }
             if (!onStair) return;
 
-            // 3階: 助け出した Hobbit が近くにいれば、ここで別れてお礼をくれる
-            CaptiveHobbit captive = entitylist.OfType<CaptiveHobbit>().FirstOrDefault(c => c.rescued && !c.delivered && c.hit > 0 &&
+            // 3階: 助け出した Satyr が近くにいれば、ここで別れてお礼をくれる
+            CaptiveSatyr captive = entitylist.OfType<CaptiveSatyr>().FirstOrDefault(c => c.rescued && !c.delivered && c.hit > 0 &&
                 Math.Abs(c.xpos - hero.xpos) + Math.Abs(c.ypos - hero.ypos) <= 3);
             if (captive != null)
             {
                 captive.delivered = true;
-                hero.gold += CaptiveHobbit.RewardGold;
+                hero.gold += CaptiveSatyr.RewardGold;
                 Potion potion = Potion.CreateHealing(maze);
                 potion.graph = ' ';
                 hero.itemlist.Add(new Item(potion));
-                Console.WriteLine("{0}：「ここまで来れば大丈夫。ありがとう！ これはお礼だよ」（金貨{1}枚と Healing Potion をもらった）", captive.name, CaptiveHobbit.RewardGold);
-                CombatLog.AddGive(captive, hero, potion, CaptiveHobbit.RewardGold);
+                Console.WriteLine("{0}：「ここまで来れば大丈夫。ありがとう！ これはお礼だよ」（金貨{1}枚と Healing Potion をもらった）", captive.name, CaptiveSatyr.RewardGold);
+                CombatLog.AddGive(captive, hero, potion, CaptiveSatyr.RewardGold);
                 entitylist.Remove(captive);
             }
 
@@ -2016,6 +2027,8 @@ namespace Maze
         // 読み込んだあとの後始末。sdata は、旧形式のセーブなら null
         private void afterLoad(SaveData sdata)
         {
+            renameOldThings();
+
             // Potion・Scroll のラベルと効果の対応・識別を戻す。古いセーブ（対応表がない）なら、セーブにある物から拾い直す
             if (sdata != null && sdata.potionDefs != null) Potion.ImportDefs(sdata.potionDefs);
             else Potion.RebuildFrom(allSavedThings().OfType<Potion>());
@@ -2068,7 +2081,7 @@ namespace Maze
             try{
                 using (Stream stream = File.OpenRead("roguelike.bin"))
                 {
-                    BinaryFormatter formatter = new BinaryFormatter();
+                    BinaryFormatter formatter = new BinaryFormatter { Binder = new OldNameBinder() };
 
                     object first = formatter.Deserialize(stream);
                     if (first is SaveData sd) takeFrom(sd);
@@ -2112,6 +2125,24 @@ namespace Maze
             {
                 var seen = new HashSet<Entity>();
                 holder.itemlist.RemoveAll(it => it.entity != null && !seen.Add(it.entity));
+            }
+        }
+
+        // 前の名前で保存された者・物を、今の名前にする（前の名前 → 今の名前）
+        private static readonly Dictionary<string, string> OldNames = new Dictionary<string, string> {
+            { "Hobbit", "Satyr" }, { "Bilbo", "Silenos" }, { "Frodo", "Komos" }, { "Samwise", "Dorkis" }, { "Merry", "Simos" },
+            { "Pippin", "Skirtos" }, { "Lobelia", "Terpon" }, { "Fatty", "Briakos" }, { "Ice Jerry", "Ice Jelly" },
+        };
+        private void renameOldThings()
+        {
+            foreach (Entity e in allSavedThings())
+            {
+                if (e is Weapon w)
+                {
+                    if (w.engraveName == "Sting") w.engraveName = "Kerkis";
+                    if (w.name.EndsWith("Vopal Weapon")) w.name = "Vorpal Weapon";
+                }
+                else if (e != null && e.name != null && OldNames.TryGetValue(e.name, out string now)) e.name = now;
             }
         }
 

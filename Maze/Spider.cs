@@ -33,11 +33,11 @@ using System.Linq;
 
 namespace Maze
 {
-    // 大蜘蛛（1階に2体。graph 's'）。1階の Hero には強すぎる敵で、避けておき、Sting を手に入れたり強くなったりしてから倒しに来る相手。
+    // 大蜘蛛（1階に2体。graph 's'）。1階の Hero には強すぎる敵で、避けておき、Kerkis を手に入れたり強くなったりしてから倒しに来る相手。
     // 巣（homeX, homeY。巣の宝が置いてある）から NestRange マス以内しか動かず、巣の外へは追ってこない。
     // 8方向・2マス先まで糸を投げ（壁で止まる。Companion の魔法と同じ届き方）、2ターン動けなくする。隣の相手には噛みつく。
-    // Sting は蜘蛛によく効く（Entity.tryMove() でダメージ +2）。
-    // 1階を作るとき、巣の危ない範囲（DangerCells）を通らずに > と Sting へ行けることを Logic.isMazeAcceptable() が確かめる
+    // Kerkis は蜘蛛によく効く（Entity.tryMove() でダメージ +2）。
+    // 1階を作るとき、巣の危ない範囲（DangerCells）を通らずに > と Kerkis へ行けることを Logic.isMazeAcceptable() が確かめる
     [Serializable]
     class Spider : Entity
     {

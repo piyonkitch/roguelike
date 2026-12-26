@@ -38,7 +38,7 @@ namespace Maze
 {
     //
     // 壺絵（黒像式）の「物」。黒い影絵・きざみ線・後から塗る赤と白で描く。
-    // ただし見た目で区別できる情報（Potion の色・Scroll のラベル・宝石の色と大きさ・錆び・Sting）は絵でも区別する
+    // ただし見た目で区別できる情報（Potion の色・Scroll のラベル・宝石の色と大きさ・錆び・Kerkis）は絵でも区別する
     // （Potion の瓶と宝石だけは本当の色で塗る）。各 Figure の PaintVase から呼ぶ
     //
     static class VaseItems
@@ -148,10 +148,10 @@ namespace Maze
         }
 
         // 地面の武器（手に持つ武器と同じ絵）
-        internal static void Weapon(SKCanvas c, Anim a, WeaponKind kind, bool sting, bool rust)
+        internal static void Weapon(SKCanvas c, Anim a, WeaponKind kind, bool kerkis, bool rust)
         {
             float len = Humanoid.WeaponLength(kind) * 1.15f;
-            WeaponAt(c, kind, P(-len * 0.45f, -3), 1.45f, 1.15f, sting, rust, Color.Empty, a);
+            WeaponAt(c, kind, P(-len * 0.45f, -3), 1.45f, 1.15f, kerkis, rust, Color.Empty, a);
         }
 
         // 防具: 胸当て。種類で模様を描き分ける（人物の鎧と同じ考え方）。錆びは赤い点

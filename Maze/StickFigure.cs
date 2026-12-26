@@ -547,9 +547,9 @@ namespace Maze
                 return;
             }
             Weapon w = entity != null ? entity.weapon : null;
-            bool sting = w != null && w.engraveName == "Sting";
+            bool kerkis = w != null && w.engraveName == "Kerkis";
             bool rust = w != null && w.isRust;
-            WeaponArt.Draw(g, kind, r.rHand, r.weaponAngle, H, a, sting, rust, staffOrb);
+            WeaponArt.Draw(g, kind, r.rHand, r.weaponAngle, H, a, kerkis, rust, staffOrb);
         }
 
         internal static float WeaponLength(WeaponKind k)
@@ -579,18 +579,18 @@ namespace Maze
     {
         public static WeaponKind KindOf(Weapon w)
         {
-            if (w.engraveName == "Sting") return WeaponKind.Dagger;
+            if (w.engraveName == "Kerkis") return WeaponKind.Dagger;
             string n = w.name;
             if (n.Contains("Dagger")) return WeaponKind.Dagger;
             if (n.Contains("Mace")) return WeaponKind.Mace;
             if (n.Contains("Short Sword")) return WeaponKind.ShortSword;
             if (n.Contains("Long Sword")) return WeaponKind.LongSword;
-            if (n.Contains("Vopal")) return WeaponKind.Vorpal;
+            if (n.Contains("Vorpal")) return WeaponKind.Vorpal;
             if (n.Contains("櫂")) return WeaponKind.Staff;   // エルペーノールの櫂は棒として描く
             return WeaponKind.ShortSword;
         }
 
-        public static void Draw(Graphics g, WeaponKind kind, PointF h, float ang, float H, Anim a, bool sting, bool rust, Color staffOrb)
+        public static void Draw(Graphics g, WeaponKind kind, PointF h, float ang, float H, Anim a, bool kerkis, bool rust, Color staffOrb)
         {
             float wt = Math.Max(1f, H * 0.8f);
             // 錆びた刃は赤茶色
@@ -605,7 +605,7 @@ namespace Maze
                 {
                     float len = Humanoid.WeaponLength(kind) * H;
                     PointF tip = Figure.Add(h, Figure.Dir(ang, len));
-                    if (sting)
+                    if (kerkis)
                         Figure.Line(g, Color.FromArgb((int)(120 * a.alpha), 135, 206, 250), 5.5f * wt, h, tip);
                     Figure.Line(g, steel, 1.8f * wt, h, tip);
                     Figure.Line(g, gold, 1.8f * wt, Figure.Add(h, Figure.Dir(ang + 1.57f, 3 * H)), Figure.Add(h, Figure.Dir(ang - 1.57f, 3 * H)));

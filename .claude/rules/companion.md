@@ -12,7 +12,7 @@ paths:
 - Hero が Companion のマスへ移動すると位置を入れ替える。Companion は自発的に入れ替えない
 - Companion の AI（`Companion.move()`）の優先順位:
   0. **Heroから離れすぎ**（マンハッタン距離 > 8）: 他の行動をキャンセルして即座にHeroへ追従（`MAX_HERO_DISTANCE = 8`）
-  1. **クエストアイテム配達**（名前付き武器を所持）: その物を欲しがっている者（`Entity.wantedQuestItem` が engraveName と一致する者。Bilbo＝Sting、Elpenor＝櫂）がこの階にいればそちらへ移動。隣接したら待機（受け取りは受け取る側の `doMove()`）
+  1. **クエストアイテム配達**（名前付き武器を所持）: その物を欲しがっている者（`Entity.wantedQuestItem` が engraveName と一致する者。Silenos＝Kerkis、Elpenor＝櫂）がこの階にいればそちらへ移動。隣接したら待機（受け取りは受け取る側の `doMove()`）
   2. **魔法攻撃**（HP > max/3 かつ MP > 0）: 8方向2マスに敵がいて射線上に味方がいなければ魔法を放つ
   3. **射線確保移動**（HP > max/3 かつ MP > 0）: 隣接セルに移動すれば射線が開く場合は移動（**実際に移動できた場合のみ次の行動をスキップ**）
   4. **近接攻撃フォールバック**（HP > max/3）: 隣接敵を装備武器で攻撃
@@ -22,7 +22,7 @@ paths:
 - **道の選び方**（`Companion.safeRoute()`・`routeToFollow()`）: `maze.walk()` は壁しか見ないので、Companion の移動には使わない（回り道があっても、大蜘蛛の範囲や Dwarf などの手前で止まり続けていた）。大蜘蛛の危ない範囲（`avoidCells`）、通れず攻撃もしない相手（`blocksWay()`。`tryMove()` で Companion が立ち止まる相手と合わせる）、仲間のいるマスをよける。よける道がないとき:
   - Hero についていく: 相手がどくのを待つか、大蜘蛛の範囲の手前で待つ。仲間をよける回り道は6歩（`PARTY_DETOUR`）までで、それより遠ければ待つ
   - 物・祭壇・届け物: あきらめて次の行動（Hero についていくなど）に進む
-- **Companion は Hobbit を一切攻撃しない**（魔法・近接・素手すべて）。`Entity.tryMove()` 内でも `isCompanion && e is Hobbit` の場合は攻撃せず通行不可とする。魔法は経路上の誰にでも当たる（下記「Companion の魔法」）ので、Hobbit が射線上にいるときは撃たない
+- **Companion は Satyr を一切攻撃しない**（魔法・近接・素手すべて）。`Entity.tryMove()` 内でも `isCompanion && e is Satyr` の場合は攻撃せず通行不可とする。魔法は経路上の誰にでも当たる（下記「Companion の魔法」）ので、Satyr が射線上にいるときは撃たない
 - フロア移動時、CompanionはHeroの近く（距離3以内・歩行距離10ステップ以内）に再配置される
 - Companion の配置（`changePosNear`）は `maze.walk()` で到達可能性と歩行距離（`maxWalkDist=10`）を確認してから確定する。到達不能または遠すぎる位置には配置しない
 - `changePosNear` は壁に加えて穴のマスも選ばない。Logic から Companion を Hero の近くに置くときは必ず `Logic.placeCompanionNearHero()` を使う。これは「穴も生きている敵のいるマス（6階の Scylla 等）も通らずに Hero のもとへ歩いて行けるか」を `isReachableAvoidingPits(..., avoidCreatures: true)` で確かめて位置を選ぶ（`maze.walk()` は穴も敵も通れるものとして扱うため、海峡の向こう側に置かれてしまう）。6階は Companion を配置した後に海峡の壁の帯を作るため、`initEnemyAndThings()` で海峡を作った直後にも同じ条件で置き直す
@@ -32,8 +32,8 @@ paths:
 - 毎ターン20%でMP自然回復
 - 魔法を放つと MP を1消費
 - 8方向2マスに飛ぶ。壁で止まる
-- **経路上の誰にでも当たる**（Nethack と同じ。`castMagic()` は相手を選ばない）。当てられた相手は攻撃されたとみなす（`beat()`。Ice Jerry・Hobbit などが怒る）。ただし戦わない相手（`isNonHostile`＝Teiresias・降参した Circe）は当たっても HP が減らない（「びくともしない」。クエストの案内役を倒してしまわないため）
-- **撃つかどうかの判断**（`hasFriendlyFireFrom()`）: 経路上に味方（Hero・Companion）か、敵ではない相手（Hobbit・Dwarf・Ice Jerry・Teiresias・降参した Circe・怒る前のキュクロプス）がいれば撃たない
+- **経路上の誰にでも当たる**（Nethack と同じ。`castMagic()` は相手を選ばない）。当てられた相手は攻撃されたとみなす（`beat()`。Ice Jelly・Satyr などが怒る）。ただし戦わない相手（`isNonHostile`＝Teiresias・降参した Circe）は当たっても HP が減らない（「びくともしない」。クエストの案内役を倒してしまわないため）
+- **撃つかどうかの判断**（`hasFriendlyFireFrom()`）: 経路上に味方（Hero・Companion）か、敵ではない相手（Satyr・Dwarf・Ice Jelly・Teiresias・降参した Circe・怒る前のキュクロプス）がいれば撃たない
 - ランダムダメージ（1〜2）。敵・Heroどちらにも当たる
 - 魔法記号: 左右`-` 上下`|` 右上左下`/` 左上右下`\`（シアン色で1秒表示）
 
@@ -53,5 +53,5 @@ paths:
 
 ### 実装の注意点
 - `Companion` の `pendingMagicEffects`・`magicRnd` は `[NonSerialized]`。デシリアライズ後は `ensureTransients()` で再初期化される
-- `Companion` が `tryMove()` で Hobbit のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Hobbit`）。Ice Jerry と、自分からは戦わない相手（`isPeaceful`＝怒る前のほかのキュクロプス）も同じ（Hero について歩く道の上にいると、ぶつかって攻撃になり怒らせていた）
-- 射線確保移動（Companion AI）で `manualmove()` が失敗した場合（Hobbit等に阻まれた場合）は `return` せず次の行動に進む。移動成功判定は座標変化で確認する
+- `Companion` が `tryMove()` で Satyr のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Satyr`）。Ice Jelly と、自分からは戦わない相手（`isPeaceful`＝怒る前のほかのキュクロプス）も同じ（Hero について歩く道の上にいると、ぶつかって攻撃になり怒らせていた）
+- 射線確保移動（Companion AI）で `manualmove()` が失敗した場合（Satyr等に阻まれた場合）は `return` せず次の行動に進む。移動成功判定は座標変化で確認する

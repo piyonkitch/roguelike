@@ -319,7 +319,7 @@ namespace Maze
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.MainMenuStrip = this.menuStrip1;
             this.Name = "RogueLike";
-            this.Text = "Rogue Like";
+            this.Text = "黒絵の迷宮";
             this.Load += new System.EventHandler(this.Form1_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pic)).EndInit();
             this.menuStrip1.ResumeLayout(false);

@@ -293,7 +293,7 @@ namespace Maze
             // REVISIT 2015/09/06 Logic logic 中でゲームオーバー判定したほうが良いのだけど…
             if (logic.hero.hit <= 0)
             {
-                ShowInfo("Rogue Like", new[,] { { "やられた", "" } });
+                ShowInfo("黒絵の迷宮", new[,] { { "やられた", "" } });
                 // スタティックコンストラクタを再実行したいので、logic.init() ではなく、アプリケーション再実行する
                 Application.Restart();
 //                logic.init();

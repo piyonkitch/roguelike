@@ -216,7 +216,7 @@ namespace Maze
                 return;
             }
 
-            // クエストアイテム配達: 名前付きの武器を欲しがっている者（Bilbo の Sting、エルペーノールの櫂）へ届ける
+            // クエストアイテム配達: 名前付きの武器を欲しがっている者（Silenos の Kerkis、エルペーノールの櫂）へ届ける
             {
                 Entity questGiver = findQuestReceiver(entitylist);
                 if (questGiver != null)
@@ -234,7 +234,7 @@ namespace Maze
                     }
                     else
                     {
-                        // 隣接: 受け取る側（Hobbit・Elpenor）の move() が受け取る。ここでは待機
+                        // 隣接: 受け取る側（Satyr・Elpenor）の move() が受け取る。ここでは待機
                         autoEquip(entitylist);
                         return;
                     }
@@ -292,9 +292,9 @@ namespace Maze
                         if (e.isPartyMember) continue;
                         if (!char.IsLetter(e.graph)) continue;
                         if (e.hit <= 0) continue;
-                        if (e is Hobbit) continue;  // Hobbitは攻撃しない
+                        if (e is Satyr) continue;  // Satyrは攻撃しない
                         if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                        if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                        if (e is Ice) continue;     // Ice Jelly は攻撃しない（怒らせると隣の Satyr なども凍らせてしまう）
                         if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                         if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
@@ -317,9 +317,9 @@ namespace Maze
                     if (e.isPartyMember) continue;
                     if (!char.IsLetter(e.graph)) continue;
                     if (e.hit <= 0) continue;
-                    if (e is Hobbit) continue;  // Hobbitは攻撃しない
+                    if (e is Satyr) continue;  // Satyrは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                    if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e is Ice) continue;     // Ice Jelly は攻撃しない（怒らせると隣の Satyr なども凍らせてしまう）
                     if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                     if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
 
@@ -353,9 +353,9 @@ namespace Maze
                 {
                     if (e.isPartyMember) continue;
                     if (!char.IsLetter(e.graph)) continue;
-                    if (e is Hobbit) continue;  // Hobbitは攻撃しない
+                    if (e is Satyr) continue;  // Satyrは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
-                    if (e is Ice) continue;     // Ice Jerry は攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                    if (e is Ice) continue;     // Ice Jelly は攻撃しない（怒らせると隣の Satyr なども凍らせてしまう）
                     if (e is Spider) continue;  // 大蜘蛛は攻撃しない（巣から出てこないので、近づかなければ戦わずに済む。近づくと糸と噛みつきでやられる）
                     if (e.isNonHostile || e.isPeaceful) continue; // 戦わない相手（Teiresias・降参した Circe・帰っていくキュクロプス）は攻撃しない
                     bool adjacent = (Math.Abs(e.xpos - xpos) == 1 && e.ypos == ypos) ||
@@ -572,9 +572,9 @@ namespace Maze
                 if (e.isPartyMember) continue;
                 if (!char.IsLetter(e.graph)) continue;
                 if (e.hit <= 0) continue;
-                if (e is Hobbit) continue;  // Hobbitは敵扱いしない
+                if (e is Satyr) continue;  // Satyrは敵扱いしない
                 if (e is Dwarf) continue;   // Dwarfは敵扱いしない
-                if (e is Ice) continue;     // Ice Jerry は敵扱いしない
+                if (e is Ice) continue;     // Ice Jelly は敵扱いしない
                 if (e.isNonHostile) continue; // 戦わない相手（Teiresias・降参した Circe）は敵扱いしない
                 if (e.isPeaceful) continue;   // 自分からは戦わない相手（帰っていくキュクロプス）は敵扱いしない
                 int d = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
@@ -623,7 +623,7 @@ namespace Maze
         private static bool blocksWay(Entity e)
         {
             if (e.hit <= 0 || e.isPartyMember || e is GorgonHead) return false;     // ゴルゴンの首は下をくぐれる
-            return e is Hobbit || e is Dwarf || e is Ice || e is Spider || e.isNonHostile || e.isPeaceful;
+            return e is Satyr || e is Dwarf || e is Ice || e is Spider || e.isNonHostile || e.isPeaceful;
         }
 
         // 自分以外のパーティーメンバー（通れない）
@@ -742,9 +742,9 @@ namespace Maze
                 foreach (Entity f in entitylist)
                 {
                     if (f == this) continue;
-                    // 魔法は経路上の誰にでも当たるので、味方と、敵ではない相手（Hobbit・Dwarf・Teiresias・降参した Circe）が
+                    // 魔法は経路上の誰にでも当たるので、味方と、敵ではない相手（Satyr・Dwarf・Teiresias・降参した Circe）が
                     // 射線上にいるときは撃たない
-                    bool mustNotHit = f.isPartyMember || ((f is Hobbit || f is Dwarf || f is Ice || f is Spider || f.isNonHostile || f.isPeaceful) && f.hit > 0);
+                    bool mustNotHit = f.isPartyMember || ((f is Satyr || f is Dwarf || f is Ice || f is Spider || f.isNonHostile || f.isPeaceful) && f.hit > 0);
                     if (!mustNotHit) continue;
                     if (f.xpos == tx && f.ypos == ty) return true;
                 }
@@ -770,7 +770,7 @@ namespace Maze
                     if (e.xpos != tx || e.ypos != ty) continue;
                     if (!char.IsLetter(e.graph) && !e.isNonHostile) continue;   // 物には当たらない（記号が & の Teiresias は生き物として扱う）
                     // 魔法は経路上の誰にでも当たる（Nethack と同じ。撃つかどうかは hasFriendlyFireFrom() で判断済み）
-                    e.beat(this);   // 当てられた相手は攻撃されたとみなす（Ice Jerry・Hobbit などが怒る）
+                    e.beat(this);   // 当てられた相手は攻撃されたとみなす（Ice Jelly・Satyr などが怒る）
                     e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
                     if (e.isNonHostile)
                     {

@@ -43,10 +43,10 @@ namespace Maze
         Pass,       // すり抜けた（Shade）
         Magic,      // Companion の魔法
         Breath,     // Dragon の炎
-        Freeze,     // Ice Jerry の凍結
+        Freeze,     // Ice Jelly の凍結
         Charm,      // Siren の魅了
         Polymorph,  // Circe の豚化
-        Frostbite,  // 凍傷（Ice Jerry に凍らされている間に HP が減る。attacker は凍らせた Ice Jerry）
+        Frostbite,  // 凍傷（Ice Jelly に凍らされている間に HP が減る。attacker は凍らせた Ice Jelly）
         Petrify,    // ゴルゴンの首の視線。damage は石化の段階（1 は石になりかけ、3 で石になった）
         Web,        // 大蜘蛛の糸（2ターン動けなくなる）
         AcidSpit,   // Acid Blob の酸（damage 1 なら鎧が錆びた）
@@ -57,8 +57,8 @@ namespace Maze
         Use,        // Potion を飲む・Scroll を読む
         Fall,       // 落とし穴・カリュブディスに落ちる
         Dig,        // Dwarf の壁掘り
-        Talk,       // Hobbit のあいさつ・Bilbo の依頼
-        Give,       // Bilbo に Sting を渡す
+        Talk,       // Satyr のあいさつ・Silenos の依頼
+        Give,       // Silenos に Kerkis を渡す
         Embed,      // 祭壇に宝石を嵌め込む
         GemsComplete, // 4つの祭壇に宝石が揃った
         Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）

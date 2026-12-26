@@ -1,6 +1,6 @@
 # roguelike
 
-C# Windows Forms製のローグライクゲーム。
+C# Windows Forms製のローグライクゲーム「黒絵の迷宮」（題名はウィンドウとブラウザのページに出る。フォルダー・アセンブリの名前は `roguelike`・`Maze` のまま。アセンブリ名を変えると Windows 版のセーブが読めなくなる）。ブラウザ版を公開するので、**ほかの作品から来た固有名（トールキンの Hobbit など）は使わない**。名前はギリシャ神話か、一般的な言葉から選ぶ。
 
 ## プロジェクト構造
 
@@ -19,10 +19,10 @@ roguelike/
     ├── Grid.cs             # グリッド管理
     ├── Constant.cs         # 定数 (NGRID=20, VISION_DISTANCE=4)
     ├── Companion.cs        # AI制御のコンパニオン（2体）
-    ├── [敵].cs             # Acid, Bat, Dragon, Dwarf, Hobbit, Ice, Kobold, Orc
+    ├── [敵].cs             # Acid, Bat, Dragon, Dwarf, Satyr, Ice, Kobold, Orc
     ├── Spider.cs           # 大蜘蛛（graph='s'）。1階に2体。巣から離れず、2マス先まで糸を投げる
     ├── DwarfSmith.cs       # Dwarf の鍛冶屋（graph='d'、金色）。2階。金貨で錆を落とし、武器・鎧を鍛える
-    ├── CaptiveHobbit.cs    # Orc に捕らわれた Hobbit（Hobbit を継承）。3階。助けて > まで連れて行くとお礼
+    ├── CaptiveSatyr.cs     # Orc に捕らわれた Satyr（Satyr を継承）。3階。助けて > まで連れて行くとお礼
     ├── [オデュッセイア系敵].cs # Siren, Polyphemus, CursedSailor, Scylla, Circe, Shade（5〜7階）
     ├── LotusFruit.cs       # ロートスの実（graph='%'）。5階。Companion が食べると座り込み、置いていくこともある
     ├── Laestrygonian.cs    # ライストリューゴーン族（graph='H'。Cyclops を継承）。6階の手前側。岩を投げる巨人
@@ -70,7 +70,7 @@ roguelike/
 |---|---|
 | `.claude/rules/ui.md` | 地図の描き方・フォント・ウィンドウの配置、キー操作、持ち物の一覧、デバッグ用のワープ |
 | `.claude/rules/companion.md` | Companion の AI の優先順位、魔法、アイテムの扱い、Hero の近くへの再配置 |
-| `.claude/rules/floors-1-4.md` | Ice Jerry と凍傷、Dragon の炎、Acid・錆、鍛冶屋、大蜘蛛、Dwarf の壁掘りと穴、Hobbit、Sting のクエスト |
+| `.claude/rules/floors-1-4.md` | Ice Jelly と凍傷、Dragon の炎、Acid・錆、鍛冶屋、大蜘蛛、Dwarf の壁掘りと穴、Satyr、Kerkis のクエスト |
 | `.claude/rules/gear-and-packs.md` | 透明のクローク・氷の鎧、Scroll、敵の群れ・装備・受け渡し |
 | `.claude/rules/gems.md` | 宝石の力、4階の祭壇のクエスト（下り階段が現れる条件） |
 | `.claude/rules/floors-5-7.md` | ポリュペモス・海峡・キルケーと冥府の敵、クエスト、大波、ゴルゴンの首 |
@@ -92,9 +92,9 @@ roguelike/
 ### 迷路品質チェック
 - `init()` / `generateNewFloor()` は条件を満たすまで迷路を再生成する（`do...while` ループ）
 - 条件: Hero から BFS(幅優先サーチ) で到達可能なマスが **80マス以上**、かつ **到達可能な武器が1個以上**
-- 1階では到達可能な武器として **Sting** が存在することを必須とする
+- 1階では到達可能な武器として **Kerkis** が存在することを必須とする
 - 下り階段を置けなかった地図（`stairMissing`）は作り直す。階段・鍛冶屋・特別な鎧の置き直しは200回までにしている（Hero が小さな囲いの中にいる地図では行ける空きマスがなく、永遠に置き直して止まっていた）
-- 1階は、大蜘蛛の巣の危ない範囲（`Spider.DangerCells()`）を通らずにスタート地点から `>` と Sting へ歩いて行けること、スタート地点が危ない範囲に入っていないこと（`nestsLeaveWayOpen()`）
+- 1階は、大蜘蛛の巣の危ない範囲（`Spider.DangerCells()`）を通らずにスタート地点から `>` と Kerkis へ歩いて行けること、スタート地点が危ない範囲に入っていないこと（`nestsLeaveWayOpen()`）
 
 ### 戦闘
 - ダメージ = `攻撃者のstrength - 防御者のtoughness + ランダム(-1〜+1)`（0以下なら無効）
@@ -104,7 +104,7 @@ roguelike/
 
 ### 成長
 - 経験値5点でHPmax増加（+1〜3）・**MPmax増加（+1〜3）**、経験値リセット
-- **自然回復**: 毎ターン、生きている者は（動いても立ち止まっていても）20% で HP+1（`Entity.naturalRegen()`。Hero は `Logic.tick()`、ほかの者は `Entity.move()` から呼ぶ）。凍っている・石になっている・時間が止まっている間は回復しない。眠っている間（Scroll of Sleep。`Entity.asleep`）は回復する。以前は「1歩動こうとしたとき」（`manualmove()`）だけ回復していたので、Hero のそばで待つ Companion や動かない敵（Scylla・キルケー・Ice Jerry など）は回復しなかった（2026-12-06 に変更）
+- **自然回復**: 毎ターン、生きている者は（動いても立ち止まっていても）20% で HP+1（`Entity.naturalRegen()`。Hero は `Logic.tick()`、ほかの者は `Entity.move()` から呼ぶ）。凍っている・石になっている・時間が止まっている間は回復しない。眠っている間（Scroll of Sleep。`Entity.asleep`）は回復する。以前は「1歩動こうとしたとき」（`manualmove()`）だけ回復していたので、Hero のそばで待つ Companion や動かない敵（Scylla・キルケー・Ice Jelly など）は回復しなかった（2026-12-06 に変更）
 
 ### フロア状態管理（savedFloors）
 - `floorHistory: Stack<FloorState>` を廃止し `savedFloors: Dictionary<int, FloorState>` に変更
@@ -159,7 +159,7 @@ roguelike/
 - `Entity.suppressConsole`（`[NonSerialized] internal bool`）: パーティ外かつ非可視エンティティがアイテムを拾う際に `tryMove()` 内でセットし、各 `pickup()` でメッセージを抑制する。pickup 後に `false` にリセットする
 - `MazeDist.initmaze()` の末尾で、四方が壁（または盤外）に囲まれた孤立床マスを壁に変換する（1パスのみ・連鎖しない）
 - **`frozen` のデクリメント責任**: `Entity.move()` がテンプレートメソッドとして一元管理する（`if (!isLive()) return; if (frozen > 0) { frozen--; return; } doMove(...)`）。個々のエンティティ（Companion・敵）は `move()` を直接オーバーライドせず、`doMove()` だけを実装すればよい。例外は `Hero` で、`frozen` は `Logic.tick()` の `while (hero.frozen-- > 0)` が管理するため `move()` 自体を空実装でオーバーライドしている。新規エンティティ追加時は `move()` ではなく `doMove()` を実装すること（`move()` を誤って直接オーバーライドするとこの一元管理から外れ、永久凍結バグを再発させる）
-- **Hero が動けない間のワールドのターン**: `Logic.tick()` は Hero が凍結・魅了で動けない間、解けるまでワールドのターンを繰り返すが、1回の呼び出しで進めるのは最大 `MaxWorldTurnsPerTick`（50）ターンまで（超えたらいったん画面に戻り、次の操作で続きを進める）。凍結を**加算**する処理があると、解けるより速く凍結が増えてループが終わらずゲームが固まる（Ice Jerry の `frozen += 4〜7` で実際に起きた）。凍結させる処理を足すときは、すでに凍っている相手には効かないようにすること（Ice Jerry は `frozen > 0` の相手を選ばない）
+- **Hero が動けない間のワールドのターン**: `Logic.tick()` は Hero が凍結・魅了で動けない間、解けるまでワールドのターンを繰り返すが、1回の呼び出しで進めるのは最大 `MaxWorldTurnsPerTick`（50）ターンまで（超えたらいったん画面に戻り、次の操作で続きを進める）。凍結を**加算**する処理があると、解けるより速く凍結が増えてループが終わらずゲームが固まる（Ice Jelly の `frozen += 4〜7` で実際に起きた）。凍結させる処理を足すときは、すでに凍っている相手には効かないようにすること（Ice Jelly は `frozen > 0` の相手を選ばない）
 - **`charmed`（魅了）**: `Entity.charmed`（残りターン数）と `Entity.charmSource`（魅了元）。`Entity.move()` テンプレートが `frozen` の次にチェックし、`charmed > 0` の間は `doMove()` を呼ばず `charmSource` へ向かって強制的に1マス移動する（`maze.walk()` で経路を求め `manualmove()` を呼ぶ）。Hero は `move()` をバイパスするため、`Logic.tick()` の `applyHeroCharm()` が同じロジックを担当し、`while (hero.frozen-- > 0 || applyHeroCharm())` で、Heroが魅了により行動不能な間もワールドの1ターン分の処理（`tick()` 本体）を魅了が解けるまで繰り返す。プレイヤー操作側も `ctrlUp/Down/Left/Right` で `hero.charmed <= 0` のときのみ `manualmove()` を呼ぶようガードしている（魅了中は自分で操作できない）。**魅了中は攻撃できない**: `Entity.tryMove()` の攻撃分岐で `this.charmed > 0` なら `return false`（魅了元の隣で立ち止まるだけ。経路上の他の敵も攻撃しない）。このため `Entity.move()` と `applyHeroCharm()` はどちらも「移動してから `charmed--`」の順にしている
 - **`polymorphed`（豚化）**: `Entity.polymorphed`（残りターン数）。`frozen`・`charmed` と異なり移動そのものは妨げず、`Entity.move()` テンプレートでデクリメントした後 `doMove()` は通常どおり呼ぶ。攻撃・魔法の封じ込めは各所で個別にガードする方式: 近接攻撃は `Entity.tryMove()` の攻撃分岐で `this.polymorphed > 0` なら `return false`（通れないが攻撃もしない）、Companion の魔法発動・射線確保移動は `Companion.doMove()` 内で `polymorphed <= 0` を条件に追加している。Hero の `polymorphed` は `move()` をバイパスするため `Logic.tick()` の冒頭で毎ターンデクリメントする
 - **`RogueLike.csproj` は SDK スタイル**（`<Project Sdk="Microsoft.NET.Sdk">`、`TargetFramework` は `net48`、`UseWindowsForms`）。フォルダーにある `.cs`・`.resx`・`App.config` は自動でビルドに入るので、新しい `.cs` を足しても csproj は書き換えなくてよい（逆に、ビルドに入れたくない `.cs` を Maze フォルダーに置かないこと）。出力先は `bin\Debug`・`bin\Release` のまま（`AppendTargetFrameworkToOutputPath=false`）。バージョンなどは `Properties\AssemblyInfo.cs`（`GenerateAssemblyInfo=false`）。`Form1.resx` は `DependentUpon` で `Form1.cs` に結び付けている（ないとリソース名がクラス名の `Maze.RogueLike.resources` ではなく `Maze.Form1.resources` になり、起動時にアイコンを読めない）。ClickOnce の設定は外した。ビルドは MSBuild に `-restore` を付ける（Visual Studio は自動で行う）

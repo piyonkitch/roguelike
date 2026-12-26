@@ -61,7 +61,7 @@ namespace Maze
         public int frozen { get; set; }     // 凍っているターン数
         public int charmed { get; set; }        // 魅了されている残りターン数（セイレーンの歌等）。魅了元へ強制的に近づく
         public Entity charmSource { get; set; } // 魅了元。charmed 中はこのEntityへ向かって強制移動する
-        public Entity frozenBy { get; set; }    // 凍らせた者。Ice Jerry に凍らされたときだけ入る（凍っている間の凍傷の判定に使う。眠り・時間停止では空）
+        public Entity frozenBy { get; set; }    // 凍らせた者。Ice Jelly に凍らされたときだけ入る（凍っている間の凍傷の判定に使う。眠り・時間停止では空）
         public int polymorphed { get; set; }    // 豚化している残りターン数（キルケーの呪い等）。近接攻撃・魔法が封じられる
         // 以下は後から足した保存項目。古いセーブを読み込めるよう OptionalField にしている
         [field: OptionalField] public Entity rallyTarget { get; set; } // 群れる敵: 仲間を攻撃した相手。rallyTurns の間、助けに向かう
@@ -157,8 +157,8 @@ namespace Maze
                     {                                    // ゴルゴンの首は宙に浮いているので、下をくぐり抜けられる（細い通路で帰り道をふさがないように）
                         ;
                     }
-                    else if (e is CaptiveHobbit ch && ch.rescued && ch.hit > 0 && this.isPartyMember && !this.isCompanion)
-                    {                                    // Hero → 助け出した Hobbit: 位置を入れ替える（ついて歩く Hobbit が細い通路で行く手をふさがないように）
+                    else if (e is CaptiveSatyr ch && ch.rescued && ch.hit > 0 && this.isPartyMember && !this.isCompanion)
+                    {                                    // Hero → 助け出した Satyr: 位置を入れ替える（ついて歩く Satyr が細い通路で行く手をふさがないように）
                         e.xpos = this.xpos;
                         e.ypos = this.ypos;
                         return true;
@@ -178,9 +178,9 @@ namespace Maze
                         //
                         // 上記以外は、生きている敵の処理
                         //
-                        // Companion は Hobbit を攻撃しない（通れないが攻撃もしない）
-                        if (this.isCompanion && e is Hobbit) return false;
-                        // Companion は Ice Jerry も攻撃しない（怒らせると隣の Hobbit なども凍らせてしまう）
+                        // Companion は Satyr を攻撃しない（通れないが攻撃もしない）
+                        if (this.isCompanion && e is Satyr) return false;
+                        // Companion は Ice Jelly も攻撃しない（怒らせると隣の Satyr なども凍らせてしまう）
                         if (this.isCompanion && e is Ice) return false;
                         // Companion は大蜘蛛も攻撃しない（巣に近づかなければ戦わずに済む相手なので、自分からは手を出さない）
                         if (this.isCompanion && e is Spider) return false;
@@ -192,8 +192,8 @@ namespace Maze
                         if (!this.isPartyMember && e is HeliosCattle) return false;
                         // パーティー以外の者は大蜘蛛を攻撃しない（Kobold などが巣に迷い込んでぶつかり、宝の番人を倒してしまわないように）
                         if (!this.isPartyMember && e is Spider) return false;
-                        // 敵は、捕らわれた Hobbit を攻撃しない（見張りの Orc が群れで歩き回るうちにぶつかって倒してしまい、助ける前にほとんど倒れていた）
-                        if (!this.isPartyMember && e is CaptiveHobbit) return false;
+                        // 敵は、捕らわれた Satyr を攻撃しない（見張りの Orc が群れで歩き回るうちにぶつかって倒してしまい、助ける前にほとんど倒れていた）
+                        if (!this.isPartyMember && e is CaptiveSatyr) return false;
                         // 戦わない相手（Teiresias・降参した Circe）は誰からも攻撃されない（クエストの案内役を倒してしまわないため）
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
@@ -218,8 +218,8 @@ namespace Maze
                         //
                         // 自分の強さ - 相手の耐久性 - サファイア結界（±1のランダム性を持たせる）
                         int naturalDiff = this.getStrength() - e.getToughness() + rnd.Next(-1, 2);
-                        // Sting は大蜘蛛によく効く（ダメージ +2）
-                        if (e is Spider && this.weapon != null && this.weapon.engraveName == "Sting") naturalDiff += 2;
+                        // Kerkis は大蜘蛛によく効く（ダメージ +2）
+                        if (e is Spider && this.weapon != null && this.weapon.engraveName == "Kerkis") naturalDiff += 2;
                         int barrier     = e.getGemBarrier();
                         int critChance  = this.getGemCritChance();
                         bool isCrit     = critChance > 0 && rnd.Next(100) < critChance;
@@ -311,7 +311,7 @@ namespace Maze
             naturalRegen();
             if (frozen > 0)
             {
-                applyFrostbite();               // Ice Jerry に凍らされている間は凍傷を負うことがある
+                applyFrostbite();               // Ice Jelly に凍らされている間は凍傷を負うことがある
                 frozen--;
                 if (frozen <= 0) { frozenBy = null; asleep = false; }
                 return;
@@ -567,7 +567,7 @@ namespace Maze
         // 自然回復: 毎ターン、生きている者は（動いても立ち止まっていても）20% で HP+1。
         // 凍っている・石になっている・時間が止まっている間は回復しない。眠っている間（Scroll of Sleep）は回復する。
         // 以前は「1歩動こうとしたとき」（manualmove）だけ回復していたので、立ち止まっている Companion や
-        // 動かない敵（Scylla・キルケー・Ice Jerry など）は回復しなかった。Hero は Logic.tick()、ほかの者は move() から呼ぶ
+        // 動かない敵（Scylla・キルケー・Ice Jelly など）は回復しなかった。Hero は Logic.tick()、ほかの者は move() から呼ぶ
         [OptionalField] public bool asleep;     // Scroll of Sleep で眠っている（frozen が 0 になったら false に戻す）
         // 透明のクロークを着ていて、敵から見えない（MagicArmor.cs の Cloak）
         public bool isInvisible { get { return armor is Cloak && hit > 0; } }
@@ -689,7 +689,7 @@ namespace Maze
             }
         }
 
-        // 凍傷: Ice Jerry に凍らされている間（frozenBy が Ice）、毎ターン15%で HP-1。HP が0になったら倒れる。
+        // 凍傷: Ice Jelly に凍らされている間（frozenBy が Ice）、毎ターン15%で HP-1。HP が0になったら倒れる。
         // 敵・Companion は move() の凍結の処理から、Hero は Logic.tick() の凍結のループから呼ぶ
         public void applyFrostbite()
         {
@@ -719,7 +719,7 @@ namespace Maze
         public virtual System.Drawing.Color mapColor { get { return System.Drawing.Color.Red; } }
 
         // クエストで届けてほしい物（名前付きの武器の engraveName）。なければ null。
-        // Bilbo（Sting）・エルペーノール（櫂）が返し、Companion はそれを持っていれば届けに行く
+        // Silenos（Kerkis）・エルペーノール（櫂）が返し、Companion はそれを持っていれば届けに行く
         public virtual string wantedQuestItem { get { return null; } }
 
         public virtual bool avoidsAttack(Entity attacker) // 攻撃をすり抜けるか（Shade等）

@@ -53,7 +53,7 @@ namespace Maze
             else if (e is Dwarf) f = new DwarfFig();
             else if (e is DwarfSmith) f = new SmithFig();
             else if (e is Spider) f = new SpiderFig();
-            else if (e is Hobbit) f = new HobbitFig(e.name == "Bilbo");
+            else if (e is Satyr satyr) f = new SatyrFig(satyr.isQuestGiver);
             else if (e is Dragon) f = new DragonFig();
             else if (e is Siren) f = new SirenFig();
             else if (e is Laestrygonian) f = new LaestrygonianFig();
@@ -462,41 +462,40 @@ namespace Maze
         }
     }
 
-    class HobbitFig : Humanoid
+    // サテュロス: 馬の耳としっぽ、長いひげ。長老の Silenos はひげが白く、赤い葉の冠をかぶる
+    class SatyrFig : Humanoid
     {
         // 壺絵（黒像式）での見た目
-        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Curly, bigFeet = true, vest = vest == Color.FromArgb(200, 40, 40) }; } }
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Satyr, tail = true, hide = true, elder = elder }; } }
 
-        readonly Color vest;
-        public HobbitFig(bool bilbo)
+        readonly bool elder;
+        static readonly Color Hair = Color.FromArgb(120, 70, 30);
+        public SatyrFig(bool elder)
         {
+            this.elder = elder;
             height = 0.65f; color = Color.FromArgb(222, 184, 135); defaultWeapon = WeaponKind.Knife;
-            vest = bilbo ? Color.FromArgb(200, 40, 40) : Color.ForestGreen;
         }
 
         protected override void DrawTorso(Graphics g, Rig r, Anim a, Color c, float w)
         {
-            Line(g, c, w, r.hip, r.neckTop);
-            Line(g, Tone(vest, a), w * 2.3f, Mid(r.hip, r.neckTop, 0.1f), Mid(r.hip, r.neckTop, 0.9f));
+            float f = (float)Math.Sin(a.time * 3) * 2;
+            using (Pen p = new Pen(Tone(Hair, a), w * 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawBezier(p, r.hip, new PointF(r.hip.X - 9, r.hip.Y - 8), new PointF(r.hip.X - 16 + f, r.hip.Y), new PointF(r.hip.X - 13 + f, r.hip.Y + 14));
+            Line(g, c, w * 1.6f, r.hip, r.neckTop);
+            Line(g, Tone(Hair, a), w * 2.3f, r.hip, Mid(r.hip, r.neckTop, 0.25f));     // 毛皮の腰巻き
         }
 
         protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
         {
             PointF h = r.head; float R = r.headR;
+            using (Brush b = new SolidBrush(Tone(Hair, a)))
+                g.FillPolygon(b, new[] { new PointF(h.X - R * 0.9f, h.Y - R * 0.3f), new PointF(h.X - R * 0.8f, h.Y - R * 2.1f), new PointF(h.X, h.Y - R * 0.8f) });
             Circle(g, c, h, R);
-            Color hair = Tone(Color.FromArgb(120, 70, 30), a);
-            for (int i = 0; i < 5; i++)
-                Circle(g, hair, Add(h, Dir(2.0f + i * 0.55f, R * 0.95f)), R * 0.42f);
+            using (Brush b = new SolidBrush(Tone(elder ? Color.WhiteSmoke : Hair, a)))
+                g.FillPolygon(b, new[] { new PointF(h.X - R * 0.4f, h.Y + R * 0.35f), new PointF(h.X + R * 1.05f, h.Y + R * 0.35f), new PointF(h.X + R * 0.5f, h.Y + R * 2.1f) });
+            if (elder)
+                for (int i = 0; i < 5; i++) Circle(g, Tone(Color.FromArgb(200, 40, 40), a), Add(h, Dir(1.75f + i * 0.42f, R)), R * 0.26f);
             Circle(g, Tone(Color.Black, a), new PointF(h.X + R * 0.45f, h.Y - R * 0.1f), R * 0.14f);
-        }
-
-        protected override void DrawFeet(Graphics g, Rig r, Anim a, Color c, float w)
-        {
-            Color foot = Tone(Color.FromArgb(160, 110, 60), a);
-            using (Brush b = new SolidBrush(Tone(Darken(Color.FromArgb(160, 110, 60), 0.7f), a)))
-                g.FillEllipse(b, r.lFoot.X - 2, r.lFoot.Y - 3, 9, 4.5f);
-            using (Brush b = new SolidBrush(foot))
-                g.FillEllipse(b, r.rFoot.X - 2, r.rFoot.Y - 3, 9, 4.5f);
         }
     }
 

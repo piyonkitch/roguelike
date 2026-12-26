@@ -219,7 +219,7 @@ namespace Maze
         }
 
         //
-        // Ice Jerry: 後から塗る白で氷のかたまりを描き、黒い輪郭と氷の結晶のきざみ。倒れると白い破片に砕ける
+        // Ice Jelly: 後から塗る白で氷のかたまりを描き、黒い輪郭と氷の結晶のきざみ。倒れると白い破片に砕ける
         //
         internal static void Ice(SKCanvas c, Anim a)
         {
