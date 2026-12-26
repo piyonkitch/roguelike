@@ -1176,23 +1176,12 @@ namespace Maze
                     e.move(maze, entitylist, targetFor(e));
                 }
 
-                // ' ' になってしまった Entity を削る (他の Entity と重なった時にうまくいかないので)
-                for (int i = entitylist.Count - 1; i >= 0; i--)
-                {
-                    Entity eDel = entitylist[i];
-                    if (eDel.graph == ' ')
-                    {
-                        // 倒したその場で肉を食べられた太陽神の牛も、罰を数えてから消す
-                        if (eDel is HeliosCattle eaten) countCattleKill(eaten);
-                        entitylist.Remove(eDel);
-                    }
-                }
-
-                // 死体の持ち物を entitylist へ戻す
+                // 死体の持ち物を entitylist へ戻す。
+                // 倒れたターンのうちに食べられた死体（' '）の持ち物も出すため、下で ' ' を削る前に行う（後にすると持ち物ごと消えていた）
                 List<Entity> dropThings = new List<Entity>();
                 foreach (Entity e in entitylist)        // 持ち物を dropThings に列挙する
                 {
-                    if (e.graph == '%')
+                    if (e.graph == '%' || (e.graph == ' ' && e.hit <= 0))
                     {
                         foreach (Item i in e.itemlist)
                         {
@@ -1211,6 +1200,18 @@ namespace Maze
                     // 拾ったターンに倒された者の持ち物は、まだ床の一覧に残っている（倒れたとき印が元に戻るので片づけられない）。
                     // 2つ並べないよう、すでにある物は足さない
                     if (!entitylist.Contains(e)) entitylist.Add(e);
+                }
+
+                // ' ' になってしまった Entity を削る (他の Entity と重なった時にうまくいかないので)
+                for (int i = entitylist.Count - 1; i >= 0; i--)
+                {
+                    Entity eDel = entitylist[i];
+                    if (eDel.graph == ' ')
+                    {
+                        // 倒したその場で肉を食べられた太陽神の牛も、罰を数えてから消す
+                        if (eDel is HeliosCattle eaten) countCattleKill(eaten);
+                        entitylist.Remove(eDel);
+                    }
                 }
 
                 // ポセイドンの怒りの大波（6階）。Hero が渦に押し流されたら落ちて、このターンを終える
