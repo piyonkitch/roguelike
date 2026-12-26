@@ -47,6 +47,12 @@ namespace Maze
         Wave, Petrify,                                          // ポセイドンの大波、ゴルゴンの首の石化
         Thunder,                                                // ゼウスの雷（太陽神の牛を倒した罰）
         Coin, Potion, Scroll,                                   // 拾う（金貨・ポーション・巻物）
+        // 種が番号で決まる音があるので、新しい音は必ず後ろに足す
+        PickWeapon, PickArmor, PickCloth, PickGem, Eat,         // 拾う（武器・鉄の鎧・布や革の物・宝石）、食べる
+        Drink, GoodEffect, BadEffect,                           // ポーションを飲む、良い効果、悪い効果
+        DigKnock, DigBreak, Fall, Vortex, StairsDown, StairsUp, Web,   // 壁掘り、落とし穴、カリュブディス、階段、大蜘蛛の糸
+        SatyrPipe, SilenosPipe, Reward, Embed, EmbedFail, AllGems, Sage,   // 会話、お礼、祭壇、テイレシアス
+        LevelUp, HeroDead,                                      // Hero の最大 HP が増えた、Hero が倒れた
     }
 
     //
@@ -198,9 +204,68 @@ namespace Maze
                 case Sfx.Coin: return Coins(r);
                 case Sfx.Potion: return WaterSplash(r);
                 case Sfx.Scroll: return Rustle(r, 0.36f);
+                // ---- 2026-12-27 に足した音。見本を聞き比べて決めたので、種（R の番号）も変えないこと ----
+                case Sfx.PickWeapon: r = R(5000);   // 刃がすれる「シャキン」
+                    return Gain(Add(Whoosh(r, 0.16f, 2500, 6500, 0.35f), Delay(Metal(0.4f, new[] { 2350f, 3520f, 5230f }, 0.12f, 0.32f), 0.09f, 0)), 0.62f);
+                case Sfx.PickArmor: r = R(6000);    // 鎖の輪がたくさん触れ合う「ジャラッ」
+                    return Add(Chain(r, 0.75f, 46, 0.17f), Thump(0.2f, 170, 80, 0.045f, 0.35f));
+                case Sfx.PickCloth: r = R(5002);    // 布や革の「バサッ」
+                    return Add(Whoosh(r, 0.16f, 500, 1500, 0.45f), Delay(Whoosh(r, 0.17f, 1300, 450, 0.3f), 0.11f, 0));
+                case Sfx.PickGem: r = R(6002);      // 鉄琴の高い音を3つ
+                    return Bars(r, 1.3f, 0.30f, 0.16f, 0, 2637.0f, 0.085f, 3136.0f, 0.17f, 4186.0f);
+                case Sfx.Eat: return Chew(R(6005), 0.34f, 0.55f);
+                case Sfx.Drink: return Gulp(R(6020), 1.6f, 0.55f, 0.35f, 0.32f);
+                case Sfx.GoodEffect: return Lyre(R(5006), 0.42f, 0.45f, 0, 587.33f, 0.09f, 783.99f, 0.18f, 880f);
+                case Sfx.BadEffect: r = R(6008);    // 「ド→シ」と半音下がる。竪琴だけでは高さがあいまいなので、その高さの音も足す
+                    return Add(Lyre(r, 0.34f, 0.5f, 0, 261.63f, 0.19f, 246.94f), Tone(261.63f, 0.2f, 0.26f), Delay(Tone(246.94f, 0.55f, 0.30f), 0.19f, 0));
+                case Sfx.DigKnock: r = R(5008);
+                    return Gain(Add(Grit(r, 0.08f, 950, 2.2f, 0.018f, 0.7f), Thump(0.12f, 260, 150, 0.025f, 0.5f), Metal(0.1f, new[] { 1900f, 3100f }, 0.02f, 0.15f)), 0.8f);
+                case Sfx.DigBreak: return Rocks(R(5009), 0.7f, 14, 0.55f);
+                case Sfx.Fall: r = R(5011);         // 風の音のあと「ドサッ」
+                {
+                    float[] wind = Whoosh(r, 0.85f, 1500, 300, 0.45f);
+                    return Add(wind, Delay(Add(Thump(0.35f, 130, 55, 0.09f, 0.5f), NoiseBurst(r, 0.3f, 0.05f, 1100, 0.4f)), 0.78f, 0));
+                }
+                case Sfx.Vortex: return Swirl(R(5012));
+                case Sfx.Embed: r = R(5013);        // 石にはまって、澄んだ音が残る
+                {
+                    float[] stone = Add(Grit(r, 0.08f, 700, 1.5f, 0.02f, 0.6f), Thump(0.15f, 180, 100, 0.035f, 0.5f));
+                    return Add(stone, Delay(Lyre(r, 0.38f, 0.6f, 0, 440f, 0, 659.26f), 0.10f, 0), Delay(Metal(0.6f, new[] { 2637f, 5274f }, 0.2f, 0.15f), 0.12f, 0));
+                }
+                case Sfx.EmbedFail: r = R(5014);
+                {
+                    float[] first = Add(Grit(r, 0.08f, 850, 1.5f, 0.02f, 0.9f), Thump(0.15f, 150, 80, 0.04f, 0.6f));
+                    return Add(first, Delay(Gain(Add(Grit(r, 0.08f, 700, 1.5f, 0.02f, 0.9f), Thump(0.15f, 130, 75, 0.04f, 0.5f)), 0.55f), 0.13f, 0));
+                }
+                case Sfx.AllGems: r = R(5015);
+                    return Add(Lyre(r, 0.36f, 1.0f, 0, 293.66f, 0.13f, 392f, 0.26f, 440f, 0.39f, 587.33f, 0.60f, 293.66f, 0.60f, 440f, 0.60f, 587.33f, 0.62f, 783.99f, 0.64f, 1174.66f),
+                               Delay(Gain(Sparkle(r, 0.8f, 10, 3000, 6000, 0.2f), 0.5f), 0.6f, 0));
+                case Sfx.SatyrPipe: r = R(5016);    // 葦笛をひと吹き
+                    return Add(Pipe(r, 783.99f, 783.99f, 0.12f, 0.2f), Delay(Pipe(r, 880f, 1174.66f, 0.22f, 0.2f), 0.13f, 0));
+                case Sfx.SilenosPipe: r = R(5018);  // 年寄りなので、低くゆっくり
+                    return Add(Pipe(r, 587.33f, 587.33f, 0.16f, 0.27f), Delay(Pipe(r, 523.25f, 440f, 0.30f, 0.27f), 0.17f, 0));
+                case Sfx.Reward:
+                    return Add(Lyre(R(5019), 0.42f, 0.6f, 0, 392f, 0.10f, 493.88f, 0.20f, 587.33f, 0.32f, 783.99f, 0.32f, 587.33f, 0.32f, 392f), Delay(Gain(Get(Sfx.Coin), 0.7f), 0.40f, 0));
+                case Sfx.Sage: r = R(5020);         // テイレシアス。低い竪琴がゆっくり上がる
+                    return Add(Lyre(r, 0.40f, 1.3f, 0, 146.83f, 0.10f, 220f, 0.20f, 293.66f, 0.32f, 349.23f, 0.46f, 440f, 0.62f, 587.33f), Gain(Whisper(r, 1.3f), 0.25f));
+                case Sfx.StairsDown: return Steps(R(5021), true);
+                case Sfx.StairsUp: return Steps(R(5022), false);
+                case Sfx.LevelUp: return Lyre(R(5023), 0.40f, 0.6f, 0, 293.66f, 0.07f, 392f, 0.14f, 493.88f, 0.21f, 587.33f, 0.28f, 783.99f, 0.40f, 587.33f, 0.40f, 783.99f, 0.40f, 493.88f);
+                case Sfx.HeroDead: r = R(5024);     // 倒れる音のあと、竪琴がゆっくり下がる
+                {
+                    float[] drop = Add(Thump(0.5f, 120, 55, 0.12f, 0.45f), NoiseBurst(r, 0.4f, 0.06f, 900, 0.35f));
+                    return Add(drop, Delay(Lyre(r, 0.45f, 1.0f, 0, 440f, 0.22f, 349.23f, 0.44f, 293.66f, 0.72f, 146.83f, 0.72f, 174.61f, 0.72f, 220f), 0.25f, 0));
+                }
+                case Sfx.Web: r = R(5025);          // 大蜘蛛の糸「シュッ、ペタ」
+                {
+                    float[] shot = Whoosh(r, 0.13f, 1500, 6000, 0.35f);
+                    return Add(shot, Delay(Add(Grit(r, 0.12f, 2200, 1.0f, 0.03f, 0.35f), Glide(900, 350, 0.1f, 0.18f)), 0.12f, 0));
+                }
             }
             return new float[1];
         }
+
+        static Random R(int n) { return new Random(n * 7919 + 13); }
 
         static int N(float sec) { return Math.Max(1, (int)(sec * Rate)); }
 
@@ -552,6 +617,256 @@ namespace Maze
                 o[i] = 0.9f * env * grain * bp.Process((float)(r.NextDouble() * 2 - 1));
             }
             return o;
+        }
+
+        // 竪琴の弦をはじく音（Karplus-Strong）。freq Hz、ring 秒で −20dB ほどまで消える
+        static float[] Pluck(Random r, float freq, float ring, float amp, float bright = 0.5f)
+        {
+            float[] o = new float[N(ring * 1.6f)];
+            double period = Rate / (double)freq - 0.5;             // 平均を取るフィルターの遅れ 0.5 を引く
+            int n = (int)period; float frac = (float)(period - n);
+            float[] line = new float[n + 2];
+            float lp = 0;
+            for (int i = 0; i <= n; i++) { lp += bright * ((float)(r.NextDouble() * 2 - 1) - lp); line[i] = lp; }
+            float mean = 0; for (int i = 0; i <= n; i++) mean += line[i]; mean /= n + 1;
+            float peak = 0; for (int i = 0; i <= n; i++) { line[i] -= mean; peak = Math.Max(peak, Math.Abs(line[i])); }
+            float loss = (float)Math.Pow(0.1, 1 / (freq * ring));
+            float[] y = new float[o.Length];
+            for (int i = 0; i < o.Length; i++)
+            {
+                if (i <= n) y[i] = line[i] / peak;
+                else
+                {
+                    float a = y[i - n - 1 >= 0 ? i - n - 1 : 0], b = i - n >= 0 ? y[i - n] : 0, c = i - n - 2 >= 0 ? y[i - n - 2] : 0;
+                    float now = b * (1 - frac) + a * frac, before = a * (1 - frac) + c * frac;
+                    y[i] = loss * 0.5f * (now + before);
+                }
+                float t = (float)i / Rate, left = (float)(o.Length - i) / Rate;
+                o[i] = amp * y[i] * Math.Min(1, t / 0.002f) * Math.Min(1, left / 0.03f);
+            }
+            return o;
+        }
+
+        // 竪琴の節: 高さと時刻を順に
+        static float[] Lyre(Random r, float amp, float ring, params float[] atAndFreq)
+        {
+            var parts = new List<float[]>();
+            for (int i = 0; i < atAndFreq.Length; i += 2) parts.Add(Delay(Pluck(r, atAndFreq[i + 1], ring, amp), atAndFreq[i], 0));
+            return Add(parts.ToArray());
+        }
+
+        static float[] Tone(float f, float ring, float amp)
+        {
+            float[] o = new float[N(ring * 2.5f)];
+            for (int i = 0; i < o.Length; i++) { float t = (float)i / Rate; o[i] = amp * Math.Min(1, t / 0.003f) * (float)(Math.Exp(-t / (ring * 0.45f)) * (Math.Sin(2 * Math.PI * f * t) + 0.35 * Math.Sin(4 * Math.PI * f * t))); }
+            return FadeOut(o, 0.05f);
+        }
+
+        // 葦笛（パンの笛）: 息の音が混ざった丸い音。to へ向かって音程が動く
+        static float[] Pipe(Random r, float from, float to, float dur, float amp)
+        {
+            float[] o = new float[N(dur)];
+            Biquad bp = new Biquad(); bp.SetBandpass(from * 2, 1.5f);
+            double ph = 0;
+            for (int i = 0; i < o.Length; i++)
+            {
+                float t = (float)i / Rate, u = (float)i / o.Length;
+                double f = from + (to - from) * u;
+                f *= 1 + 0.008 * Math.Sin(2 * Math.PI * 5.5 * t) - 0.03 * Math.Exp(-t / 0.015);
+                ph += 2 * Math.PI * f / Rate;
+                float env = Math.Min(1, t / 0.025f) * Math.Min(1, (dur - t) / 0.05f);
+                float breath = bp.Process((float)(r.NextDouble() * 2 - 1)) * (0.25f + 0.9f * (float)Math.Exp(-t / 0.02f));
+                o[i] = amp * env * ((float)(Math.Sin(ph) + 0.12 * Math.Sin(3 * ph)) + breath);
+            }
+            return o;
+        }
+
+        // 音程が動く口笛のような音（落ちる音に使う）
+        static float[] Glide(float from, float to, float dur, float amp)
+        {
+            float[] o = new float[N(dur)];
+            double ph = 0;
+            for (int i = 0; i < o.Length; i++)
+            {
+                float u = (float)i / o.Length, t = (float)i / Rate;
+                ph += 2 * Math.PI * from * Math.Pow(to / from, u) / Rate;
+                o[i] = amp * Math.Min(1, t / 0.03f) * Math.Min(1, (dur - t) / 0.06f) * (float)Math.Sin(ph);
+            }
+            return o;
+        }
+
+        // 帯を絞った短いノイズの粒（かじる・小石・足音）
+        static float[] Grit(Random r, float dur, float freq, float q, float decay, float amp)
+        {
+            float[] o = new float[N(dur)];
+            Biquad bp = new Biquad(); bp.SetBandpass(freq, q);
+            for (int i = 0; i < o.Length; i++)
+            {
+                float t = (float)i / Rate;
+                o[i] = amp * 2.5f * Math.Min(1, t / 0.002f) * (float)Math.Exp(-t / decay) * bp.Process((float)(r.NextDouble() * 2 - 1));
+            }
+            return o;
+        }
+
+        static float[] Rocks(Random r, float dur, int count, float amp)   // がらがら
+        {
+            var parts = new List<float[]> { NoiseBurst(r, dur, dur * 0.35f, 500, amp * 0.7f) };
+            for (int i = 0; i < count; i++)
+            {
+                float u = (float)i / count, at = dur * 0.75f * u * (0.8f + 0.4f * (float)r.NextDouble());
+                parts.Add(Delay(Grit(r, 0.07f, 500 + 1500 * (float)r.NextDouble(), 2.5f, 0.014f, amp * (1 - 0.6f * u) * (0.6f + 0.6f * (float)r.NextDouble())), at, dur));
+                if (i % 3 == 0) parts.Add(Delay(Thump(0.09f, 190, 90, 0.03f, amp * 0.5f * (1 - 0.5f * u)), at, dur));
+            }
+            return Add(parts.ToArray());
+        }
+
+        static float[] Steps(Random r, bool down)
+        {
+            var parts = new List<float[]>();
+            for (int i = 0; i < 4; i++)
+            {
+                float k = down ? 1 - 0.12f * i : 0.72f + 0.12f * i, a = down ? 1 - 0.16f * i : 0.55f + 0.15f * i;
+                parts.Add(Delay(Add(Thump(0.12f, 170 * k, 85 * k, 0.03f, 0.55f * a), Grit(r, 0.07f, 1500 * k, 1.0f, 0.014f, 0.6f * a)), 0.15f * i, 0));
+            }
+            return Add(parts.ToArray());
+        }
+
+        // decay 秒で消えていく1つの高さの響き。1つずつ Sin・Exp を計算すると、鎖のように数百本重ねる音でブラウザ版が引っかかるので、
+        // 前の値を少し回して縮める計算にしている
+        static void Ringing(float[] o, int off, int len, double freq, double phase, double decay, float amp, float attack)
+        {
+            double w = 2 * Math.PI * freq / Rate, shrink = Math.Exp(-1 / (decay * Rate));
+            double c = Math.Cos(w) * shrink, q = Math.Sin(w) * shrink, x = Math.Cos(phase), y = Math.Sin(phase);
+            int rise = (int)(attack * Rate) + 1;
+            for (int i = 0; i < len; i++)
+            {
+                o[off + i] += amp * (float)y * (i < rise ? Math.Min(1f, i / (attack * Rate)) : 1f);
+                double nx = x * c - y * q;
+                y = y * c + x * q;
+                x = nx;
+            }
+        }
+
+        // 割り切れない倍音をたくさん持つ金属の打音。高い倍音ほど早く消える
+        static void Strike(float[] o, Random r, float at, float f0, float[] ratio, float ring, float amp)
+        {
+            int off = N(at);
+            for (int k = 0; k < ratio.Length; k++)
+            {
+                double f = f0 * ratio[k] * (1 + (r.NextDouble() - 0.5) * 0.02); if (f > 17000) continue;
+                double ph = r.NextDouble() * 6.28; float a = amp * (0.5f + 0.5f * (float)r.NextDouble()) / (float)Math.Pow(k + 1, 0.55), d = ring / (1 + 0.45f * k);
+                Ringing(o, off, Math.Min(o.Length - off, N(d * 6)), f, ph, d, a, 0.0006f);
+            }
+        }
+
+        static readonly float[] RingModes = { 1f, 1.59f, 2.14f, 2.65f, 3.41f, 4.2f, 5.13f };          // 鎖の小さな輪の倍音
+
+        static float[] FadeOut(float[] w, float sec) { int n = Math.Min(w.Length, N(sec)); for (int i = 0; i < n; i++) w[w.Length - 1 - i] *= (float)i / n; return w; }
+
+        // 鎖の輪がたくさん触れ合う「ジャラッ」
+        static float[] Chain(Random r, float dur, int count, float amp)
+        {
+            float[] o = new float[N(dur)];
+            for (int i = 0; i < count; i++)
+            {
+                float u = (float)i / count, at = dur * 0.62f * u * u + 0.012f * (float)r.NextDouble();     // はじめに集まり、だんだんまばら
+                Strike(o, r, at, 1300 + 2300 * (float)r.NextDouble(), RingModes, 0.03f + 0.07f * (float)r.NextDouble(), amp * (1 - 0.75f * u) * (0.4f + 0.6f * (float)r.NextDouble()));
+            }
+            Biquad bp = new Biquad(); bp.SetBandpass(5200, 0.8f);                                        // 輪どうしがこすれる音
+            for (int i = 0; i < o.Length; i++) { float t = (float)i / Rate; o[i] += amp * 0.9f * (float)Math.Exp(-t / 0.09f) * bp.Process((float)(r.NextDouble() * 2 - 1)); }
+            return FadeOut(o, 0.05f);
+        }
+
+        // 鉄琴: 板の倍音は 1 : 2.76 : 5.40。撥の当たる「コッ」をほんの少し
+        static void Bar(float[] o, Random r, float at, float f, float ring, float amp)
+        {
+            int off = N(at); float[] ra = { 1f, 2.756f, 5.404f }, am = { 1f, 0.32f, 0.14f }, de = { 1f, 0.28f, 0.1f };
+            for (int k = 0; k < 3; k++)
+            {
+                if (f * ra[k] > 19000) continue;
+                Ringing(o, off, o.Length - off, f * ra[k], 0, ring * de[k], amp * am[k], 0.0008f);
+            }
+            for (int i = 0; i < N(0.003f) && off + i < o.Length; i++) o[off + i] += amp * 0.25f * (float)(r.NextDouble() * 2 - 1);
+        }
+
+        static float[] Bars(Random r, float dur, float ring, float amp, params float[] atAndFreq)
+        {
+            float[] o = new float[N(dur)];
+            for (int i = 0; i < atAndFreq.Length; i += 2) Bar(o, r, atAndFreq[i], atAndFreq[i + 1], ring, amp);
+            return FadeOut(o, 0.15f);
+        }
+
+        // 口を閉じてかむ「モグ」。こもった音が「モ」で開きかけ、「グ」で閉じる。voice は鼻に抜ける声の量
+        static float[] Mogu(Random r, float dur, float f0, float amp, float voice)
+        {
+            float[] o = new float[N(dur)]; Biquad lo = new Biquad(), hi = new Biquad(), v = new Biquad(); double ph = 0; float grain = 1, g = 1;
+            for (int i = 0; i < o.Length; i++)
+            {
+                float t = (float)i / Rate, u = t / dur;
+                float mo = Bump(u, 0.24f, 0.24f), gu = Bump(u, 0.68f, 0.17f), env = mo + 0.8f * gu;
+                if (i % 64 == 0) { lo.SetBandpass(300 + 260 * mo + 60 * gu, 1.6f); hi.SetBandpass(620 + 500 * mo, 2.2f); v.SetBandpass(260 + 330 * mo, 2.5f); }
+                if (i % 420 == 0) grain = 0.45f + 1.1f * (float)r.NextDouble();       // かみつぶす、むらのある感じ
+                g += 0.01f * (grain - g);
+                float n = (float)(r.NextDouble() * 2 - 1);
+                ph += f0 * (1 + 0.10 * mo - 0.12 * gu) / Rate; float saw = (float)(2 * (ph - Math.Floor(ph)) - 1);
+                o[i] = amp * env * (g * (4.2f * lo.Process(n) + 1.5f * hi.Process(n)) + voice * 2.2f * v.Process(saw)) * Math.Min(1, u * 20) * Math.Min(1, (1 - u) * 12);
+            }
+            return o;
+        }
+
+        static float[] Chew(Random r, float amp, float voice)
+        {
+            var p = new List<float[]>(); float[] at = { 0, 0.27f, 0.55f, 0.84f }, k = { 1f, 0.92f, 0.96f, 0.8f };
+            for (int i = 0; i < 4; i++) { p.Add(Delay(Add(Mogu(r, 0.25f, 118 * k[i], amp * (1 - 0.1f * i), voice), Delay(Thump(0.09f, 170 * k[i], 95, 0.025f, amp * 0.35f), 0.15f, 0)), at[i], 0)); }
+            return Muffle(Add(p.ToArray()), 750, 1.7f);     // 口を閉じているので、高い音はこもって聞こえない
+        }
+
+        static float[] Muffle(float[] w, float cutoff, float gain)
+        {
+            float k = (float)(1 - Math.Exp(-2 * Math.PI * cutoff / Rate)), a = 0, b = 0, c = 0;
+            for (int i = 0; i < w.Length; i++) { a += k * (w[i] - a); b += k * (a - b); c += k * (b - c); w[i] = c * gain; }
+            return w;
+        }
+
+        // ポーションを飲む「ゴクッ」: のどが鳴る低い「ゴ」 → 少し間 → のどが閉じて跳ねる「ク」→ 小さな水の音。st は全体を何倍にのばすか
+        static float[] Gulp(Random r, float st, float amp, float throat, float water)
+        {
+            float[] o = new float[N(0.27f * st)];
+            // ゴ: 低い声の成分を「オ」の響き（450・850Hz）に通し、音程を下げる
+            Biquad f1 = new Biquad(), f2 = new Biquad(); f1.SetBandpass(430, 3f); f2.SetBandpass(830, 4f); double ph = 0, pb = 0;
+            int go = N(0.095f * st);
+            for (int i = 0; i < go; i++)
+            {
+                float t = (float)i / Rate, u = (float)i / go;
+                ph += (165 - 60 * u) / Rate; pb += 2 * Math.PI * (210 - 95 * u) / Rate;
+                float saw = (float)(2 * (ph - Math.Floor(ph)) - 1), env = Math.Min(1, t / 0.005f) * (float)Math.Pow(1 - u, 0.8);
+                o[i] += amp * env * (0.62f * (float)Math.Sin(pb) + throat * (2.4f * f1.Process(saw) + 1.2f * f2.Process(saw)));
+            }
+            // ク: 短い破裂（1100Hz 付近）と、すばやく上がって切れる音
+            Biquad bk = new Biquad(); bk.SetBandpass(1150, 2f); int at = N(0.118f * st); double pk = 0;
+            for (int i = 0; i < N(0.075f); i++)
+            {
+                float t = (float)i / Rate;
+                pk += 2 * Math.PI * (270 + 330 * (1 - Math.Exp(-t / 0.018))) / Rate;
+                o[at + i] += amp * (1.9f * (float)Math.Exp(-t / 0.007f) * bk.Process((float)(r.NextDouble() * 2 - 1))
+                           + 0.75f * Math.Min(1, t / 0.002f) * Math.Min(1, (0.075f - t) / 0.015f) * (float)(Math.Exp(-t / 0.022) * (Math.Sin(pk) + 0.3 * Math.Sin(2 * pk))));
+            }
+            if (water > 0) for (int b = 0; b < 4; b++) Bubble(o, 0.118f * st + 0.012f + 0.028f * st * b + 0.01f * (float)r.NextDouble(), (620 + 420 * (float)r.NextDouble()), water * (1 - 0.18f * b), 0.035f);
+            return o;
+        }
+
+        // カリュブディスの渦: 水が速さを増しながら回り、泡が沈んでいく
+        static float[] Swirl(Random r)
+        {
+            float[] w = Add(Whoosh(r, 1.1f, 350, 1100, 0.5f), Whoosh(r, 1.1f, 900, 300, 0.35f));
+            for (int i = 0; i < w.Length; i++)
+            {
+                float t = (float)i / Rate;
+                w[i] *= 0.6f + 0.4f * (float)Math.Sin(2 * Math.PI * (3 + 5 * t) * t);
+            }
+            float[] b = new float[N(1.2f)];
+            for (int k = 0; k < 6; k++) Bubble(b, 0.55f + 0.09f * k, 520 - 55 * k, 0.5f, 0.09f);
+            return Add(w, b);
         }
 
         // center 秒を頂点、幅 width 秒のなだらかな山

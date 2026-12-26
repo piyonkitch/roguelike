@@ -1769,6 +1769,7 @@ namespace Maze
                 { onStair = true; break; }
             }
             if (!onStair) return;
+            CombatLog.AddSound(Sfx.StairsDown);
 
             // 3階: 助け出した Satyr が近くにいれば、ここで別れてお礼をくれる
             CaptiveSatyr captive = entitylist.OfType<CaptiveSatyr>().FirstOrDefault(c => c.rescued && !c.delivered && c.hit > 0 &&
@@ -1828,6 +1829,7 @@ namespace Maze
             }
             if (!onStairUp) return;
             if (floor <= 1) return;
+            CombatLog.AddSound(Sfx.StairsUp);
 
             // 現フロアを保存
             leaveDazedCompanions();

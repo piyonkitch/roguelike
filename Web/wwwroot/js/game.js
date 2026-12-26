@@ -1,3 +1,29 @@
+// 読み込みの進み具合（「読み込み中… 45%」）。Blazor が出す数字はファイルの個数で数えるので、いちばん大きい1個を待つ間 95% ほどで止まって見える。
+// ここでは届いた量で数える。返事の写しを読んで数えるだけで、中身には触らない
+(() => {
+    const TOTAL = 10.1e6;   // 公開版の全体の量（圧縮を解いた大きさ。だいたいでよい。超えても 99% で止める）
+    const fetchFile = window.fetch;
+    let got = 0;
+    const count = async (copy, weight) => {
+        for (const reader = copy.body.getReader(); ;) {
+            const { done, value } = await reader.read(), line = document.querySelector("#app .loading");
+            if (done || !line) return;
+            got += value.length * weight;
+            line.textContent = "読み込み中… " + Math.min(99, Math.floor(got / TOTAL * 100)) + "%";
+        }
+    };
+    window.fetch = async (...args) => {
+        // 中身の照合（integrity）を付けると、全部届くまで途中の量が見えない。大きい2個だけは照合を外す
+        // （名前に中身から作った符号が入っているので、前の版と取り違えることはない）
+        if (args[1] && args[1].integrity && /\/(dotnet\.native|System\.Private\.CoreLib)\.[^/]*\.wasm/.test(String(args[0].url || args[0])))
+            args[1] = { ...args[1], integrity: "" };
+        const answer = await fetchFile.apply(window, args);
+        // フォントは圧縮があまり効かず、同じ大きさでも届くのに時間がかかるので、2倍に数える
+        try { if (answer.ok && document.querySelector("#app .loading")) count(answer.clone(), answer.url.includes("/fonts/") ? 2 : 1).catch(() => { }); } catch { }
+        return answer;
+    };
+})();
+
 // キー入力とスクロールだけを受け持つ。ゲームの処理はすべて C# 側
 window.roguelike = {
     listen(game) {

@@ -276,6 +276,7 @@ namespace Maze
                             {
                                 hitmax += rnd.Next(3) + 1;
                                 experience = 0;
+                                if (this is Hero) CombatLog.AddSound(Sfx.LevelUp);
                             }
                         }
                         return false;                   // 生物がいるところは通れない

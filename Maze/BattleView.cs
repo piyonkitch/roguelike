@@ -115,7 +115,8 @@ namespace Maze
 
         public void Play(List<CombatEvent> events)
         {
-            events = events.Where(Visible).ToList();
+            List<Sfx> only = events.Where(ev => ev.kind == CombatKind.Sound).Select(ev => ev.sound).ToList();   // 絵のない音
+            events = events.Where(ev => ev.kind != CombatKind.Sound && Visible(ev)).ToList();
             long now = clock.ElapsedMilliseconds;
             CombatEvent heroFall = events.FirstOrDefault(ev => ev.kind == CombatKind.Fall && ev.attacker == logic.hero);
             fallFloor = heroFall != null ? heroFall.floor : -1;
@@ -126,7 +127,7 @@ namespace Maze
             }
             lanes = events.Count > 0 ? Build(events) : BuildIdle();
             sceneStart = now;
-            if (events.Count > 0) SoundFx.PlayScene(CollectSounds());   // 待機画面では鳴らさない（前の音はそのまま）
+            SoundFx.PlayScene(CollectSounds(only));   // 鳴らす音がなければ何もしない（前の音はそのまま）
             if (lastFloor != logic.floor)
             {
                 // 階が変わった（階段・落下・ロード）。落下の場面のあとに階名を出す
@@ -139,7 +140,7 @@ namespace Maze
         //
         // 効果音: 表示する場面の各イベントから（音, 鳴らす時刻ms）を集める。時刻はアニメーションに合わせる
         //
-        List<KeyValuePair<Sfx, float>> CollectSounds()
+        List<KeyValuePair<Sfx, float>> CollectSounds(List<Sfx> only)
         {
             List<KeyValuePair<Sfx, float>> cues = new List<KeyValuePair<Sfx, float>>();
             foreach (Lane lane in lanes)
@@ -150,14 +151,36 @@ namespace Maze
                     switch (ev.kind)
                     {
                         case CombatKind.Pickup:
-                            // 物が手元に届く頃に鳴らす（金貨・ポーション・巻物のみ）
-                            if (ev.item is Gold) Cue(cues, Sfx.Coin, t0 + 0.55f * D);
-                            else if (ev.item is Potion) Cue(cues, Sfx.Potion, t0 + 0.55f * D);
-                            else if (ev.item is Scroll) Cue(cues, Sfx.Scroll, t0 + 0.55f * D);
+                        {
+                            // 物が手元に届く頃に鳴らす
+                            Sfx? pick = PickupSound(ev.item);
+                            if (pick.HasValue) Cue(cues, pick.Value, t0 + 0.55f * D);
                             break;
+                        }
+                        case CombatKind.Use:
+                            Cue(cues, ev.item is Scroll ? Sfx.Scroll : ev.item is LotusFruit ? Sfx.Eat : Sfx.Drink, t0 + 0.1f * D);
+                            // 効果の音は、絵に効果が出る頃（55%）に続ける。効かなかったときは鳴らさない
+                            if (!ev.success || ev.effect == UseEffect.None || ev.effect == UseEffect.Lotus) break;
+                            Cue(cues, ev.effect == UseEffect.Poison || ev.effect == UseEffect.LoseStrength || ev.effect == UseEffect.Amnesia || ev.effect == UseEffect.Sleep
+                                      ? Sfx.BadEffect : Sfx.GoodEffect, t0 + 0.58f * D);
+                            break;
+                        case CombatKind.Fall: Cue(cues, ev.charybdis ? Sfx.Vortex : Sfx.Fall, t0); break;
+                        case CombatKind.Dig: Cue(cues, ev.dig == DigStage.Knock ? Sfx.DigKnock : ev.dig == DigStage.Break ? Sfx.DigBreak : Sfx.Coin, t0 + 0.5f * D); break;
+                        case CombatKind.Talk:
+                            // 笛は Satyr だけ。ほかの者の台詞は無音
+                            if (ev.attacker is Satyr sa) Cue(cues, sa.isQuestGiver ? Sfx.SilenosPipe : Sfx.SatyrPipe, t0);
+                            break;
+                        case CombatKind.Give:
+                            // 鍛冶屋の仕事は、金属を2回打つ音。ほかはクエストのお礼
+                            if (ev.attacker is DwarfSmith) { Cue(cues, Sfx.HitPick, t0 + 0.2f * D); Cue(cues, Sfx.HitPick, t0 + 0.45f * D); }
+                            else Cue(cues, Sfx.Reward, t0 + 0.45f * D);
+                            break;
+                        case CombatKind.Embed: Cue(cues, ev.success ? Sfx.Embed : Sfx.EmbedFail, t0 + 0.5f * D); break;
+                        case CombatKind.GemsComplete: Cue(cues, Sfx.AllGems, t0 + 0.75f * D); break;     // 最後の1つをはめる音のあと
+                        case CombatKind.Meet: Cue(cues, Sfx.Sage, t0); break;
                         case CombatKind.Breath: Cue(cues, Sfx.Breath, t0 + 0.3f * D); break;
                         case CombatKind.Freeze: Cue(cues, Sfx.IceFreeze, t0 + 0.3f * D); break;
-                        case CombatKind.Web: Cue(cues, Sfx.Bite, t0 + 0.3f * D); break;
+                        case CombatKind.Web: Cue(cues, Sfx.Web, t0 + 0.3f * D); break;
                         case CombatKind.AcidSpit: Cue(cues, Sfx.AcidSpit, t0 + 0.3f * D); break;
                         case CombatKind.Rock: Cue(cues, Sfx.SwingHeavy, t0 + 0.2f * D); if (ev.damage > 0) Cue(cues, Sfx.GiantSmash, t0 + 0.55f * D); break;
                         case CombatKind.Lightning: Cue(cues, Sfx.Thunder, t0 + 0.2f * D); break;
@@ -192,7 +215,25 @@ namespace Maze
                         }
                     }
                 }
+            // 絵のない音: 階段はすぐに、最大 HP が増えた音と Hero が倒れた音は、ほかの音が鳴り終わる頃に
+            float last = cues.Count > 0 ? cues.Max(c => c.Value) + 250 : 0;
+            foreach (Sfx s in only) Cue(cues, s, s == Sfx.LevelUp ? last : 0);
+            if (logic.hero.hit <= 0) Cue(cues, Sfx.HeroDead, last);
             return cues;
+        }
+
+        // 拾った物の音（なければ null）
+        static Sfx? PickupSound(Entity e)
+        {
+            if (e is Gold) return Sfx.Coin;
+            if (e is Potion) return Sfx.Potion;
+            if (e is Scroll) return Sfx.Scroll;
+            if (e is Weapon) return Sfx.PickWeapon;
+            if (e is Armor) return e is Cloak || e.name == "Leather Armor" ? Sfx.PickCloth : Sfx.PickArmor;
+            if (e is Gem) return Sfx.PickGem;
+            if (e is InoVeil || e is MolyRoot) return Sfx.PickCloth;
+            if (e is LotusFruit || char.IsLetter(e.graphOrig) || e.graphOrig == '@') return Sfx.Eat;    // 死体は食べる
+            return null;
         }
 
         static void Cue(List<KeyValuePair<Sfx, float>> cues, Sfx s, float ms)

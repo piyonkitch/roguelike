@@ -63,6 +63,7 @@ namespace Maze
         GemsComplete, // 4つの祭壇に宝石が揃った
         Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）
         Lightning,  // 太陽神の牛を倒した者に落ちたゼウスの雷（damage はダメージ）
+        Sound,      // 絵がなく、音だけ鳴らす（階段・Hero の最大 HP が増えた）
     }
 
     // Potion・Scroll の効果（戦闘ビューの演出の種類）
@@ -85,6 +86,7 @@ namespace Maze
         public int floor;           // Fall: 落ちる前の階
         public bool charybdis;      // Fall: カリュブディスの渦か
         public DigStage dig;        // Dig の段階
+        public Sfx sound;           // Sound の音
     }
 
     //
@@ -171,6 +173,11 @@ namespace Maze
         public static void AddGemsComplete(Entity hero)
         {
             Push(new CombatEvent { attacker = hero, kind = CombatKind.GemsComplete });
+        }
+
+        public static void AddSound(Sfx sound)
+        {
+            Push(new CombatEvent { kind = CombatKind.Sound, sound = sound });
         }
 
         public static List<CombatEvent> Drain()
