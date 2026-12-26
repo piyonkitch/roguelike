@@ -46,6 +46,7 @@ namespace Maze
         const float BaseScale = 1.05f;
         const float FallMs = 300f;          // 撃破されて倒れ込む時間
         const float FallSceneMs = 700f;     // 穴に落ちる場面の長さ
+        const float BlowMs = 270f;          // Dwarf が壁をたたく間隔。「がんがんがん」で3回（音は Sfx.DigKnock が同じ間隔で3回分）
         const float TitleMs = 1600f;        // 階名タイトルを出している時間
 
         class Actor
@@ -165,7 +166,10 @@ namespace Maze
                                       ? Sfx.BadEffect : Sfx.GoodEffect, t0 + 0.58f * D);
                             break;
                         case CombatKind.Fall: Cue(cues, ev.charybdis ? Sfx.Vortex : Sfx.Fall, t0); break;
-                        case CombatKind.Dig: Cue(cues, ev.dig == DigStage.Knock ? Sfx.DigKnock : ev.dig == DigStage.Break ? Sfx.DigBreak : Sfx.Coin, t0 + 0.5f * D); break;
+                        case CombatKind.Dig:
+                            if (ev.dig == DigStage.Knock) Cue(cues, Sfx.DigKnock, t0 + 0.5f * BlowMs);      // 3回分で1つの音
+                            else Cue(cues, ev.dig == DigStage.Break ? Sfx.DigBreak : Sfx.Coin, t0 + 0.5f * D);
+                            break;
                         case CombatKind.Talk:
                             // 笛は Satyr だけ。ほかの者の台詞は無音
                             if (ev.attacker is Satyr sa) Cue(cues, sa.isQuestGiver ? Sfx.SilenosPipe : Sfx.SatyrPipe, t0);
@@ -410,14 +414,14 @@ namespace Maze
             return result;
         }
 
-        static float SoloDuration(CombatKind k)
+        static float SoloDuration(CombatEvent ev)
         {
-            switch (k)
+            switch (ev.kind)
             {
                 case CombatKind.Pickup: return 450f;
                 case CombatKind.Use: return 1000f;
                 case CombatKind.Fall: return FallSceneMs;
-                case CombatKind.Dig: return 600f;
+                case CombatKind.Dig: return ev.dig == DigStage.Knock ? 3 * BlowMs : 600f;
                 case CombatKind.Talk: return 1200f;
                 case CombatKind.Give: return 1000f;
                 case CombatKind.Embed: return 1000f;
@@ -430,7 +434,7 @@ namespace Maze
         Lane NewSoloLane(CombatEvent ev)
         {
             Lane lane = new Lane { hero = ev.attacker == logic.hero || ev.defender == logic.hero };
-            Sched s = new Sched { ev = ev, start = 0, dur = SoloDuration(ev.kind) };
+            Sched s = new Sched { ev = ev, start = 0, dur = SoloDuration(ev) };
             switch (ev.kind)
             {
                 case CombatKind.Pickup:
@@ -515,7 +519,7 @@ namespace Maze
         void AppendSolo(Lane lane, CombatEvent ev)
         {
             Sched prev = lane.evs[lane.evs.Count - 1];
-            Sched s = new Sched { ev = ev, atk = prev.atk, dur = SoloDuration(ev.kind) };
+            Sched s = new Sched { ev = ev, atk = prev.atk, dur = SoloDuration(ev) };
             if (ev.kind == CombatKind.Pickup)
             {
                 // 続けて拾う物は少しずらして置き、前の物が手元に届く頃に拾い始める
@@ -849,14 +853,16 @@ namespace Maze
                     if (s.atk == actor)
                     {
                         float w, k;
-                        AttackCurve(lt, D, out w, out k);
+                        if (ev.dig != DigStage.Knock) AttackCurve(lt, D, out w, out k);
+                        else AttackCurve(lt < 0 || lt >= D ? -1 : lt % BlowMs, BlowMs, out w, out k);     // 3回振る
                         a.windup = Math.Max(a.windup, w);
                         a.strike = Math.Max(a.strike, k);
                     }
-                    if (s.def == actor && lt >= 0.5f * D)
+                    int blows = Math.Max(0, Math.Min(3, (int)Math.Floor(lt / BlowMs + 0.5f)));             // これまでに当たった回数（Knock）
+                    if (s.def == actor && (ev.dig == DigStage.Knock ? blows > 0 : lt >= 0.5f * D))
                     {
-                        float it = lt - 0.5f * D;
-                        if (ev.dig == DigStage.Knock) a.strike = Math.Min(1f, a.strike + 0.35f);   // WallFig: ひびが増える
+                        float it = ev.dig == DigStage.Knock ? lt - (blows - 0.5f) * BlowMs : lt - 0.5f * D;
+                        if (ev.dig == DigStage.Knock) a.strike = Math.Min(1f, a.strike + 0.12f * blows);   // WallFig: ひびが増える
                         else a.fall = Math.Max(a.fall, Ease(it / (0.4f * D)));                        // WallFig: 崩れる
                         if (it < 120) m.off += (float)Math.Sin(it * 0.9f) * 2f * (1 - it / 120f);
                     }
@@ -1754,7 +1760,7 @@ namespace Maze
 
         void DrawDig(Graphics g, Lane lane, Sched s, float lt, float fs)
         {
-            float D = s.dur, S = BaseScale * lane.scale, it = lt - 0.5f * D;
+            float D = s.dur, S = BaseScale * lane.scale, it = lt - 0.5f * (s.ev.dig == DigStage.Knock ? BlowMs : D);
             if (it < 0) return;
             Actor wall = s.def;
             float face = wall.x + wall.dir * wall.fig.HalfWidth * S;     // 叩かれる面
@@ -1763,16 +1769,20 @@ namespace Maze
             switch (s.ev.dig)
             {
                 case DigStage.Knock:
-                    // 岩の破片が Dwarf の側へ飛ぶ
-                    if (it < 450)
-                        for (int i = 0; i < 6; i++)
+                    // 当たるたびに、岩の破片が Dwarf の側へ飛び、「がん」が左から順に出る
+                    for (int n = 0; n < 3; n++)
+                    {
+                        float bt = it - n * BlowMs;
+                        if (bt < 0) break;
+                        DrawRising(g, "がん", Color.FromArgb(230, 210, 170), new PointF(top.X + (n - 1) * fs * 2.7f, top.Y - 6), bt, fs - 1, 700);
+                        for (int i = n; i < 6 && bt < 450; i++)
                         {
-                            float k = it / 450f;
+                            float k = bt / 450f;
                             float vx = -(20 + i * 7) * S, vy = -(25 + (i % 3) * 12) * S;
                             PointF p = new PointF(hit.X + vx * k, hit.Y + vy * k + 60 * S * k * k);
                             using (Brush b = new SolidBrush(Va(230 * (1 - k), Vz ? VInk : Color.FromArgb(130, 120, 110)))) g.FillRectangle(b, p.X - 1.5f * S, p.Y - 1.5f * S, 3 * S, 3 * S);
                         }
-                    DrawRising(g, "がんがんがん", Color.FromArgb(230, 210, 170), new PointF(top.X, top.Y - 6), it, fs - 1, 700);
+                    }
                     break;
                 case DigStage.Break:
                     for (int i = 0; i < 7; i++)

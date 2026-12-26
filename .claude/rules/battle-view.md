@@ -25,7 +25,7 @@ paths:
   - `Pickup`（拾う・死体を食べる）: `Entity.tryMove()` の拾うループ。パーティメンバーか、見えている者のみ
   - `Use`（Potion を飲む・Scroll を読む）: `Item.use()` が `AddUse()`、各効果の関数（`Potion.useHealing` 等・`Scroll.useIdentify` 等）が `SetUseEffect(user, 効果, 効いたか)` を書き込む。**新しい Potion・Scroll を追加したら `UseEffect` と `BattleView.DrawUse()` にも演出を足すこと**
   - `Fall`（穴・カリュブディスに落ちる）: `Logic.heroFall()`・`companionFall()`・`entityFall()`。Hero が落ちた場面は落ちる前の階の背景で描く
-  - `Dig`（Dwarf の壁掘り）: `Dwarf` の「がんがんがん」・壁を砕く・金貨が出る（パーティが近いときのみ）
+  - `Dig`（Dwarf の壁掘り）: `Dwarf` の「がんがんがん」（つるはし・破片・文字・音を3回ずつ、`BlowMs` の間隔でそろえる）・壁を砕く・金貨が出る（パーティが近いときのみ）
   - `Talk`・`Give`（Satyr の昔話・Silenos の依頼と宝石の話、Kerkis を渡す、乗組員・Shade のつぶやき、キルケーの降参）: `Satyr`・`CursedSailor`・`Shade`・`Circe`。手を振る動きは Satyr だけ
   - `Embed`・`GemsComplete`（祭壇への嵌め込み、4つ揃った）: `Logic.tryEmbedGem()`・`Companion.doMove()`・`Logic.updateGemQuest()`
 - **待機画面**: パーティ、向かい側に「一番近い生き物」か「一番近い見えている穴（6階はカリュブディス）」、Hero が階段の上か隣なら背景に階段、手前の地面に見えている拾えるもの・祭壇を近い順に最大4個（名前付き）

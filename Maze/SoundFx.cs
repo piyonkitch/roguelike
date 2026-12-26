@@ -218,8 +218,13 @@ namespace Maze
                 case Sfx.GoodEffect: return Lyre(R(5006), 0.42f, 0.45f, 0, 587.33f, 0.09f, 783.99f, 0.18f, 880f);
                 case Sfx.BadEffect: r = R(6008);    // 「ド→シ」と半音下がる。竪琴だけでは高さがあいまいなので、その高さの音も足す
                     return Add(Lyre(r, 0.34f, 0.5f, 0, 261.63f, 0.19f, 246.94f), Tone(261.63f, 0.2f, 0.26f), Delay(Tone(246.94f, 0.55f, 0.30f), 0.19f, 0));
-                case Sfx.DigKnock: r = R(5008);
-                    return Gain(Add(Grit(r, 0.08f, 950, 2.2f, 0.018f, 0.7f), Thump(0.12f, 260, 150, 0.025f, 0.5f), Metal(0.1f, new[] { 1900f, 3100f }, 0.02f, 0.15f)), 0.8f);
+                case Sfx.DigKnock: r = R(5008);     // 「がんがんがん」と3回。絵のつるはしと同じ間隔（BattleView.BlowMs）。何度も鳴るので小さめ、3回目だけ少し強い
+                {
+                    float[] o = new float[1], k = { 0.6f, 0.55f, 0.75f };
+                    for (int i = 0; i < 3; i++)
+                        o = Add(o, Delay(Gain(Add(Grit(r, 0.08f, 950, 2.2f, 0.018f, 0.7f), Thump(0.12f, 260, 150, 0.025f, 0.5f), Metal(0.1f, new[] { 1900f, 3100f }, 0.02f, 0.15f)), k[i]), 0.27f * i, 0));
+                    return o;
+                }
                 case Sfx.DigBreak: return Rocks(R(5009), 0.7f, 14, 0.55f);
                 case Sfx.Fall: r = R(5011);         // 風の音のあと「ドサッ」
                 {
