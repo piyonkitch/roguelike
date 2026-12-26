@@ -33,6 +33,7 @@
                 <button @onclick="() => Choose(Dialog.Load)">ロード</button>
                 <button @onclick="ToggleSound">@(SoundFx.muted ? "音を出す" : "音を消す")</button>
                 <button @onclick="() => Choose(Dialog.NewGame)">新しく始める</button>
+                <button @onclick="() => Choose(Dialog.Licenses)">ライセンス</button>
                 @foreach (int f in Warps)   @* Debug ビルドのときだけ出る *@
                 {
                     int to = f;
@@ -76,6 +77,15 @@
                 </table>
                 <button @onclick="() => dialog = Dialog.None">閉じる</button>
             }
+            else if (dialog == Dialog.Licenses)
+            {
+                <h2>ライセンス</h2>
+                <p>このゲームと、使っている部品の著作権の表示です。</p>
+                <ul>
+                    @foreach (var l in Licenses) { <li><a href="@l.Item2" target="_blank" rel="noopener">@l.Item1</a></li> }
+                </ul>
+                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+            }
             else if (dialog == Dialog.Dead)
             {
                 <h2>やられた</h2>
@@ -109,7 +119,7 @@
 
 @code {
     struct Cell { public string kind, style, text; }
-    enum Dialog { None, Help, Dead, NewGame, Load }
+    enum Dialog { None, Help, Dead, NewGame, Load, Licenses }
 
     // 画面のキー。col は4分の1マス単位（下の段は、本物のキーボードのように少し右へずれる）。
     // alt は、長押しして上へずらすと働く大文字のキー（game.js が受け持つ）
@@ -138,6 +148,13 @@
         ("w W", "選んだ武器を構える・鎧を着る"),
         ("t T", "武器を外す・鎧を脱ぐ"),
         ("画面の w t", "長押しして上へずらすと W・T になる"),
+    };
+
+    static readonly (string, string)[] Licenses = {
+        ("黒絵の迷宮（BSD 3-Clause）", "licenses/game.txt"),
+        (".NET・Blazor（MIT）", "licenses/dotnet.txt"),
+        ("SkiaSharp・Skia（MIT・BSD ほか）", "licenses/skiasharp.txt"),
+        ("Noto Sans JP（SIL Open Font License）", "fonts/OFL.txt"),
     };
 
     Logic logic;

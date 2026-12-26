@@ -7,6 +7,7 @@ C# Windows Forms製のローグライクゲーム「黒絵の迷宮」（題名�
 ```
 roguelike/
 ├── roguelike.sln
+├── .github/workflows/      # ブラウザ版の公開（手で開始したときだけ動く）
 ├── Web/                    # ブラウザ版（Blazor WebAssembly）。Maze の .cs を共用する。.claude/rules/web.md
 └── Maze/
     ├── Program.cs          # エントリーポイント

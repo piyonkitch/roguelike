@@ -9,7 +9,7 @@ paths:
 - Blazor WebAssembly（.NET 10）。`Web/RogueLike.Web.csproj` が `Maze/*.cs` をそのままビルドに入れる（コピーしない）。外しているのは Windows の画面そのもの（Form1・Program）だけ。**ゲームの中身（Logic・Entity など）に `System.Windows.Forms` や GDI+ を使わないこと**（`System.Drawing.Color` は使える）
 - 起動: `Web` フォルダーで `dotnet run --urls http://localhost:5199`。`roguelike.sln` には入れていないので、Windows 版とは別にビルドする
 - 画面は `Game.razor`（Form1 と同じく `Logic` の `ctrl*()` を呼ぶだけ）。キーは `wwwroot/js/game.js` が受け取って `OnKey()` に渡す。操作を足す・変えるときは `Form1` と両方を直す
-- 画面の高さは地図（401px）＋余白だけに収める。右の列にステータス・メッセージ・画面のキー（QWERTY に近い並びで2段。`h j k l` は出さない。`W`・`T` は `w`・`t` を長押しして上へずらすと働く＝`game.js` の `holdKeys()`）を縦に積む。メニュー（ヘルプ・セーブ・ロード・音を消す・新しく始める・Debug のワープ）は普段は隠し、右上の ☰ で開く
+- 画面の高さは地図（401px）＋余白だけに収める。右の列にステータス・メッセージ・画面のキー（QWERTY に近い並びで2段。`h j k l` は出さない。`W`・`T` は `w`・`t` を長押しして上へずらすと働く＝`game.js` の `holdKeys()`）を縦に積む。メニュー（ヘルプ・セーブ・ロード・音を消す・新しく始める・ライセンス・Debug のワープ）は普段は隠し、右上の ☰ で開く
 - 地図のマスに何を何色で描くかは `MapCells`（両方の版で共用）、場面の記録は `CombatLog.cs`（共用）
 - やり直しはページの読み直し（Potion・Scroll のラベルなど static の値も作り直すため。Windows 版の `Application.Restart()` と同じ）
 - **セーブ・ロード**: `BinaryFormatter` はブラウザで動かないので、`ctrlSave()`・`ctrlLoad()` は呼ばず、`Logic.toSaveData()`・`restore()` と `SaveCodec.cs` を使う。置き場所は `localStorage` の `roguelike.save`（1つだけ。1行目に日時と階、2行目に中身。10〜50KB）。Windows 版のセーブとは互いに読めない
@@ -22,4 +22,7 @@ paths:
 - 戦闘ビューの文字は、一緒に配る `wwwroot/fonts/NotoSansJP-Bold-subset.ttf`（Noto Sans JP。OFL）。入っている漢字は JIS 第1水準とソースに出てくる字だけ。第2水準の漢字を新しく使ったら `tools/make-font.py` で作り直す
 - ビルドには `wasm-tools`（`dotnet workload install wasm-tools`。管理者で実行）が必要。公開用は `dotnet publish -c Release`。`ctrlDebugWarp()` は Debug にしかないので `#if DEBUG` で囲む
 - **効果音**: 波形は Windows 版と同じ `SoundFx` が作り、`Sound.cs`（`SoundPlayer` の代わり）が `game.js` の `playWav()` に渡して鳴らす。ブラウザは何か1回押すまで音を出させないので、最初に押したときに動かす（`wakeSound()`）。合成には時間がかかるので、開いて1秒後から1音ずつ先に作っておく（`WarmSound()`）。「音を消す」は `SoundFx.muted` で、`localStorage` の `roguelike.mute` に覚える
-- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（済み）・公開（GitHub Pages。まだ）
+- **公開**: GitHub Pages（`https://piyonkitch.github.io/roguelike/`）。`.github/workflows/pages.yml` が Release でビルドして置く。**プッシュでは公開されない**。GitHub の Actions の画面で「Publish browser version」→「Run workflow」を押したときだけ動く（最初の1回の前に、リポジトリの Settings → Pages → Source を「GitHub Actions」にする）
+  - `/roguelike/` の下に置かれるので、ファイルの場所は `/` から始めずに書く（`index.html` の `<base href="./">` が今いるフォルダーを基準にする）
+  - **ライセンスの表示**: `wwwroot/licenses/`（☰ の「ライセンス」から開く）。`dotnet.txt`・`skiasharp.txt` は部品に付いてくる LICENSE と THIRD-PARTY-NOTICES を写したもの。部品を足す・版を大きく上げるときは写し直す（`Game.razor` の `Licenses` にも足す）
+- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（済み）・公開の準備（済み）・公開（まだ）

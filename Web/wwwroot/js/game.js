@@ -7,7 +7,7 @@ window.roguelike = {
             // Ctrl+R などブラウザの操作はそのまま通す
             if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || !keys.has(e.key)) return;
             // 確認の窓やメニューが出ているときの Enter・Space は、選んでいるボタンを押す
-            if (e.target.closest && e.target.closest(".dialog button, .menu button") && (e.key === "Enter" || e.key === " ")) return;
+            if (e.target.closest && e.target.closest(".dialog button, .dialog a, .menu button") && (e.key === "Enter" || e.key === " ")) return;
             // 矢印でページが動いたり、Enter で最後に押したボタンがもう一度押されたりしないように止める
             e.preventDefault();
             game.invokeMethodAsync("OnKey", e.key);
