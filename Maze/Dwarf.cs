@@ -49,6 +49,9 @@ namespace Maze
         // 壁掘りカウント: キー=(x,y)、値=その壁への累計押し当て回数
         private Dictionary<string, int> digCounts = new Dictionary<string, int>();
 
+        // 攻撃してきた敵。隣にいる間はやり返す（追いかけない）
+        [OptionalField] private Entity foe;
+
         public Dwarf(MazeAlgo maze) : base(maze)
         {
             name = "Dwarf";
@@ -56,6 +59,20 @@ namespace Maze
             hit = hitmax = 5;
             strength = strengthmax = 3;
             toughness = 1;
+            // 最初からつるはしと Ring Mail を装備している（敵は装備の半分を生かすので、強さ 3＋2・固さ 1＋1）。倒されると落とす
+            Weapon pick = Weapon.CreatePickaxe(maze);
+            Armor mail = new Armor(maze, 2);
+            pick.graph = mail.graph = ' ';          // 拾われた物と同じく、床には表示しない
+            itemlist.Add(new Item(pick));
+            itemlist.Add(new Item(mail));
+            weapon = pick;
+            armor = mail;
+        }
+
+        // 攻撃されたら相手を覚える。パーティーと Satyr とは戦わない
+        public override void beat(Entity attacker)
+        {
+            if (!attacker.isPartyMember && attacker.graph != 'h') foe = attacker;
         }
 
         // 隣接する壁方向のリストを返す
@@ -87,6 +104,14 @@ namespace Maze
             // 2ターンに1回だけ行動
             skipTurn = !skipTurn;
             if (skipTurn) return;
+
+            // 攻撃してきた敵が隣にいる間は、壁をたたくのをやめてやり返す
+            if (foe != null && (foe.hit <= 0 || Math.Abs(foe.xpos - xpos) + Math.Abs(foe.ypos - ypos) != 1)) foe = null;
+            if (foe != null)
+            {
+                base.manualmove(foe.xpos < xpos ? "←" : foe.xpos > xpos ? "→" : foe.ypos < ypos ? "↑" : "↓", maze, entitylist);
+                return;
+            }
 
             // 隣接壁があればそちらを優先、なければランダム
             var wallDirs = adjacentWallDirs(maze);

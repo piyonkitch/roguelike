@@ -151,7 +151,8 @@ namespace Maze
         internal static void Weapon(SKCanvas c, Anim a, WeaponKind kind, bool kerkis, bool rust)
         {
             float len = Humanoid.WeaponLength(kind) * 1.15f;
-            WeaponAt(c, kind, P(-len * 0.45f, -3), 1.45f, 1.15f, kerkis, rust, Color.Empty, a);
+            float y = kind == WeaponKind.Pick ? -9 : -3;     // つるはしは頭が大きいので、地面にめり込まないよう少し上げる
+            WeaponAt(c, kind, P(-len * 0.45f, y), 1.45f, 1.15f, kerkis, rust, Color.Empty, a);
         }
 
         // 防具: 胸当て。種類で模様を描き分ける（人物の鎧と同じ考え方）。錆びは赤い点

@@ -287,7 +287,7 @@ namespace Maze
 
         protected override void Draw(Graphics g, Anim a)
         {
-            WeaponArt.Draw(g, kind, new PointF(-Len * 0.45f, -3), 1.45f, 1.15f, a, kerkis, rust, Color.Empty);
+            WeaponArt.Draw(g, kind, new PointF(-Len * 0.45f, kind == WeaponKind.Pick ? -9 : -3), 1.45f, 1.15f, a, kerkis, rust, Color.Empty);
         }
     }
 

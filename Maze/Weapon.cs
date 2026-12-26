@@ -92,6 +92,12 @@ namespace Maze
             }
         }
 
+        // Dwarf が持っているつるはし。床には落ちておらず、倒された Dwarf が落とす（強さは Short Sword と同じ）
+        public static Weapon CreatePickaxe(MazeAlgo maze)
+        {
+            return new Weapon(maze, 3) { name = "Pickaxe" };
+        }
+
         public override bool isWieldable()
         {
             return true;

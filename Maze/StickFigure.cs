@@ -583,6 +583,7 @@ namespace Maze
             string n = w.name;
             if (n.Contains("Dagger")) return WeaponKind.Dagger;
             if (n.Contains("Mace")) return WeaponKind.Mace;
+            if (n.Contains("Pickaxe")) return WeaponKind.Pick;
             if (n.Contains("Short Sword")) return WeaponKind.ShortSword;
             if (n.Contains("Long Sword")) return WeaponKind.LongSword;
             if (n.Contains("Vorpal")) return WeaponKind.Vorpal;
