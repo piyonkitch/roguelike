@@ -378,6 +378,7 @@
         menuOpen = false;
         SoundFx.muted = !SoundFx.muted;
         if (SoundFx.muted) Sound.Stop();
+        else SoundFx.PlayScene(new List<KeyValuePair<Sfx, float>> { new KeyValuePair<Sfx, float>(Sfx.Coin, 0) });    // 鳴るかどうかをその場で確かめられるように
         Write("mute", SoundFx.muted ? "1" : "0");
     }
 

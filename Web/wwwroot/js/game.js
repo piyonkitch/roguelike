@@ -13,19 +13,43 @@ window.roguelike = {
             game.invokeMethodAsync("OnKey", e.key);
         });
         this.holdKeys(game);
-        // 音の装置を作るのに0.2秒ほどかかるので、開いたときに作っておく。
-        // ブラウザは、キーかボタンを一度押すまで音を出させてくれないので、動かすのは最初に押したとき
-        const Audio = window.AudioContext || window.webkitAudioContext;
-        if (Audio) this.audio = new Audio();
-        for (const type of ["keydown", "pointerdown", "pointerup"]) document.addEventListener(type, () => this.wakeSound(), true);
+        // ブラウザは、キーかボタンを一度押すまで音を出させてくれないので、押すたびに wakeSound() で動かす。
+        // 音の装置を作るのに0.2秒ほどかかるので、ふつうは開いたときに作っておく。Safari（iPhone のブラウザはすべて中身が Safari）
+        // では、タップが済んだ合図（touchend・click）の中で作って動かさないと鳴らないことがあるので、最初のタップで作る
+        if (!this.safari) this.makeSound();
+        for (const type of this.safari ? ["touchend", "click", "keydown"] : ["keydown", "pointerdown", "pointerup", "click"])
+            document.addEventListener(type, () => this.wakeSound(), true);
     },
     // セーブと設定の置き場所（このブラウザの中だけ）。使えない設定のブラウザでは null・false を返す
     read(name) { try { return localStorage.getItem("roguelike." + name); } catch { return null; } },
     write(name, text) { try { localStorage.setItem("roguelike." + name, text); return true; } catch { return false; } },
 
     // 効果音
+    safari: "GestureEvent" in window,
+    makeSound() {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (Audio) this.audio = new Audio();
+    },
+    // 音が止まっていれば動かす。Safari は画面のロックなどで "interrupted" にもするので、"running" 以外はすべて動かし直す
     wakeSound() {
-        if (this.audio && this.audio.state === "suspended") this.audio.resume();
+        if (this.audio && this.audio.state === "running") { this.wokeAt = 0; return; }
+        const now = performance.now();
+        if (this.safari && (!this.audio || (this.wokeAt && now - this.wokeAt > 1000))) {
+            // 前に動かそうとしてから1秒たっても動いていなければ、作り直す
+            if (this.audio) this.audio.close().catch(() => { });
+            this.playing = null;
+            this.makeSound();
+            this.wokeAt = 0;
+        }
+        if (!this.audio) return;
+        if (!this.wokeAt) this.wokeAt = now;
+        this.audio.resume().catch(() => { });
+        if (this.safari) {      // 無音を1つ鳴らして、音を出す許しを確実にもらう
+            const none = this.audio.createBufferSource();
+            none.buffer = this.audio.createBuffer(1, 1, 22050);
+            none.connect(this.audio.destination);
+            none.start();
+        }
     },
     // C# から: WAV（16bit・モノラル）を鳴らす。前の音は止める
     playWav(wav) {

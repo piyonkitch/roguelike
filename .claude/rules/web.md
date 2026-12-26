@@ -21,9 +21,9 @@ paths:
 - `BattleScreen.cs` が1コマを画像に描き、`game.js` の `showFrame()` が canvas に出す。約33ミリ秒ごとに `startBattle()` が呼ぶ
 - 戦闘ビューの文字は、一緒に配る `wwwroot/fonts/NotoSansJP-Bold-subset.ttf`（Noto Sans JP。OFL）。入っている漢字は JIS 第1水準とソースに出てくる字だけ。第2水準の漢字を新しく使ったら `tools/make-font.py` で作り直す
 - ビルドには `wasm-tools`（`dotnet workload install wasm-tools`。管理者で実行）が必要。公開用は `dotnet publish -c Release`。`ctrlDebugWarp()` は Debug にしかないので `#if DEBUG` で囲む
-- **効果音**: 波形は Windows 版と同じ `SoundFx` が作り、`Sound.cs`（`SoundPlayer` の代わり）が `game.js` の `playWav()` に渡して鳴らす。ブラウザは何か1回押すまで音を出させないので、最初に押したときに動かす（`wakeSound()`）。合成には時間がかかるので、開いて1秒後から1音ずつ先に作っておく（`WarmSound()`）。「音を消す」は `SoundFx.muted` で、`localStorage` の `roguelike.mute` に覚える
+- **効果音**: 波形は Windows 版と同じ `SoundFx` が作り、`Sound.cs`（`SoundPlayer` の代わり）が `game.js` の `playWav()` に渡して鳴らす。ブラウザは何か1回押すまで音を出させないので、押すたびに、止まっていれば動かす（`wakeSound()`）。**Safari（iPhone のブラウザはすべて中身が Safari）** では、タップが済んだ合図（`touchend`・`click`）の中で音の装置を作って動かす。画面のロックなどで `interrupted` という状態にもなるので、`running` 以外はすべて動かし直し、だめなら作り直す。iPhone の消音モードでは鳴らないままにしている。☰ の「音を出す」は、確認用に金貨の音を1つ鳴らす。合成には時間がかかるので、開いて1秒後から1音ずつ先に作っておく（`WarmSound()`）。「音を消す」は `SoundFx.muted` で、`localStorage` の `roguelike.mute` に覚える
 - **公開**: GitHub Pages（`https://piyonkitch.github.io/roguelike/`）。`.github/workflows/pages.yml` が Release でビルドして置く。**プッシュでは公開されない**。GitHub の Actions の画面で「Publish browser version」→「Run workflow」を押したときだけ動く（最初の1回の前に、リポジトリの Settings → Pages → Source を「GitHub Actions」にする）
   - **使う .NET の版は `Web/global.json` で 10 に固定している**（`dotnet` は `Web` フォルダーの中で動かす）。GitHub のマシンには新しい版も入っていて、固定しないとそちらでビルドされ、SkiaSharp の本体が組み込まれないまま（エラーなしで）公開された。公開の手順は、組み込まれているかを調べてから公開する。.NET の版を上げるときは `global.json` と `TargetFramework` を一緒に上げる
   - `/roguelike/` の下に置かれるので、ファイルの場所は `/` から始めずに書く（`index.html` の `<base href="./">` が今いるフォルダーを基準にする）
   - **ライセンスの表示**: `wwwroot/licenses/`（☰ の「ライセンス」から開く）。`dotnet.txt`・`skiasharp.txt` は部品に付いてくる LICENSE と THIRD-PARTY-NOTICES を写したもの。部品を足す・版を大きく上げるときは写し直す（`Game.razor` の `Licenses` にも足す）
-- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（済み）・公開の準備（済み）・公開（まだ）
+- 段階: 1 地図と操作（済み）→ 2 戦闘ビュー（済み）→ 3 セーブと効果音（済み）→ 4 名前の変更（済み）・公開（済み。2026-12-26）
