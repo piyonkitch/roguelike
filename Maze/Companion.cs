@@ -199,7 +199,7 @@ namespace Maze
                 }
             if (avoidCells != null && avoidCells.Contains(xpos * Constant.NGRID + ypos))
             {
-                string outDir = stepOutOf(avoidCells, maze);
+                string outDir = stepOutOf(avoidCells, maze, entitylist);
                 if (outDir != null) { base.manualmove(outDir, maze, entitylist); autoEquip(entitylist); return; }
             }
 
@@ -210,7 +210,7 @@ namespace Maze
             int heroManhattan = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos);
             if (heroManhattan > MAX_HERO_DISTANCE)
             {
-                string routeToHero = maze.walk(xpos, ypos, target.xpos, target.ypos);
+                string routeToHero = routeToFollow(maze, entitylist, target);
                 if (routeToHero != "") base.manualmove(routeToHero.Substring(0, 1), maze, entitylist);
                 autoEquip(entitylist);
                 return;
@@ -224,7 +224,7 @@ namespace Maze
                     int distToGiver = Math.Abs(questGiver.xpos - xpos) + Math.Abs(questGiver.ypos - ypos);
                     if (distToGiver > 1)
                     {
-                        string routeToGiver = maze.walk(xpos, ypos, questGiver.xpos, questGiver.ypos);
+                        string routeToGiver = safeRoute(maze, entitylist, questGiver.xpos, questGiver.ypos, true, true);
                         if (routeToGiver != "")
                         {
                             base.manualmove(routeToGiver.Substring(0, 1), maze, entitylist);
@@ -272,7 +272,7 @@ namespace Maze
                 }
                 else
                 {
-                    string routeToAltar = maze.walk(xpos, ypos, altarTarget.xpos, altarTarget.ypos);
+                    string routeToAltar = safeRoute(maze, entitylist, altarTarget.xpos, altarTarget.ypos, true, true);
                     if (routeToAltar != "")
                     {
                         base.manualmove(routeToAltar.Substring(0, 1), maze, entitylist);
@@ -393,7 +393,7 @@ namespace Maze
             Entity nearItem = findNearestItem(entitylist, target, maze);
             if (nearItem != null)
             {
-                string itemRoute = maze.walk(xpos, ypos, nearItem.xpos, nearItem.ypos);
+                string itemRoute = safeRoute(maze, entitylist, nearItem.xpos, nearItem.ypos, true, true);
                 if (itemRoute != "")
                 {
                     base.manualmove(itemRoute.Substring(0, 1), maze, entitylist);
@@ -404,7 +404,7 @@ namespace Maze
 
             // Hero 追従（マンハッタン距離ではなく実際の経路長で判定する。
             // 壁を挟むとマンハッタン距離だけでは近く見えてしまい、動かなくなるバグを防ぐ）
-            string route = maze.walk(xpos, ypos, target.xpos, target.ypos);
+            string route = routeToFollow(maze, entitylist, target);
             if (route == "" || route.Length <= FOLLOW_DISTANCE)
             {
                 autoEquip(entitylist);
@@ -443,7 +443,12 @@ namespace Maze
                 // アイテム地点がHeroから離れすぎるなら除外
                 int heroDistAtItem = Math.Abs(e.xpos - hero.xpos) + Math.Abs(e.ypos - hero.ypos);
                 if (heroDistAtItem > MAX_ITEM_SEEK_DIST) continue;
-                if (distToItem < bestDist) { bestDist = distToItem; nearest = e; }
+                if (distToItem >= bestDist) continue;
+                // 安全に行ける道がない物はあきらめる（道の途中で止まり続け、Hero についていかなくなるため）
+                if (entitylist.Any(o => o.xpos == e.xpos && o.ypos == e.ypos && (blocksWay(o) || isOtherParty(o)))) continue;
+                if (avoidCells != null && avoidCells.Contains(e.xpos * Constant.NGRID + e.ypos) && !avoidCells.Contains(xpos * Constant.NGRID + ypos)) continue;
+                if (safeRoute(maze, entitylist, e.xpos, e.ypos, true, true) == "") continue;
+                bestDist = distToItem; nearest = e;
             }
             return nearest;
         }
@@ -580,7 +585,13 @@ namespace Maze
 
         // 敵から遠ざかり、かつHeroから離れすぎない方向を返す（なければ""）
         // 危ない範囲の中から、外へ出る一番近い道の最初の1歩（なければ null）
-        private string stepOutOf(HashSet<int> danger, MazeAlgo maze)
+        private string stepOutOf(HashSet<int> danger, MazeAlgo maze, List<Entity> entitylist)
+        {
+            // 通れない相手をよけて出る道を探し、なければ相手がどくのを待つ道を返す
+            return stepOutOf(danger, maze, blockedCells(entitylist, true, true)) ?? stepOutOf(danger, maze, new HashSet<int>());
+        }
+
+        private string stepOutOf(HashSet<int> danger, MazeAlgo maze, HashSet<int> blocked)
         {
             int N = Constant.NGRID;
             var prev = new Dictionary<int, int>();
@@ -601,11 +612,86 @@ namespace Maze
                 foreach (var d in dirs)
                 {
                     int x = p / N + d[0], y = p % N + d[1];
-                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || maze.isPit(x, y) || prev.ContainsKey(x * N + y)) continue;
+                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || maze.isPit(x, y) || prev.ContainsKey(x * N + y) || blocked.Contains(x * N + y)) continue;
                     prev[x * N + y] = p; q.Enqueue(x * N + y);
                 }
             }
             return null;
+        }
+
+        // 通れず、攻撃もしない相手か（Entity.tryMove() で Companion が立ち止まる相手と合わせること）
+        private static bool blocksWay(Entity e)
+        {
+            if (e.hit <= 0 || e.isPartyMember || e is GorgonHead) return false;     // ゴルゴンの首は下をくぐれる
+            return e is Hobbit || e is Dwarf || e is Ice || e is Spider || e.isNonHostile || e.isPeaceful;
+        }
+
+        // 自分以外のパーティーメンバー（通れない）
+        private bool isOtherParty(Entity e)
+        {
+            return e != this && e.isPartyMember && e.hit > 0 && !(e is Companion c && c.isInactive);
+        }
+
+        private HashSet<int> blockedCells(List<Entity> entitylist, bool creatures, bool party)
+        {
+            var set = new HashSet<int>();
+            foreach (Entity e in entitylist)
+                if ((creatures && blocksWay(e)) || (party && isOtherParty(e))) set.Add(e.xpos * Constant.NGRID + e.ypos);
+            return set;
+        }
+
+        // (tox, toy) までの一番短い道。大蜘蛛の危ない範囲（avoidCells）と、creatures なら攻撃しない相手、party なら仲間のいるマスをよける。
+        // 行き先のマスそのものはよけない。道がなければ ""。
+        // maze.walk() は壁しか見ないので、Companion がそれで歩くと、回り道があっても危ない範囲や相手の手前で止まり続けていた
+        private string safeRoute(MazeAlgo maze, List<Entity> entitylist, int tox, int toy, bool creatures, bool party)
+        {
+            int N = Constant.NGRID, start = xpos * N + ypos, goal = tox * N + toy;
+            if (start == goal) return "";
+            HashSet<int> blocked = blockedCells(entitylist, creatures, party);
+            if (avoidCells != null && !avoidCells.Contains(start)) blocked.UnionWith(avoidCells);   // 中にいて出られないときは、範囲の中も歩く
+            blocked.Remove(goal);
+            int[] dx = { -1, 1, 0, 0 }, dy = { 0, 0, -1, 1 };
+            const string names = "←→↑↓";
+            var from = new Dictionary<int, int>();      // マス → そこへ入った向き
+            var q = new Queue<int>();
+            from[start] = -1; q.Enqueue(start);
+            while (q.Count > 0)
+            {
+                int p = q.Dequeue();
+                if (p == goal)
+                {
+                    var route = new System.Text.StringBuilder();
+                    for (int c = goal; c != start; )
+                    {
+                        int d = from[c];
+                        route.Insert(0, names[d]);
+                        c -= dx[d] * N + dy[d];
+                    }
+                    return route.ToString();
+                }
+                for (int d = 0; d < 4; d++)
+                {
+                    int x = p / N + dx[d], y = p % N + dy[d], n = x * N + y;
+                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || blocked.Contains(n) || from.ContainsKey(n)) continue;
+                    from[n] = d; q.Enqueue(n);
+                }
+            }
+            return "";
+        }
+
+        // 仲間をよけるための回り道はこの歩数まで。仲間はすぐ動くことが多いので、それより遠回りになるなら待つ
+        private const int PARTY_DETOUR = 6;
+
+        // Hero についていく道。安全な回り道がなければ、相手がどくのを待つ道や、大蜘蛛の範囲の手前まで行く道
+        // （manualmove() が範囲の手前で止める）を返す
+        private string routeToFollow(MazeAlgo maze, List<Entity> entitylist, Entity hero)
+        {
+            string throughParty = safeRoute(maze, entitylist, hero.xpos, hero.ypos, true, false);
+            string around = safeRoute(maze, entitylist, hero.xpos, hero.ypos, true, true);
+            if (around != "" && around.Length <= throughParty.Length + PARTY_DETOUR) return around;
+            if (throughParty != "") return throughParty;
+            string wait = safeRoute(maze, entitylist, hero.xpos, hero.ypos, false, false);
+            return wait != "" ? wait : maze.walk(xpos, ypos, hero.xpos, hero.ypos);
         }
 
         private string getBestFleeMove(Entity enemy, Entity hero, MazeAlgo maze)
