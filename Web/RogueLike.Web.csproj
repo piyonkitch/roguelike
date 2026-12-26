@@ -12,6 +12,8 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- SkiaSharp の本体（libSkiaSharp.a）を必ず組み込む。組み込まれないと、ビルドは通るのに開いたところで止まる -->
+    <WasmBuildNative>true</WasmBuildNative>
     <!-- SYSLIB0011・SYSLIB0050: BinaryFormatter（Windows 版のセーブだけが使う。ブラウザ版では呼ばない） -->
     <NoWarn>$(NoWarn);SYSLIB0011;SYSLIB0050;SYSLIB0051;CS0414;CS0168;CS0219;CA1416</NoWarn>
   </PropertyGroup>
