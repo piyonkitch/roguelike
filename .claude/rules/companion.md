@@ -1,0 +1,54 @@
+---
+paths:
+  - "Maze/Companion.cs"
+  - "Maze/Hero.cs"
+---
+
+# パーティと Companion の AI
+
+### パーティ
+- Hero（赤）+ Companion 2体（青）の3人パーティ
+- Companion は `isPartyMember = true`、`isCompanion = true`
+- Hero が Companion のマスへ移動すると位置を入れ替える。Companion は自発的に入れ替えない
+- Companion の AI（`Companion.move()`）の優先順位:
+  0. **Heroから離れすぎ**（マンハッタン距離 > 8）: 他の行動をキャンセルして即座にHeroへ追従（`MAX_HERO_DISTANCE = 8`）
+  1. **クエストアイテム配達**（名前付き武器を所持）: その物を欲しがっている者（`Entity.wantedQuestItem` が engraveName と一致する者。Bilbo＝Sting、Elpenor＝櫂）がこの階にいればそちらへ移動。隣接したら待機（受け取りは受け取る側の `doMove()`）
+  2. **魔法攻撃**（HP > max/3 かつ MP > 0）: 8方向2マスに敵がいて射線上に味方がいなければ魔法を放つ
+  3. **射線確保移動**（HP > max/3 かつ MP > 0）: 隣接セルに移動すれば射線が開く場合は移動（**実際に移動できた場合のみ次の行動をスキップ**）
+  4. **近接攻撃フォールバック**（HP > max/3）: 隣接敵を装備武器で攻撃
+  5. **逃走**（HP ≤ max/3 かつ視界内に敵）: 敵から遠ざかる方向へ移動。Heroから6マス以内に留まる
+  6. **アイテム探索**: 視界内・6マス以内・Heroから8マス以内のアイテムに向かう
+  7. **Hero追従**: `maze.walk()` の実経路長が `FOLLOW_DISTANCE`（2）を超えていれば最短経路で1マス移動。壁を挟むとマンハッタン距離だけでは近く見えて動かなくなるため、経路長で判定する
+- **Companion は Hobbit を一切攻撃しない**（魔法・近接・素手すべて）。`Entity.tryMove()` 内でも `isCompanion && e is Hobbit` の場合は攻撃せず通行不可とする。魔法は経路上の誰にでも当たる（下記「Companion の魔法」）ので、Hobbit が射線上にいるときは撃たない
+- フロア移動時、CompanionはHeroの近く（距離3以内・歩行距離10ステップ以内）に再配置される
+- Companion の配置（`changePosNear`）は `maze.walk()` で到達可能性と歩行距離（`maxWalkDist=10`）を確認してから確定する。到達不能または遠すぎる位置には配置しない
+- `changePosNear` は壁に加えて穴のマスも選ばない。Logic から Companion を Hero の近くに置くときは必ず `Logic.placeCompanionNearHero()` を使う。これは「穴も生きている敵のいるマス（6階の Scylla 等）も通らずに Hero のもとへ歩いて行けるか」を `isReachableAvoidingPits(..., avoidCreatures: true)` で確かめて位置を選ぶ（`maze.walk()` は穴も敵も通れるものとして扱うため、海峡の向こう側に置かれてしまう）。6階は Companion を配置した後に海峡の壁の帯を作るため、`initEnemyAndThings()` で海峡を作った直後にも同じ条件で置き直す
+
+### Companion の魔法
+- MP初期値1、レベルアップで +1〜3 増加
+- 毎ターン20%でMP自然回復
+- 魔法を放つと MP を1消費
+- 8方向2マスに飛ぶ。壁で止まる
+- **経路上の誰にでも当たる**（Nethack と同じ。`castMagic()` は相手を選ばない）。当てられた相手は攻撃されたとみなす（`beat()`。Ice Jerry・Hobbit などが怒る）。ただし戦わない相手（`isNonHostile`＝Teiresias・降参した Circe）は当たっても HP が減らない（「びくともしない」。クエストの案内役を倒してしまわないため）
+- **撃つかどうかの判断**（`hasFriendlyFireFrom()`）: 経路上に味方（Hero・Companion）か、敵ではない相手（Hobbit・Dwarf・Ice Jerry・Teiresias・降参した Circe・怒る前のキュクロプス）がいれば撃たない
+- ランダムダメージ（1〜2）。敵・Heroどちらにも当たる
+- 魔法記号: 左右`-` 上下`|` 右上左下`/` 左上右下`\`（シアン色で1秒表示）
+
+### Companion のアイテム挙動
+- 地図の文字の色は `Entity.mapColor`（既定は赤。Companion は青）。同じ記号の者を見分けたいときに上書きする（ほかのキュクロプス＝橙、Elpenor＝青白）
+- `%`（死体）: 歩いた時に食べる（HP+1）
+- `$`（ゴールド）: 歩いた時に拾う
+- `!`（ポーション）: 拾ったターンに即使用。識別済みで有害なら drop
+- `?`（スクロール）: Hero と同じ考え方で使う（`Companion.manageScrolls()`。`autoEquip()` から毎ターン呼ぶ。1ターンに1枚）
+  - 未識別なら、視界に敵がいないときに読んで確かめる（効果が出れば識別される。`gear-and-packs.md` の「Scroll」の節）
+  - Enchant Weapon・Enchant Armor・Protect は貯めておき、`ENCHANT_FLOOR`（5）階から今の武器・鎧に使う。階は `Logic.tick()` が `Companion.currentFloor` に入れる
+  - 自分ではもう役に立たない物（`scrollUseless()`: Sleep、Identify＝Potion はすぐ飲むので識別する物がない、錆びない装備への Protect）は床に置いていく（「X は Y を置いていった」）。Hero が拾える
+- `)`（武器）・`[`（鎧）: 拾って自動装備。今より弱い or 同レベルなら drop
+- **名前付き武器（`engraveName` あり）**: 装備・dropせずクエストアイテムとして保持
+- 有害判定: Poison/LoseStrength/Amnesia Potion、Scroll of Sleep
+- **拾っても捨てるだけの物は探しに行かない**（`Companion.wouldDiscard()`）: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な Potion、`scrollUseless()` の Scroll。探しに行くと「拾う→すぐ捨てる→Hero について1歩離れる→また拾いに戻る」を繰り返してそばから離れなくなるため
+
+### 実装の注意点
+- `Companion` の `pendingMagicEffects`・`magicRnd` は `[NonSerialized]`。デシリアライズ後は `ensureTransients()` で再初期化される
+- `Companion` が `tryMove()` で Hobbit のいるマスに踏み込もうとした場合、攻撃せず通行不可とする処理を `tryMove()` 内に追加済み（`isCompanion && e is Hobbit`）。Ice Jerry と、自分からは戦わない相手（`isPeaceful`＝怒る前のほかのキュクロプス）も同じ（Hero について歩く道の上にいると、ぶつかって攻撃になり怒らせていた）
+- 射線確保移動（Companion AI）で `manualmove()` が失敗した場合（Hobbit等に阻まれた場合）は `return` せず次の行動に進む。移動成功判定は座標変化で確認する
