@@ -10,7 +10,7 @@
 @* ブラウザ版の画面。ロジックは持たず、Windows 版の Form1 と同じく Logic の ctrl*() を呼ぶだけ *@
 
 <div class="screen">
-    <div class="battle"><p>戦闘ビュー（壺絵）は<br />次の段階で入ります</p></div>
+    <canvas class="battle" id="battle" role="img" aria-label="戦闘ビュー"></canvas>
 
     <div class="map" role="img" aria-label="地図">
         @for (int y = 0; y < Constant.NGRID; y++)
@@ -124,6 +124,7 @@
     };
 
     Logic logic;
+    BattleScreen battle;
     readonly MessageLog log = new MessageLog();
     readonly Cell[,] cells = new Cell[Constant.NGRID, Constant.NGRID];
     string status = "";
@@ -139,9 +140,13 @@
         Console.SetOut(log);
         logic = new Logic();
         logic.init();
-        CombatLog.Drain();
+        battle = new BattleScreen(logic);
+        battle.Play(CombatLog.Drain());
         Show();
     }
+
+    // game.js が1秒に約30回呼ぶ
+    [JSInvokable] public void DrawBattle(double ratio) { battle.Draw(ratio); }
 
     protected override async System.Threading.Tasks.Task OnAfterRenderAsync(bool first)
     {
@@ -149,11 +154,12 @@
         {
             self = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("roguelike.listen", self);
+            await JS.InvokeVoidAsync("roguelike.startBattle", self);
         }
         await JS.InvokeVoidAsync("roguelike.scrollLog");
     }
 
-    public void Dispose() { magicTimer?.Dispose(); self?.Dispose(); }
+    public void Dispose() { magicTimer?.Dispose(); battle?.Dispose(); self?.Dispose(); }
 
     // 今の状態から、地図とステータス欄を作り直す
     void Show()
@@ -196,7 +202,7 @@
 
     void AfterAction()
     {
-        CombatLog.Drain();      // 戦闘ビューができるまでは捨てる
+        battle.Play(CombatLog.Drain());
         Show();
         if (logic.magicEffects.Count == 0) return;
         magicTimer?.Dispose();
@@ -283,7 +289,14 @@
 
     void Choose(Dialog d) { menuOpen = false; dialog = d; }
 
-    void Warp(int f) { menuOpen = false; logic.ctrlDebugWarp(f); AfterAction(); }
+    void Warp(int f)
+    {
+#if DEBUG
+        menuOpen = false;
+        logic.ctrlDebugWarp(f);
+        AfterAction();
+#endif
+    }
 
 #if DEBUG
     static readonly int[] Warps = { 5, 6, 7 };

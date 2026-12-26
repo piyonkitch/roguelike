@@ -49,6 +49,14 @@ namespace Maze
     //
     static class VaseArt
     {
+        // 絵の中の英字（巻物のラベルなど）のフォント。ブラウザには Consolas がないので、ブラウザ版は起動時に自分のフォントを入れる
+        static SKTypeface letterFace;
+        internal static SKTypeface LetterFace
+        {
+            get { return letterFace ?? (letterFace = SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold)); }
+            set { letterFace = value; }
+        }
+
         public static bool Enabled = true;      // メニューの「表示」→「壺絵（黒像式）」で切り替える
 
         public static readonly SKColor Clay = new SKColor(0xC9, 0x6E, 0x3A);     // 素焼きの地
@@ -769,7 +777,7 @@ namespace Maze
                 case VaseHead.Letter:
                     ODisc(c, Ink, Clay, h, R);
                     if (hf.entity != null)
-                        using (SKFont font = new SKFont(SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold), R * 1.5f))
+                        using (SKFont font = new SKFont(VaseArt.LetterFace, R * 1.5f))
                             c.DrawText(hf.entity.graphOrig.ToString(), h.X, h.Y + R * 0.5f, SKTextAlign.Center, font, VaseArt.Fill(White));
                     break;
                 default:

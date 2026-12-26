@@ -65,7 +65,7 @@ namespace Maze
         }
         static void Text(SKCanvas c, string s, float size, SKColor col, SKPoint p, Anim a)
         {
-            using (SKFont f = new SKFont(SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold), size))
+            using (SKFont f = new SKFont(VaseArt.LetterFace, size))
             {
                 c.Save();
                 if (a.dir < 0) { c.Translate(p.X, 0); c.Scale(-1, 1); c.Translate(-p.X, 0); }   // 左向きでも文字は読めるように

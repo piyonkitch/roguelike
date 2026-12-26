@@ -2,7 +2,7 @@
 
   <!--
     ブラウザ版（Blazor WebAssembly）。ゲームの中身は ..\Maze の .cs をそのままビルドに入れる（コピーしない）。
-    Windows の部品に頼るファイルだけを外す。Maze に新しい .cs を足せば、こちらにも自動で入る。
+    Windows の画面そのもの（Program・Form1）だけを外す。戦闘ビューが使う GDI+ は Gdi.cs が SkiaSharp で代わりをする。Maze に新しい .cs を足せば、こちらにも自動で入る。
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,6 +10,7 @@
     <AssemblyName>RogueLike.Web</AssemblyName>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- SYSLIB0011・SYSLIB0050: BinaryFormatter（Windows 版のセーブだけが使う。ブラウザ版では呼ばない） -->
     <NoWarn>$(NoWarn);SYSLIB0011;SYSLIB0050;SYSLIB0051;CS0414;CS0168;CS0219;CA1416</NoWarn>
@@ -17,10 +18,13 @@
 
   <ItemGroup>
     <Compile Include="..\Maze\*.cs" LinkBase="Game"
-             Exclude="..\Maze\Program.cs;..\Maze\Form1*.cs;..\Maze\BattleView.cs;..\Maze\StickFigure.cs;..\Maze\EnemyDesigns.cs;..\Maze\ItemDesigns.cs;..\Maze\Vase*.cs;..\Maze\SoundFx.cs" />
+             Exclude="..\Maze\Program.cs;..\Maze\Form1*.cs" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 戦闘ビューの描画。版は Maze/RogueLike.csproj と合わせる。ビルドには wasm-tools が必要 -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="4.159.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.*" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.*" PrivateAssets="all" />
   </ItemGroup>

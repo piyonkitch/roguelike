@@ -39,9 +39,11 @@ paths:
 
 ### 戦闘ビューの壺絵（黒像式）
 - 戦闘ビューの絵は2種類あり、メニューの「表示」→「壺絵（黒像式）」で切り替える（`VaseArt.Enabled`。はじめは壺絵）。設定はセーブと同じフォルダーの `roguelike_view.txt` に書く。**絵を足す・直すときは両方を直すこと**
-- 絵は SkiaSharp（NuGet）で描く。ブラウザ版（Blazor WebAssembly）でも使う予定のため。戦闘ビュー全体はまだ GDI+ で、`Figure.Render()` が `VaseArt.TryRender()` で1体ずつ画像に描いて貼る。演出（`DrawEffect()` など）は GDI+ のまま、`Vz` が true のとき壺絵の色にする
+- 絵は SkiaSharp（NuGet）で描く。戦闘ビュー全体は GDI+ で（ブラウザ版では `Web/Gdi.cs` が同じ名前で代わりをする。`web.md`）、`Figure.Render()` が `VaseArt.TryRender()` で1体ずつ画像に描いて貼る。演出（`DrawEffect()` など）は GDI+ のまま、`Vz` が true のとき壺絵の色にする
 - 色は素焼きの橙（地）・黒・赤・白・黄土だけ。細部は黒の中に地の色で線をきざむ。重なる黒い形は地の色の縁で分ける。女性の肌は白。見分けに使う色（Potion の液体・宝石・錆び・Scroll のラベル）は残す
 - **新しい人型を足したら `Humanoid.Vase`（`VaseLook`）を上書き、人型でない敵・物を足したら `HasVase` を true にして `PaintVase()` を実装すること**（なければ今までの絵で出る）。`VaseBox` からはみ出した所は切れる
+- 人物を描く画像（`Figure.vaseCache`）は、場面が変わるときに `BattleView.Play()` が `ReleaseVase()` で片づける。その場で作って描く `Figure` も、描いたら `ReleaseVase()` を呼ぶ（ブラウザ版でメモリが増え続けるため）
+- 絵の中の英字は `VaseArt.LetterFace` を使う（ブラウザには Consolas がない）
 - 背景（`VaseScenery`）は、黒い人物が埋もれないよう薄い釉の茶色で描く。2〜3段の場面では頭上の飾りを描かない。背景は画像にキャッシュし、6階の波だけ `DrawWaves()` が毎フレーム描く
 
 ### 効果音（SoundFx.cs）

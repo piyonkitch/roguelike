@@ -119,6 +119,11 @@ namespace Maze
             long now = clock.ElapsedMilliseconds;
             CombatEvent heroFall = events.FirstOrDefault(ev => ev.kind == CombatKind.Fall && ev.attacker == logic.hero);
             fallFloor = heroFall != null ? heroFall.floor : -1;
+            foreach (Lane lane in lanes)
+            {
+                foreach (Actor a in lane.actors) if (a.fig != null) a.fig.ReleaseVase();
+                foreach (Sched s in lane.evs) if (s.itemFig != null) s.itemFig.ReleaseVase();
+            }
             lanes = events.Count > 0 ? Build(events) : BuildIdle();
             sceneStart = now;
             if (events.Count > 0) SoundFx.PlayScene(CollectSounds());   // 待機画面では鳴らさない（前の音はそのまま）
@@ -1568,7 +1573,11 @@ namespace Maze
                     {
                         double th = time * 2.5 + i * Math.PI / 2;
                         PointF p = new PointF(c.X + (float)Math.Cos(th) * 26 * S, c.Y + (float)Math.Sin(th) * 8 * S);
-                        DrawFigureAt(g, new GemFig(gems[i], false), new PointF(p.X, p.Y + 8 * S), S, 1, 0, al, time);
+                        {
+                            GemFig gem = new GemFig(gems[i], false);
+                            DrawFigureAt(g, gem, new PointF(p.X, p.Y + 8 * S), S, 1, 0, al, time);
+                            gem.ReleaseVase();
+                        }
                     }
                     DrawRising(g, "伝説の宝石が揃った！", Color.Gold, new PointF(head.X, head.Y - 20 * S), lt - 0.2f * D, fs + 2, 1600);
                     break;

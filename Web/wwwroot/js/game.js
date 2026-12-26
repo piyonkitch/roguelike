@@ -48,6 +48,24 @@ window.roguelike = {
             if (performance.now() < blockUntil) { blockUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); }
         }, true);
     },
+    // 戦闘ビュー: 約33ミリ秒ごとに C# に1コマ描かせる。裏のタブでは requestAnimationFrame が止まるので描かない
+    startBattle(game) {
+        let last = 0;
+        const step = now => {
+            requestAnimationFrame(step);
+            if (now - last < 30) return;
+            last = now;
+            game.invokeMethod("DrawBattle", window.devicePixelRatio || 1);
+        };
+        requestAnimationFrame(step);
+    },
+    // C# から: 描いた画素を canvas に出す
+    showFrame(pixels, w, h) {
+        const canvas = document.getElementById("battle");
+        if (!canvas) return;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels.slice().buffer), w, h), 0, 0);
+    },
     scrollLog() {
         const log = document.getElementById("log");
         if (log) log.scrollTop = log.scrollHeight;

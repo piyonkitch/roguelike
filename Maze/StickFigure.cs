@@ -134,6 +134,13 @@ namespace Maze
         internal virtual void PaintVase(SKCanvas c, Anim a) { }
         internal virtual SKRect VaseBox { get { return new SKRect(-HalfWidth * 2.5f - 20, Top - 40, HalfWidth * 2.5f + 20, 30); } }
         internal object vaseCache;      // 壺絵を描く画像（大きさが同じあいだ使い回す）
+        // 場面が終わったら画像をすぐ片づける。GC に任せると、ブラウザ版ではなかなか片づかず、メモリが増え続ける
+        internal void ReleaseVase()
+        {
+            IDisposable d = vaseCache as IDisposable;
+            if (d != null) d.Dispose();
+            vaseCache = null;
+        }
         internal virtual bool VaseTintOnFall { get { return true; } }   // 倒れたとき地の色に沈ませるか（崩れる岩の壁は沈ませない）
 
         public void Render(Graphics g, Anim a)
