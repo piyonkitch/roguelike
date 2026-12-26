@@ -50,7 +50,7 @@ namespace Maze
         private Dictionary<string, int> digCounts = new Dictionary<string, int>();
 
         // 攻撃してきた敵。隣にいる間はやり返す（追いかけない）
-        [OptionalField] private Entity foe;
+        [OptionalField] internal Entity foe;
 
         public Dwarf(MazeAlgo maze) : base(maze)
         {

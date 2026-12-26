@@ -198,6 +198,8 @@ namespace Maze
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
                         if ((this.graph == '@' || this.graph == 'h') && e is Dwarf) return false;
+                        // 群れる敵（Orc・Kobold）は、勝てそうにない Dwarf には手を出さない
+                        if (this.isPackAnimal && e is Dwarf && !canBeat(e, entitylist)) return false;
                         // 豚化中は近接攻撃できない（通れないが攻撃もしない）
                         if (this.polymorphed > 0) return false;
                         // 魅了中は魅了元へ引き寄せられるだけで攻撃できない（通れないが攻撃もしない）
@@ -339,6 +341,7 @@ namespace Maze
         public virtual bool canEquip { get { return false; } }
 
         const int PackCallRange = 6;     // 攻撃されたとき、助けを呼べる距離
+        const int PackFightRange = 3;    // 勝てそうか考えるとき、相手からこの距離の中にいる仲間を数に入れる
         const int PackRallyTurns = 8;    // 助けに向かい続けるターン数
         const int PackGatherRange = 8;   // この距離の中にいる仲間のそばへ寄る
         const int PackKeepClose = 3;     // 仲間からこれ以上離れていたら寄る
@@ -360,10 +363,46 @@ namespace Maze
             }
         }
 
+        // 相手（Dwarf）に勝てそうか。両方の強さ・固さ・HP と、近くの仲間の数を見る。
+        // 「仲間みんなで相手を倒すまでのターン数」が「自分が倒されるまでのターン数」より短ければ勝てそう
+        bool canBeat(Entity foe, List<Entity> entitylist)
+        {
+            double damage = AverageDamage(this, foe);
+            foreach (Entity e in entitylist)
+                if (e != this && e.graph == graph && e.hit > 0 && Dist(e, foe) <= PackFightRange) damage += AverageDamage(e, foe);
+            double taken = AverageDamage(foe, this) / 2;        // Dwarf は2ターンに1回しか動かない
+            return damage > 0 && foe.hit * taken < hit * damage;
+        }
+
+        // 1回の攻撃の平均ダメージ（強さ−固さに −1〜+1 が付き、0以下は0）
+        static double AverageDamage(Entity a, Entity b)
+        {
+            int d = a.getStrength() - b.getToughness();
+            return (Math.Max(0, d - 1) + Math.Max(0, d) + Math.Max(0, d + 1)) / 3.0;
+        }
+
+        // 戦っている Dwarf が隣にいて、勝てそうになければ離れる方向（なければ ""）。Dwarf は追いかけてこない
+        string retreatStep(MazeAlgo maze, List<Entity> entitylist)
+        {
+            Entity foe = entitylist.FirstOrDefault(e => e is Dwarf d && d.hit > 0 && d.foe == this && Dist(d, this) == 1);
+            if (foe == null || canBeat(foe, entitylist)) return "";
+            for (int i = 0, k = rnd.Next(4); i < 4; i++, k = (k + 1) % 4)
+            {
+                int x = xpos + (k == 0 ? -1 : k == 1 ? 1 : 0), y = ypos + (k == 2 ? -1 : k == 3 ? 1 : 0);
+                if (x < 0 || y < 0 || x >= Constant.NGRID || y >= Constant.NGRID || maze.isWall(x, y) || maze.isPit(x, y)) continue;
+                if (entitylist.Any(e => e.xpos == x && e.ypos == y && e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@'))) continue;
+                return "←→↑↓"[k].ToString();
+            }
+            return "";
+        }
+
         // 群れる敵の次の1歩の方向（"" なら動かない）。chaseDist は Hero を追いかけ始める距離
         protected string packStep(MazeAlgo maze, List<Entity> entitylist, Entity target, int chaseDist)
         {
             string r;
+            // 0. 勝てそうにない Dwarf にやり返されていたら、離れる
+            r = retreatStep(maze, entitylist);
+            if (r != "") return r;
             // 1. 仲間を攻撃した相手へ向かう
             if (rallyTurns > 0)
             {
