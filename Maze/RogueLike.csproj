@@ -17,6 +17,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 戦闘ビューの壺絵の描画（ブラウザ版でも同じ描き方を使えるように SkiaSharp で描く） -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Deployment" />

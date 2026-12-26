@@ -65,6 +65,15 @@ namespace Maze
             Console.SetOut(new TextBoxWriter(textBoxConsole));
             logic.init();
 
+            // 表示: 戦闘ビューの絵を壺絵（黒像式）と今までの棒人間で切り替える。
+            // 選んだほうは ViewSettingsFile に書いておき、次に起動したときも同じ絵にする
+            VaseArt.Enabled = LoadVaseSetting();
+            ToolStripMenuItem viewMenu = new ToolStripMenuItem("表示");
+            ToolStripMenuItem vaseItem = new ToolStripMenuItem("壺絵（黒像式）") { CheckOnClick = true, Checked = VaseArt.Enabled };
+            vaseItem.CheckedChanged += (s, ev) => { VaseArt.Enabled = vaseItem.Checked; SaveVaseSetting(VaseArt.Enabled); battlePic.Invalidate(); };
+            viewMenu.DropDownItems.Add(vaseItem);
+            menuStrip1.Items.Add(viewMenu);
+
 #if DEBUG
             // デバッグ用: 5〜7階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
             ToolStripMenuItem debugMenu = new ToolStripMenuItem("Debug");
@@ -148,6 +157,29 @@ namespace Maze
             };
 
             show();
+        }
+
+        // 表示の設定（壺絵か棒人間か）。セーブ（roguelike.bin）と同じフォルダーに "vase=1" か "vase=0" の1行で書く
+        const string ViewSettingsFile = "roguelike_view.txt";
+
+        static bool LoadVaseSetting()
+        {
+            try
+            {
+                if (File.Exists(ViewSettingsFile))
+                    foreach (string line in File.ReadAllLines(ViewSettingsFile))
+                        if (line.Trim().StartsWith("vase=")) return line.Trim() != "vase=0";
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return true;    // 設定がなければ壺絵
+        }
+
+        static void SaveVaseSetting(bool vase)
+        {
+            try { File.WriteAllText(ViewSettingsFile, vase ? "vase=1" : "vase=0"); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         private static void SetMenuFont(ToolStripItemCollection items)

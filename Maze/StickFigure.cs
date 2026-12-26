@@ -1,4 +1,4 @@
-/*
+﻿/*
 Copyright(c) 2026, piyonkitch<kazuo.horikawa.ko@gmail.com>
 All rights reserved.
 
@@ -30,6 +30,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using SkiaSharp;
 
 namespace Maze
 {
@@ -81,6 +82,7 @@ namespace Maze
         public int dir = 1;         // 向き（+1 右向き / -1 左向き）。文字を描くときの反転補正用
         public float windup;        // 振りかぶり 0..1
         public float strike;        // 打ち込み 0..1
+        public float aimY = float.NaN;  // 打ち込む高さ（足元が0、上が負）。自分よりずっと小さい相手や、宙に浮く相手を叩くときだけ入れる
         public float recoil;        // のけぞり 0..1
         public float fall;          // 死亡の倒れ込み 0..1
         public float flash;         // 被弾の白フラッシュ 0..1
@@ -108,6 +110,7 @@ namespace Maze
         public PointF rKnee, rFoot, lKnee, lFoot;
         public float headR;         // 頭の半径
         public float weaponAngle;   // 武器の向き（真下=0 の角度）
+        public float arcEnd = 1.1f; // 剣閃の終わりの角度（低い所を叩くときは下まで振る）
         public float lean;
     }
 
@@ -120,23 +123,37 @@ namespace Maze
         public virtual float CenterY { get { return Top * 0.5f; } }     // 被弾位置の y
         public virtual float HalfWidth { get { return 18f * height; } }
         public virtual PointF Mouth { get { return new PointF(26f * height, -64f * height); } } // 飛び道具の発射点
+        // 打ち込んだとき、武器が相手に当たる所（足元中心から）。決まっていなければ x が負（人型だけが計算する）
+        public virtual PointF StrikePoint(float aimY) { return new PointF(-1, 0); }
         public virtual float MaxLunge { get { return 1000f; } }         // 踏み込みの上限（px, ローカル単位）
         protected virtual bool CustomDeath { get { return false; } }    // 死亡演出を自前で描くか
 
+        // 壺絵（VaseArt）: 人の形でない者は HasVase を true にして、PaintVase で描く（倒れる動きも自分で描く）。
+        // VaseBox は描く範囲（足元中心が原点のローカル座標。はみ出した所は切れる）
+        internal virtual bool HasVase { get { return false; } }
+        internal virtual void PaintVase(SKCanvas c, Anim a) { }
+        internal virtual SKRect VaseBox { get { return new SKRect(-HalfWidth * 2.5f - 20, Top - 40, HalfWidth * 2.5f + 20, 30); } }
+        internal object vaseCache;      // 壺絵を描く画像（大きさが同じあいだ使い回す）
+        internal virtual bool VaseTintOnFall { get { return true; } }   // 倒れたとき地の色に沈ませるか（崩れる岩の壁は沈ませない）
+
         public void Render(Graphics g, Anim a)
         {
-            GraphicsState st = g.Save();
-            if (!CustomDeath && a.fall > 0)
+            // 壺絵（黒像式）で描ける絵はそちらで描く（倒れる動きも VaseArt が描く）
+            if (!VaseArt.Enabled || !VaseArt.TryRender(this, g, a))
             {
-                // 足元を軸に後ろへ倒れる（倒れた体が元の立ち位置あたりに収まるよう前へずらす）
-                g.TranslateTransform(45f * height * a.fall, -3f * a.fall);
-                g.RotateTransform(-86f * a.fall);
+                GraphicsState st = g.Save();
+                if (!CustomDeath && a.fall > 0)
+                {
+                    // 足元を軸に後ろへ倒れる（倒れた体が元の立ち位置あたりに収まるよう前へずらす）
+                    g.TranslateTransform(45f * height * a.fall, -3f * a.fall);
+                    g.RotateTransform(-86f * a.fall);
+                }
+                Draw(g, a);
+                g.Restore(st);
             }
-            Draw(g, a);
-            g.Restore(st);
 
             if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else DrawIceBlock(g); }
-            if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - 12f), 7f, a);
+            if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - (VaseArt.Enabled ? 27f : 12f)), 7f, a);   // 壺絵は兜の飾りの分だけ上
         }
 
         protected abstract void Draw(Graphics g, Anim a);
@@ -230,7 +247,7 @@ namespace Maze
         {
             RectangleF r = new RectangleF(-HalfWidth - 4, Top - 4, (HalfWidth + 4) * 2, -Top + 6);
             using (Brush b = new SolidBrush(Color.FromArgb(50, 240, 240, 240))) g.FillEllipse(b, r);
-            using (Pen p = new Pen(Color.FromArgb(210, 245, 245, 245), 1.2f))
+            using (Pen p = new Pen(VaseArt.Enabled ? Color.FromArgb(235, VaseArt.WhiteG) : Color.FromArgb(210, 245, 245, 245), VaseArt.Enabled ? 1.5f : 1.2f))
             {
                 for (int i = 0; i < 7; i++)
                 {
@@ -245,8 +262,10 @@ namespace Maze
         protected void DrawStoneCoat(Graphics g)
         {
             RectangleF r = new RectangleF(-HalfWidth - 4, Top - 4, (HalfWidth + 4) * 2, -Top + 6);
-            using (Brush b = new SolidBrush(Color.FromArgb(165, 125, 125, 120))) g.FillEllipse(b, r);
-            using (Pen p = new Pen(Color.FromArgb(200, 70, 70, 65), 1.5f))
+            // 壺絵: 白っぽい石の膜に黒のひび
+            using (Brush b = new SolidBrush(VaseArt.Enabled ? Color.FromArgb(185, VaseArt.WhiteG) : Color.FromArgb(165, 125, 125, 120))) g.FillEllipse(b, r);
+            if (VaseArt.Enabled) using (Pen p = new Pen(VaseArt.InkG, 1.6f)) g.DrawEllipse(p, r);
+            using (Pen p = new Pen(VaseArt.Enabled ? VaseArt.InkG : Color.FromArgb(200, 70, 70, 65), 1.5f))
             {
                 float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
                 g.DrawLines(p, new[] { new PointF(cx - 6, r.Y + 6), new PointF(cx - 1, cy - 10), new PointF(cx - 8, cy), new PointF(cx - 2, cy + 14) });
@@ -257,9 +276,10 @@ namespace Maze
         protected void DrawIceBlock(Graphics g)
         {
             RectangleF r = new RectangleF(-HalfWidth - 6, Top - 6, (HalfWidth + 6) * 2, -Top + 8);
-            using (Brush b = new SolidBrush(Color.FromArgb(90, 180, 230, 255))) g.FillRectangle(b, r);
-            using (Pen p = new Pen(Color.FromArgb(200, 220, 245, 255), 2)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
-            using (Pen p = new Pen(Color.FromArgb(160, 255, 255, 255), 1.5f))
+            bool vz = VaseArt.Enabled;   // 壺絵: 半透明の白い氷に黒の縁
+            using (Brush b = new SolidBrush(vz ? Color.FromArgb(120, VaseArt.WhiteG) : Color.FromArgb(90, 180, 230, 255))) g.FillRectangle(b, r);
+            using (Pen p = new Pen(vz ? VaseArt.InkG : Color.FromArgb(200, 220, 245, 255), 2)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+            using (Pen p = new Pen(vz ? Color.FromArgb(230, VaseArt.WhiteG) : Color.FromArgb(160, 255, 255, 255), 1.5f))
             {
                 g.DrawLine(p, r.X + 5, r.Y + 8, r.X + 14, r.Y + 3);
                 g.DrawLine(p, r.Right - 12, r.Bottom - 6, r.Right - 4, r.Bottom - 14);
@@ -274,7 +294,14 @@ namespace Maze
             {
                 path.AddBezier(c.X, c.Y + s * 0.9f, c.X - s * 1.4f, c.Y, c.X - s * 0.8f, c.Y - s * 1.1f, c.X, c.Y - s * 0.4f);
                 path.AddBezier(c.X, c.Y - s * 0.4f, c.X + s * 0.8f, c.Y - s * 1.1f, c.X + s * 1.4f, c.Y, c.X, c.Y + s * 0.9f);
-                using (Brush b = new SolidBrush(Color.FromArgb((int)(230 * a.alpha), 255, 105, 180))) g.FillPath(b, path);
+                if (VaseArt.Enabled)
+                {
+                    // 壺絵: 赤いハートに黒の縁
+                    using (Pen p = new Pen(Color.FromArgb((int)(255 * a.alpha), VaseArt.InkG), 2f)) g.DrawPath(p, path);
+                    using (Brush b = new SolidBrush(Color.FromArgb((int)(240 * a.alpha), VaseArt.RedG))) g.FillPath(b, path);
+                }
+                else
+                    using (Brush b = new SolidBrush(Color.FromArgb((int)(230 * a.alpha), 255, 105, 180))) g.FillPath(b, path);
             }
         }
 
@@ -328,6 +355,14 @@ namespace Maze
         static readonly Pose Wave   = new Pose(0f, 2.75f, 0.3f, -0.2f, 0.4f, 0.2f, -0.15f, -0.2f, -0.1f, 0.6f);
         static readonly Pose Cheer  = new Pose(-0.1f, 2.9f, 0.2f, 2.7f, 0.2f, 0.3f, -0.2f, -0.3f, -0.1f, 0.6f);
 
+        // 壺絵（VaseArt）用: 見た目の指定と、骨組み・武器・浮き上がりの値を渡す口
+        internal virtual VaseLook Vase { get { return new VaseLook(); } }
+        internal Rig RigFor(Anim a) { return BuildRig(a); }
+        internal WeaponKind WeaponFor(Anim a) { return CurrentWeapon(a); }
+        internal float LiftValue { get { return lift; } set { lift = value; } }
+        internal bool HasLegs { get { return drawLegs; } }
+        internal Color StaffOrb { get { return staffOrb; } }
+
         protected WeaponKind CurrentWeapon(Anim a)
         {
             if (a.pig) return WeaponKind.None;
@@ -344,6 +379,18 @@ namespace Maze
             return w == WeaponKind.None || w == WeaponKind.Dagger || w == WeaponKind.Knife || w == WeaponKind.Claw;
         }
 
+        const float ArmLength = 17 + 15;        // 上腕＋前腕（身長 100 のとき）
+
+        // 武器の当たる所（握りから）。突く武器は先端、振る武器は先の3分の2あたり
+        static float ContactLength(WeaponKind w) { return WeaponLength(w) * (IsThrust(w) ? 0.9f : 0.65f); }
+
+        public override PointF StrikePoint(float aimY)
+        {
+            Anim a = new Anim { strike = 1, aimY = aimY };
+            Rig r = BuildRig(a);
+            return Add(r.rHand, Dir(r.weaponAngle, ContactLength(CurrentWeapon(a)) * height));
+        }
+
         protected Rig BuildRig(Anim a)
         {
             WeaponKind w = CurrentWeapon(a);
@@ -355,6 +402,21 @@ namespace Maze
             }
             else if (IsThrust(w)) { idle = ThrustIdle; wind = ThrustWindup; strike = ThrustStrike; }
             else { idle = (w == WeaponKind.Staff) ? CastIdle : SwingIdle; wind = SwingWindup; strike = SwingStrike; }
+
+            // 小さい相手には、武器の当たる所が aimY の高さに来るところまで腕を振り下ろす
+            float arcEnd = 1.1f;
+            if (!float.IsNaN(a.aimY) && !a.cast)
+            {
+                float shoulderY = -(48 * 0.93f + 30 * (float)Math.Cos(strike.lean + leanBias)) * height - lift;     // 踏み込んだときの肩の高さ
+                float len = (ArmLength + ContactLength(w)) * height;
+                float ang = (float)Math.Acos(Math.Max(-0.2f, Math.Min(0.9f, (a.aimY - shoulderY) / len)));
+                float now = strike.rUA + strike.rFA + strike.wRel;
+                if (ang < now || a.aimY < shoulderY)     // 低い相手へは下まで、肩より高い相手へは上のほうで止める
+                {
+                    strike.rUA = ang; strike.rFA = 0.05f; strike.wRel = -0.05f;
+                    arcEnd = ang;
+                }
+            }
 
             Pose p = idle;
             p.lean += (float)Math.Sin(a.time * 2.5f) * 0.025f;          // 呼吸
@@ -378,6 +440,7 @@ namespace Maze
             Rig r = new Rig();
             r.headR = 9 * H * headScale;
             r.lean = p.lean + leanBias;
+            r.arcEnd = arcEnd;
 
             PointF rk = Dir(p.rTh, th), rf = Add(rk, Dir(p.rTh + p.rSh, sh));
             PointF lk = Dir(p.lTh, th), lf = Add(lk, Dir(p.lTh + p.lSh, sh));
@@ -465,7 +528,7 @@ namespace Maze
                 PointF[] arc = new PointF[9];
                 for (int i = 0; i < arc.Length; i++)
                 {
-                    float t = Lerp(2.8f, 1.1f, i / 8f);
+                    float t = Lerp(2.8f, r.arcEnd, i / 8f);
                     arc[i] = Add(r.shoulder, Dir(t, R));
                 }
                 using (Pen p = MakePen(Color.FromArgb(Clamp(al), 255, 255, 240), 3f * wt)) g.DrawCurve(p, arc);

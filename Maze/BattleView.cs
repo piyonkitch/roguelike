@@ -1,4 +1,4 @@
-/*
+﻿/*
 Copyright(c) 2026, piyonkitch<kazuo.horikawa.ko@gmail.com>
 All rights reserved.
 
@@ -219,6 +219,7 @@ namespace Maze
             public bool frontRow;       // 手前の地面に置く（待機画面の拾えるもの・祭壇）
             public int labelRow;        // 手前の列の名前を上下にずらして重ならないようにする
             public float labelX;        // 手前の列の名前の中心（LayoutFrontLabels が決める）
+            public float nameShift;     // 足元の名前・HP バーを横にずらす量（LayoutNameLabels が決める。近くの者の名前と重ならないように）
         }
 
         class Sched
@@ -253,6 +254,7 @@ namespace Maze
         List<Lane> lanes = new List<Lane>();
         Bitmap bg;
         int bgFloor = -1, bgLaneCount = -1;
+        bool bgVase;
         int lastFloor = -1;             // 前回の場面の階（変わったら階名タイトルを出す）
         long titleStart = -100000;
         int fallFloor = -1;             // Hero が穴に落ちた場面は、落ちる前の階の背景で描く
@@ -786,10 +788,36 @@ namespace Maze
             }
         }
 
+        // 自分よりずっと小さい相手や、宙に浮いている相手（Bat）を叩くときの高さ（人型は頭から肩、それ以外は体のまん中）。
+        // ほかは NaN（いつもの振り方）
+        static float AimY(Sched s)
+        {
+            Figure d = s.def.fig;
+            if (d is BatFig && s.atk.fig.height < 1.5f) return d.CenterY;
+            if (-d.Top > 70f * s.atk.fig.height) return float.NaN;
+            return d is Humanoid ? d.Top * 0.82f : d.CenterY;
+        }
+
+        // 相手の体の中心から、武器が当たる所までの距離（人型は体が大きくても脚は細いので、幅ほどには離さない）
+        static float ContactDepth(Figure d) { return 5f + Math.Max(0, d.HalfWidth - 18f) * (d is Humanoid ? 0.1f : 0.8f); }
+
+        // 近接攻撃の光の線を出す所。人型の攻撃は武器の当たった所、それ以外は相手の体のまん中（center）
+        static PointF ImpactPoint(Sched s, Lane lane, PointF center)
+        {
+            PointF hit = s.atk.fig.StrikePoint(AimY(s));
+            if (!IsMelee(s.ev.kind) || hit.X < 0) return center;
+            float S = BaseScale * lane.scale;
+            return new PointF(s.def.x - s.atk.dir * ContactDepth(s.def.fig) * S, lane.groundY + hit.Y * S);
+        }
+
         float LungeDist(Sched s, Lane lane)
         {
             float S = BaseScale * lane.scale;
-            float gap = Math.Abs(s.def.x - s.atk.x) - (s.def.fig.HalfWidth + 22f) * S;
+            // 相手との間合い。人型は、腕と武器の長さから「武器の先のほうが相手の体に当たる」距離にする
+            // （体の大きい巨人が踏み込みすぎて、相手が棍棒の内側に入ってしまわないように）
+            float reach = s.atk.fig.StrikePoint(AimY(s)).X;
+            float stand = reach < 0 ? s.def.fig.HalfWidth + 22f : reach + ContactDepth(s.def.fig);
+            float gap = Math.Abs(s.def.x - s.atk.x) - stand * S;
             return Math.Max(0, Math.Min(gap, s.atk.fig.MaxLunge * S));
         }
 
@@ -814,6 +842,7 @@ namespace Maze
                     AttackCurve(lt, D, out w, out k);
                     a.windup = Math.Max(a.windup, w);
                     a.strike = Math.Max(a.strike, k);
+                    if (IsMelee(kind) && lt >= 0 && lt < D) a.aimY = AimY(s);
                     if (IsMelee(kind)) m.off += actor.dir * k * LungeDist(s, lane);
                     if ((kind == CombatKind.Magic || kind == CombatKind.Polymorph || kind == CombatKind.Meet) && lt >= 0 && lt < D) a.cast = true;
                 }
@@ -1010,6 +1039,7 @@ namespace Maze
             g.TranslateTransform(shake.X, shake.Y);
             foreach (Lane lane in lanes) DrawLane(g, lane, t, time);
             g.ResetTransform();
+            if (VaseArt.Enabled) g.DrawImageUnscaled(VaseArt.Gloss(pic.Width, pic.Height), 0, 0);   // 壺の丸みとつや
 
             DrawOutlined(g, "地下" + floorShown + "階  " + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
             DrawFloorTitle(g, now - titleStart);
@@ -1064,10 +1094,11 @@ namespace Maze
             // 背景（階段）
             foreach (Actor a in lane.actors.Where(x => x.backdrop)) DrawActor(g, lane, a, anims[a], motions[a], S);
 
-            // 影
+            // 影（壺絵には影を描かない）
             using (Brush b = new SolidBrush(Color.FromArgb(80, 0, 0, 0)))
                 foreach (Actor a in lane.actors)
                 {
+                    if (VaseArt.Enabled) break;
                     if (a.backdrop || motions[a].hidden || a.e == null) continue;
                     float hw = a.fig.HalfWidth * S * (1 + anims[a].fall * 0.8f) * motions[a].scale;
                     g.FillEllipse(b, a.x + offs[a] - hw, GroundOf(lane, a) - 3 * lane.scale - 1, hw * 2, 6 * lane.scale + 2);
@@ -1092,6 +1123,7 @@ namespace Maze
                 else DrawSoloEffect(g, lane, s, t, time, anims, motions);
             }
             LayoutFrontLabels(g, lane);
+            LayoutNameLabels(g, lane, offs, motions);
             foreach (Actor a in lane.actors)
                 if (!motions[a].hidden) DrawLabel(g, lane, a, t, offs[a], anims[a]);
             DrawTexts(g, lane, t);
@@ -1158,6 +1190,18 @@ namespace Maze
 
         static PointF LerpP(PointF a, PointF b, float t) { return new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t); }
 
+        // 壺絵のときの演出の色（黒・赤・白・黄土だけで描く）
+        static bool Vz { get { return VaseArt.Enabled; } }
+        static Color Va(float al, Color c) { return Color.FromArgb(Math.Max(0, Math.Min(255, (int)al)), c); }
+        static readonly Color VInk = VaseArt.InkG, VRed = VaseArt.RedG, VWhite = VaseArt.WhiteG, VClay = VaseArt.ClayG, VOchre = VaseArt.OchreG;
+
+        // 黒の縁取りをした丸（壺絵の白い点・泡など）
+        static void InkDot(Graphics g, Color fill, float al, float x, float y, float r)
+        {
+            using (Brush b = new SolidBrush(Va(al, VInk))) g.FillEllipse(b, x - r - 1.2f, y - r - 1.2f, r * 2 + 2.4f, r * 2 + 2.4f);
+            using (Brush b = new SolidBrush(Va(al, fill))) g.FillEllipse(b, x - r, y - r, r * 2, r * 2);
+        }
+
         void DrawEffect(Graphics g, Lane lane, Sched s, float t, Dictionary<Actor, float> offs)
         {
             float lt = t - s.start, D = s.dur, it = lt - 0.5f * D;
@@ -1182,28 +1226,41 @@ namespace Maze
                             if (ui < 0 || ui > 1) continue;
                             int al = 230 - i * 45;
                             float r = (5f - i * 0.8f) * S + 1;
-                            using (Brush b = new SolidBrush(Color.FromArgb(al, 120, 255, 255)))
-                                g.FillEllipse(b, from.X + dx * ui - r, from.Y + dy * ui - r, r * 2, r * 2);
+                            if (Vz) InkDot(g, i == 0 ? VWhite : VRed, al, from.X + dx * ui, from.Y + dy * ui, r);
+                            else
+                                using (Brush b = new SolidBrush(Color.FromArgb(al, 120, 255, 255)))
+                                    g.FillEllipse(b, from.X + dx * ui - r, from.Y + dy * ui - r, r * 2, r * 2);
                         }
                         if (it >= 0 && it < 0.3f * D)
                         {
                             float r = (6 + it * 0.25f) * S;
-                            using (Pen p = new Pen(Color.FromArgb((int)(220 * (1 - it / (0.3f * D))), 0, 255, 255), 2.5f))
+                            float al = 220 * (1 - it / (0.3f * D));
+                            if (Vz)
+                                using (Pen pi = new Pen(Va(al, VInk), 4.5f)) g.DrawEllipse(pi, to.X - r, to.Y - r, r * 2, r * 2);
+                            using (Pen p = new Pen(Vz ? Va(al, VWhite) : Color.FromArgb((int)al, 0, 255, 255), 2.5f))
                                 g.DrawEllipse(p, to.X - r, to.Y - r, r * 2, r * 2);
                         }
                     }
                     if (it >= 0 && it < 0.18f * D && s.ev.damage > 0)
                     {
                         bool crit = s.ev.kind == CombatKind.Crit;
+                        to = ImpactPoint(s, lane, to);
                         float k = it / (0.18f * D);
                         float r0 = 5 * S, r1 = (crit ? 26 : 16) * S * (0.5f + k);
                         Color c = crit ? Color.FromArgb((int)(255 * (1 - k)), 255, 220, 60) : Color.FromArgb((int)(255 * (1 - k)), 255, 255, 230);
+                        if (Vz) c = Va(255 * (1 - k), crit ? VRed : VWhite);
+                        // 壺絵: 黒の縁取りの上に白（クリティカルは赤の太い線に白の芯）
+                        using (Pen pi = new Pen(Va(255 * (1 - k), VInk), crit ? 5.5f : 4f))
                         using (Pen p = new Pen(c, crit ? 3f : 2f))
+                        using (Pen pw = new Pen(Va(255 * (1 - k), VWhite), 1.2f))
                             for (int i = 0; i < 8; i++)
                             {
                                 double ang = i * Math.PI / 4 + 0.3;
-                                g.DrawLine(p, to.X + (float)Math.Cos(ang) * r0, to.Y + (float)Math.Sin(ang) * r0,
-                                              to.X + (float)Math.Cos(ang) * r1, to.Y + (float)Math.Sin(ang) * r1);
+                                PointF a0 = new PointF(to.X + (float)Math.Cos(ang) * r0, to.Y + (float)Math.Sin(ang) * r0);
+                                PointF a1 = new PointF(to.X + (float)Math.Cos(ang) * r1, to.Y + (float)Math.Sin(ang) * r1);
+                                if (Vz) g.DrawLine(pi, a0, a1);
+                                g.DrawLine(p, a0, a1);
+                                if (Vz && crit) g.DrawLine(pw, a0, a1);
                             }
                     }
                     break;
@@ -1217,6 +1274,14 @@ namespace Maze
                         PointF[] hex = new PointF[6];
                         for (int i = 0; i < 6; i++) hex[i] = new PointF(c.X + (float)Math.Cos(i * Math.PI / 3) * r * 0.55f, c.Y + (float)Math.Sin(i * Math.PI / 3) * r);
                         int al = (int)(200 * (1 - k));
+                        if (Vz)
+                        {
+                            // 壺絵: 白い盾の形（黒の縁取り）
+                            using (Brush b = new SolidBrush(Va(al / 3, VWhite))) g.FillPolygon(b, hex);
+                            using (Pen p = new Pen(Va(al, VInk), 4.5f)) g.DrawPolygon(p, hex);
+                            using (Pen p = new Pen(Va(al, VWhite), 2.2f)) g.DrawPolygon(p, hex);
+                            break;
+                        }
                         using (Brush b = new SolidBrush(Color.FromArgb(al / 3, 80, 140, 255))) g.FillPolygon(b, hex);
                         using (Pen p = new Pen(Color.FromArgb(al, 140, 190, 255), 2.5f)) g.DrawPolygon(p, hex);
                     }
@@ -1235,6 +1300,14 @@ namespace Maze
                             new PointF(tip.X + dx / len * 10 * S, tip.Y + dy / len * 10 * S),
                             new PointF(tip.X - perp.X * spread, tip.Y - perp.Y * spread),
                         };
+                        if (Vz)
+                        {
+                            // 壺絵: 先が分かれた赤い炎の舌（黒の縁取り）。芯は黄土色と白
+                            FlameTongues(g, from, tip, spread, lt, VRed, fade, true);
+                            FlameTongues(g, from, LerpP(from, tip, 0.74f), spread * 0.55f, lt + 40, VOchre, fade, false);
+                            FlameTongues(g, from, LerpP(from, tip, 0.45f), spread * 0.26f, lt + 80, VWhite, fade, false);
+                            break;
+                        }
                         if (grow > 0.05f)
                             using (LinearGradientBrush b = new LinearGradientBrush(from, tip,
                                        Color.FromArgb((int)(240 * fade), 255, 240, 120), Color.FromArgb((int)(170 * fade), 255, 70, 0)))
@@ -1259,8 +1332,11 @@ namespace Maze
                         for (int k = -1; k <= 1; k += 2)
                         {
                             PointF eye = new PointF(from.X + perp.X * 4 * k * S, from.Y + perp.Y * 4 * k * S);
-                            using (Pen p = new Pen(Color.FromArgb((int)(200 * al), 190, 230, 150), 2.2f))
-                                g.DrawLine(p, eye, new PointF(eye.X + dx * u, eye.Y + dy * u));
+                            PointF end = new PointF(eye.X + dx * u, eye.Y + dy * u);
+                            if (Vz)
+                                using (Pen pi = new Pen(Va(200 * al, VInk), 4f)) g.DrawLine(pi, eye, end);
+                            using (Pen p = new Pen(Vz ? Va(220 * al, VWhite) : Color.FromArgb((int)(200 * al), 190, 230, 150), 2.2f))
+                                g.DrawLine(p, eye, end);
                         }
                     if (s.ev.damage >= 3 && it >= 0 && it < 0.6f * D)
                     {
@@ -1269,7 +1345,7 @@ namespace Maze
                         {
                             double ang = i * 0.785 + k * 2;
                             float r = (10 + 22 * k) * S, sz = 3 * S + 1;
-                            using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * (1 - k)), 150, 150, 145)))
+                            using (Brush b = new SolidBrush(Vz ? Va(230 * (1 - k), VInk) : Color.FromArgb((int)(220 * (1 - k)), 150, 150, 145)))
                                 g.FillRectangle(b, to.X + (float)Math.Cos(ang) * r - sz, to.Y + (float)Math.Sin(ang) * r - sz, sz * 2, sz * 2);
                         }
                     }
@@ -1285,8 +1361,21 @@ namespace Maze
                         float arc = (float)Math.Sin(u * Math.PI) * 50 * S;
                         float rr = 9 * S + 2;
                         PointF p = new PointF(from.X + dx * u, from.Y + dy * u - arc);
-                        using (Brush b = new SolidBrush(Color.FromArgb(235, 120, 112, 100))) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
-                        using (Pen pn = new Pen(Color.FromArgb(235, 70, 64, 58), 1.5f)) g.DrawEllipse(pn, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                        if (Vz)
+                        {
+                            // 壺絵: 黒い岩に、素焼きの色で刻んだひび
+                            using (Brush b = new SolidBrush(VInk)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                            using (Pen pn = new Pen(VClay, 1.2f))
+                            {
+                                g.DrawArc(pn, p.X - rr * 0.6f, p.Y - rr * 0.6f, rr * 1.2f, rr * 1.0f, 200, 110);
+                                g.DrawLine(pn, p.X - rr * 0.1f, p.Y + rr * 0.1f, p.X + rr * 0.5f, p.Y + rr * 0.45f);
+                            }
+                        }
+                        else
+                        {
+                            using (Brush b = new SolidBrush(Color.FromArgb(235, 120, 112, 100))) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                            using (Pen pn = new Pen(Color.FromArgb(235, 70, 64, 58), 1.5f)) g.DrawEllipse(pn, p.X - rr, p.Y - rr, rr * 2, rr * 1.7f);
+                        }
                     }
                     if (s.ev.damage > 0 && lt >= 0.55f * D && lt < 0.85f * D)
                     {
@@ -1295,7 +1384,7 @@ namespace Maze
                         {
                             double ang = -0.3 - i * 0.4;
                             float r = (6 + 26 * k) * S, sz = 2.5f * S + 1;
-                            using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * (1 - k)), 120, 112, 100)))
+                            using (Brush b = new SolidBrush(Vz ? Va(230 * (1 - k), VInk) : Color.FromArgb((int)(220 * (1 - k)), 120, 112, 100)))
                                 g.FillRectangle(b, to.X + (float)Math.Cos(ang) * r - sz, to.Y + (float)Math.Sin(ang) * r + k * 10 * S - sz, sz * 2, sz * 2);
                         }
                     }
@@ -1303,14 +1392,25 @@ namespace Maze
                 }
 
                 case CombatKind.Web:
+                    DrawWebShot(g, from, to, lt, D, S);
+                    break;
+
                 case CombatKind.AcidSpit:
                 {
-                    Color dot = s.ev.kind == CombatKind.Web ? Color.FromArgb(230, 245, 245, 245) : Color.FromArgb(220, 150, 220, 60);
+                    Color dot = Color.FromArgb(220, 150, 220, 60);
                     for (int i = 0; i < 8; i++)
                     {
                         float u = (lt - 0.25f * D) / (0.3f * D) - i * 0.06f;
                         if (u < 0 || u > 1) continue;
                         float j = (float)Math.Sin(i * 2.3f) * 5 * S;
+                        if (Vz)
+                        {
+                            // 壺絵: 酸は白いしずく（黒の縁）に赤の芯
+                            float px = from.X + dx * u + perp.X * j, py = from.Y + dy * u + perp.Y * j;
+                            InkDot(g, VWhite, 230, px, py, 2.4f);
+                            using (Brush b = new SolidBrush(VRed)) g.FillEllipse(b, px - 0.9f, py - 0.9f, 1.8f, 1.8f);
+                            continue;
+                        }
                         using (Brush b = new SolidBrush(dot))
                             g.FillEllipse(b, from.X + dx * u + perp.X * j - 2f, from.Y + dy * u + perp.Y * j - 2f, 4, 4);
                     }
@@ -1323,6 +1423,7 @@ namespace Maze
                         float u = (lt - 0.25f * D) / (0.3f * D) - i * 0.06f;
                         if (u < 0 || u > 1) continue;
                         float j = (float)Math.Sin(i * 1.7f) * 8 * S;
+                        if (Vz) { InkDot(g, VWhite, 230, from.X + dx * u + perp.X * j, from.Y + dy * u + perp.Y * j, 2.4f); continue; }
                         using (Brush b = new SolidBrush(Color.FromArgb(220, 220, 250, 255)))
                             g.FillEllipse(b, from.X + dx * u + perp.X * j - 2.5f, from.Y + dy * u + perp.Y * j - 2.5f, 5, 5);
                     }
@@ -1335,8 +1436,18 @@ namespace Maze
                             float u = (lt - 0.15f * D) / (0.4f * D) - i * 0.15f;
                             if (u < 0 || u > 1) continue;
                             float wv = (float)Math.Sin(u * 10 + i) * 10 * S;
+                            float nx = from.X + dx * u + perp.X * wv - 6, ny = from.Y + dy * u + perp.Y * wv - 10;
+                            if (Vz)
+                            {
+                                // 壺絵: 赤い音符に黒の縁
+                                using (Brush b = new SolidBrush(VInk))
+                                    for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 1; oy++)
+                                            if (ox != 0 || oy != 0) g.DrawString("♪", f, b, nx + ox, ny + oy);
+                                using (Brush b = new SolidBrush(VRed)) g.DrawString("♪", f, b, nx, ny);
+                                continue;
+                            }
                             using (Brush b = new SolidBrush(Color.FromArgb(230, 255, 130, 200)))
-                                g.DrawString("♪", f, b, from.X + dx * u + perp.X * wv - 6, from.Y + dy * u + perp.Y * wv - 10);
+                                g.DrawString("♪", f, b, nx, ny);
                         }
                     break;
 
@@ -1352,7 +1463,9 @@ namespace Maze
                             float wv = (float)Math.Sin(i * 1.2f - lt * 0.03f) * 6 * S;
                             pts[i] = new PointF(from.X + dx * u + perp.X * wv, from.Y + dy * u + perp.Y * wv);
                         }
-                        using (Pen p = new Pen(Color.FromArgb((int)(230 * fade), 220, 80, 255), 2.5f)) g.DrawCurve(p, pts);
+                        if (Vz)
+                            using (Pen pi = new Pen(Va(230 * fade, VInk), 4.5f)) g.DrawCurve(pi, pts);
+                        using (Pen p = new Pen(Vz ? Va(240 * fade, VRed) : Color.FromArgb((int)(230 * fade), 220, 80, 255), 2.5f)) g.DrawCurve(p, pts);
                     }
                     if (it >= 0 && it < 0.5f * D)
                     {
@@ -1362,11 +1475,72 @@ namespace Maze
                             float r = (8 + k * 14) * S;
                             double ang = i * Math.PI / 3 + k;
                             float cx = to.X + (float)Math.Cos(ang) * r * 0.8f, cy = to.Y + (float)Math.Sin(ang) * r * 0.8f;
+                            if (Vz) { InkDot(g, VWhite, 200 * (1 - k), cx, cy, r * 0.5f); continue; }
                             using (Brush b = new SolidBrush(Color.FromArgb((int)(180 * (1 - k)), 200, 200, 210)))
                                 g.FillEllipse(b, cx - r * 0.6f, cy - r * 0.6f, r * 1.2f, r * 1.2f);
                         }
                     }
                     break;
+            }
+        }
+
+        // 壺絵の炎: from から tip へ広がり、先が3つの舌に分かれてゆらめく
+        static void FlameTongues(Graphics g, PointF from, PointF tip, float spread, float lt, Color col, float al, bool outline)
+        {
+            float dx = tip.X - from.X, dy = tip.Y - from.Y, len = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (len < 4) return;
+            // u: 口から先へ（1で tip）、v: 横（±1 で広がりの端）
+            PointF At(float u, float v) { return new PointF(from.X + dx * u - dy / len * spread * v, from.Y + dy * u + dx / len * spread * v); }
+            float w = (float)Math.Sin(lt * 0.035f) * 0.07f, w2 = (float)Math.Sin(lt * 0.05f + 2) * 0.07f;
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddBezier(from, At(0.3f, -0.1f), At(0.55f, -0.75f + w), At(0.98f + w, -1.05f));        // 片側の縁から1つ目の舌の先
+                path.AddBezier(At(0.98f + w, -1.05f), At(0.85f, -0.75f), At(0.72f, -0.55f), At(0.74f, -0.3f));  // 切れこみ
+                path.AddBezier(At(0.74f, -0.3f), At(0.9f, -0.4f), At(1.0f, -0.1f), At(1.14f + w2, 0.05f));      // まん中の舌
+                path.AddBezier(At(1.14f + w2, 0.05f), At(0.98f, 0.2f), At(0.84f, 0.15f), At(0.72f, 0.38f));
+                path.AddBezier(At(0.72f, 0.38f), At(0.82f, 0.5f), At(0.88f, 0.8f), At(0.93f - w, 1.1f));        // 3つ目の舌
+                path.AddBezier(At(0.93f - w, 1.1f), At(0.6f, 0.95f + w2), At(0.3f, 0.2f), from);
+                path.CloseFigure();
+                if (outline)
+                    using (Pen p = new Pen(Va(240 * al, VInk), 3f) { LineJoin = LineJoin.Round }) g.DrawPath(p, path);
+                using (Brush b = new SolidBrush(Va(245 * al, col))) g.FillPath(b, path);
+            }
+        }
+
+        // 白い線（壺絵では黒の縁取りをつける）
+        static void SilkLine(Graphics g, PointF[] pts, float w, float al)
+        {
+            if (al <= 0.01f || pts.Length < 2) return;
+            if (Vz)
+                using (Pen pi = new Pen(Va(230 * al, VInk), w + 2.2f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLines(pi, pts);
+            using (Pen p = new Pen(Va(240 * al, Vz ? VWhite : Color.FromArgb(245, 245, 245)), w) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawLines(p, pts);
+        }
+
+        // 大蜘蛛の糸: 口もとから少したわんだ1本の糸が伸び、届くとぴんと張る（からまった姿は DrawWebCoat()）
+        void DrawWebShot(Graphics g, PointF from, PointF to, float lt, float D, float S)
+        {
+            float u = Clamp01((lt - 0.2f * D) / (0.3f * D));
+            if (lt < 0.2f * D) return;
+            float strandAl = 1 - Clamp01((lt - 0.9f * D) / (0.4f * D));
+            // 糸（伸びるあいだは大きくたわみ、届くとぴんと張る）
+            float sag = (14 - 9 * u) * S;
+            int n = 14;
+            var pts = new List<PointF>();
+            for (int i = 0; i <= n; i++)
+            {
+                float k = u * i / n;
+                float bow = (float)Math.Sin(Math.PI * (i / (float)n)) * sag;
+                pts.Add(new PointF(from.X + (to.X - from.X) * k, from.Y + (to.Y - from.Y) * k + bow));
+            }
+            SilkLine(g, pts.ToArray(), 1.3f, strandAl);
+            if (u < 1)
+            {
+                // 先端の糸の玉
+                PointF tip = pts[pts.Count - 1];
+                if (Vz) InkDot(g, VWhite, 240, tip.X, tip.Y, 2.6f * S + 0.8f);
+                else using (Brush b = new SolidBrush(Color.FromArgb(240, 245, 245, 245))) g.FillEllipse(b, tip.X - 3 * S, tip.Y - 3 * S, 6 * S, 6 * S);
             }
         }
 
@@ -1390,8 +1564,25 @@ namespace Maze
                 path.AddBezier(x0, gy - h * 0.25f, crest - dir * back * 0.5f, gy - h * 0.6f, crest - dir * 20 * S, gy - h * 1.05f, crest, gy - h);
                 path.AddBezier(crest, gy - h, crest + dir * 22 * S, gy - h * 0.95f, crest + dir * 10 * S, gy - h * 0.45f, x1, gy);
                 path.CloseFigure();
-                using (Brush b = new SolidBrush(Color.FromArgb((int)(170 * fade), 40, 110, 175))) g.FillPath(b, path);
-                using (Pen p = new Pen(Color.FromArgb((int)(230 * fade), 220, 240, 255), 2.5f)) g.DrawPath(p, path);
+                if (Vz)
+                {
+                    // 壺絵: 黒い波に、素焼きの色で刻んだ巻き波の線。縁は白
+                    using (Brush b = new SolidBrush(Va(225 * fade, VInk))) g.FillPath(b, path);
+                    using (Pen p = new Pen(Va(230 * fade, VClay), 1.6f))
+                        for (int i = 1; i <= 3; i++)
+                        {
+                            float cx = crest - dir * back * 0.22f * i, cy = gy - h * (0.78f - 0.17f * i);
+                            float rr = h * (0.16f - 0.025f * i);
+                            if (dir > 0) g.DrawArc(p, cx - rr, cy - rr, rr * 2, rr * 2, 150, 250);
+                            else g.DrawArc(p, cx - rr, cy - rr, rr * 2, rr * 2, 140, -250);
+                        }
+                    using (Pen p = new Pen(Va(240 * fade, VWhite), 2.5f)) g.DrawPath(p, path);
+                }
+                else
+                {
+                    using (Brush b = new SolidBrush(Color.FromArgb((int)(170 * fade), 40, 110, 175))) g.FillPath(b, path);
+                    using (Pen p = new Pen(Color.FromArgb((int)(230 * fade), 220, 240, 255), 2.5f)) g.DrawPath(p, path);
+                }
             }
             // しぶき
             Random r = new Random(7);
@@ -1401,6 +1592,7 @@ namespace Maze
                 float x = crest - dir * k * back * 0.8f + (float)Math.Sin(time * 9 + i) * 4;
                 float y = gy - h * (0.7f + 0.5f * (float)r.NextDouble()) * (1 - k * 0.6f);
                 float rr = (2 + 3 * (float)r.NextDouble()) * S + 1;
+                if (Vz) { InkDot(g, VWhite, 230 * fade, x, y, rr * 0.8f); continue; }
                 using (Brush b = new SolidBrush(Color.FromArgb((int)(220 * fade), 235, 245, 255))) g.FillEllipse(b, x - rr, y - rr, rr * 2, rr * 2);
             }
         }
@@ -1411,7 +1603,7 @@ namespace Maze
             if (lt < 0.1f * D || lt > 0.55f * D) return;
             float k = (lt - 0.1f * D) / (0.45f * D);
             int al = (int)(255 * (1 - k));
-            using (Brush b = new SolidBrush(Color.FromArgb((int)(120 * (1 - k)), 255, 255, 235)))
+            using (Brush b = new SolidBrush(Vz ? Va(90 * (1 - k), VWhite) : Color.FromArgb((int)(120 * (1 - k)), 255, 255, 235)))
                 g.FillRectangle(b, 0, 0, pic.Width, lane.groundY);
             Random r = new Random(11);
             var pts = new List<PointF>();
@@ -1423,8 +1615,9 @@ namespace Maze
                 x = head.X + ((float)r.NextDouble() - 0.5f) * 36 * S * (1 - y / Math.Max(1, head.Y));
                 pts.Add(new PointF(x, y));
             }
-            using (Pen glow = new Pen(Color.FromArgb(al / 2, 255, 240, 120), 7f))
-            using (Pen core = new Pen(Color.FromArgb(al, 255, 255, 230), 2.5f))
+            // 壺絵: 黒の縁取りの白い稲妻（光のにじみは描かない）
+            using (Pen glow = new Pen(Vz ? Va(al, VInk) : Color.FromArgb(al / 2, 255, 240, 120), Vz ? 5.5f : 7f))
+            using (Pen core = new Pen(Vz ? Va(al, VWhite) : Color.FromArgb(al, 255, 255, 230), 2.5f))
             {
                 g.DrawLines(glow, pts.ToArray());
                 g.DrawLines(core, pts.ToArray());
@@ -1465,7 +1658,7 @@ namespace Maze
                     {
                         float k = (lt - 0.7f * D) / 400f;
                         float r = (10 + 30 * k) * S;
-                        using (Pen p = new Pen(Color.FromArgb((int)(220 * (1 - k)), 230, 245, 255), 2))
+                        using (Pen p = new Pen(Vz ? Va(230 * (1 - k), VWhite) : Color.FromArgb((int)(220 * (1 - k)), 230, 245, 255), 2))
                             g.DrawEllipse(p, pit.X - r, pit.Y - r * 0.25f, r * 2, r * 0.5f);
                     }
                     break;
@@ -1510,7 +1703,7 @@ namespace Maze
                             float ui = Clamp01(u * 1.3f - i * 0.15f);
                             PointF p = LerpP(rhand, hand, ui);
                             p.Y -= (float)Math.Sin(ui * Math.PI) * (20 + i * 6) * S;
-                            using (Brush b = new SolidBrush(Color.Gold)) g.FillEllipse(b, p.X - 3 * S, p.Y - 1.5f * S, 6 * S, 3 * S);
+                            DrawCoin(g, p, S);
                         }
                     }
                     DrawBubble(g, "ありがとう！", HeadOf(rc, lane, 0), Hold(lt, 0.5f * D, 0.6f * D, D, D + 800), lane.scale);
@@ -1538,6 +1731,25 @@ namespace Maze
                     break;
                 }
             }
+        }
+
+        // 飛ぶ金貨（壺絵では黄土色に黒の縁）
+        static void DrawCoin(Graphics g, PointF p, float S)
+        {
+            if (Vz)
+                using (Pen pn = new Pen(VInk, 1.2f)) g.DrawEllipse(pn, p.X - 3 * S, p.Y - 1.5f * S, 6 * S, 3 * S);
+            using (Brush b = new SolidBrush(Vz ? VOchre : Color.Gold)) g.FillEllipse(b, p.X - 3 * S, p.Y - 1.5f * S, 6 * S, 3 * S);
+        }
+
+        // 壺絵のときは、光の色を4色（白・赤・黒・黄土）のどれかに寄せる
+        static Color VaseTone(Color c)
+        {
+            if (!Vz) return c;
+            float br = c.GetBrightness(), sat = c.GetSaturation(), hue = c.GetHue();
+            if (br < 0.45f && sat < 0.3f) return VInk;
+            if (sat > 0.35f && (hue < 25 || hue > 320)) return VRed;
+            if (sat > 0.35f && hue >= 25 && hue < 65) return VOchre;
+            return VWhite;
         }
 
         void DrawUse(Graphics g, Lane lane, Sched s, float lt, float time, PointF head, float fs)
@@ -1578,7 +1790,7 @@ namespace Maze
                     float k = Clamp01(after / 500f);
                     float r = (4 + k * 10) * S;
                     PointF c = new PointF(hand.X + (float)Math.Cos(i * 1.3) * r, hand.Y - k * 14 * S + (float)Math.Sin(i * 1.3) * r * 0.5f);
-                    using (Brush b = new SolidBrush(Color.FromArgb((int)(150 * (1 - k)), 190, 190, 195))) g.FillEllipse(b, c.X - r * 0.5f, c.Y - r * 0.5f, r, r);
+                    using (Brush b = new SolidBrush(Va(150 * (1 - k), Vz ? VWhite : Color.FromArgb(190, 190, 195)))) g.FillEllipse(b, c.X - r * 0.5f, c.Y - r * 0.5f, r, r);
                 }
                 DrawRising(g, "損した気がする", Color.Silver, head, after, fs - 1);
                 return;
@@ -1595,7 +1807,7 @@ namespace Maze
                         float k = ((after / 700f) + i / 6f) % 1f;
                         float r = (2 + 3 * k) * S;
                         PointF c = new PointF(head.X + (float)Math.Sin(i * 2.1) * 12 * S, head.Y - k * 26 * S);
-                        using (Pen p = new Pen(Color.FromArgb((int)(220 * (1 - k) * glowAl), 190, 110, 240), 1.5f)) g.DrawEllipse(p, c.X - r, c.Y - r, r * 2, r * 2);
+                        using (Pen p = new Pen(Va(220 * (1 - k) * glowAl, Vz ? VWhite : Color.FromArgb(190, 110, 240)), 1.5f)) g.DrawEllipse(p, c.X - r, c.Y - r, r * 2, r * 2);
                     }
                     text = "-1"; tc = Color.FromArgb(210, 140, 255); break;
                 case UseEffect.GainStrength:
@@ -1614,7 +1826,7 @@ namespace Maze
                         {
                             double th = after * 0.006 + i * 2.1;
                             PointF p = new PointF(head.X + (float)Math.Cos(th) * 16 * S, head.Y - 4 * S + (float)Math.Sin(th) * 5 * S);
-                            using (Brush b = new SolidBrush(Color.FromArgb((int)(255 * glowAl), 220, 190, 255))) g.DrawString("？", f, b, p.X - 6, p.Y - 8);
+                            using (Brush b = new SolidBrush(Va(255 * glowAl, Vz ? VWhite : Color.FromArgb(220, 190, 255)))) g.DrawString("？", f, b, p.X - 6, p.Y - 8);
                         }
                     text = "あれ？"; tc = Color.Plum; break;
                 case UseEffect.Identify:
@@ -1638,7 +1850,7 @@ namespace Maze
                         {
                             float k = ((after / 900f) + i / 3f) % 1f;
                             PointF p = new PointF(head.X + (6 + k * 18) * S, head.Y + 14 * S - k * 26 * S);
-                            using (Brush b = new SolidBrush(Color.FromArgb((int)(230 * (1 - k)), 220, 230, 255))) g.DrawString("Z", f, b, p);
+                            using (Brush b = new SolidBrush(Va(230 * (1 - k), Vz ? VWhite : Color.FromArgb(220, 230, 255)))) g.DrawString("Z", f, b, p);
                         }
                     text = "眠ってしまった"; tc = Color.LightSteelBlue; break;
                 default:
@@ -1665,7 +1877,7 @@ namespace Maze
                             float k = it / 450f;
                             float vx = -(20 + i * 7) * S, vy = -(25 + (i % 3) * 12) * S;
                             PointF p = new PointF(hit.X + vx * k, hit.Y + vy * k + 60 * S * k * k);
-                            using (Brush b = new SolidBrush(Color.FromArgb((int)(230 * (1 - k)), 130, 120, 110))) g.FillRectangle(b, p.X - 1.5f * S, p.Y - 1.5f * S, 3 * S, 3 * S);
+                            using (Brush b = new SolidBrush(Va(230 * (1 - k), Vz ? VInk : Color.FromArgb(130, 120, 110)))) g.FillRectangle(b, p.X - 1.5f * S, p.Y - 1.5f * S, 3 * S, 3 * S);
                         }
                     DrawRising(g, "がんがんがん", Color.FromArgb(230, 210, 170), new PointF(top.X, top.Y - 6), it, fs - 1, 700);
                     break;
@@ -1675,7 +1887,7 @@ namespace Maze
                         float k = Clamp01(it / 700f);
                         float r = (8 + k * 22) * S;
                         PointF c = new PointF(wall.x + (float)Math.Cos(i * 0.9) * r, lane.groundY - 12 * S - (float)Math.Abs(Math.Sin(i * 0.9)) * r * 0.6f);
-                        using (Brush b = new SolidBrush(Color.FromArgb((int)(120 * (1 - k)), 170, 160, 150))) g.FillEllipse(b, c.X - r * 0.5f, c.Y - r * 0.5f, r, r);
+                        using (Brush b = new SolidBrush(Va(130 * (1 - k), Vz ? VWhite : Color.FromArgb(170, 160, 150)))) g.FillEllipse(b, c.X - r * 0.5f, c.Y - r * 0.5f, r, r);
                     }
                     DrawRising(g, "壁が崩れた！", Color.FromArgb(230, 210, 170), new PointF(top.X, top.Y + 20), it, fs);
                     break;
@@ -1686,7 +1898,7 @@ namespace Maze
                         float vx = ((i % 4) - 1.5f) * 16 * S, vy = -(30 + (i % 3) * 10) * S;
                         PointF p = new PointF(wall.x + vx * k, lane.groundY - 10 * S + vy * k + 70 * S * k * k);
                         if (p.Y > lane.groundY - 2) p.Y = lane.groundY - 2;
-                        using (Brush b = new SolidBrush(Color.Gold)) g.FillEllipse(b, p.X - 3 * S, p.Y - 1.5f * S, 6 * S, 3 * S);
+                        DrawCoin(g, p, S);
                     }
                     DrawRising(g, "金貨が出た！", Color.Gold, new PointF(top.X, top.Y + 40), it, fs);
                     break;
@@ -1743,6 +1955,7 @@ namespace Maze
         static void DrawAura(Graphics g, PointF c, float r, Color col, float al)
         {
             if (al <= 0.01f) return;
+            col = VaseTone(col);
             using (GraphicsPath path = new GraphicsPath())
             {
                 path.AddEllipse(c.X - r, c.Y - r * 1.3f, r * 2, r * 2.6f);
@@ -1757,6 +1970,7 @@ namespace Maze
 
         static void DrawSparkles(Graphics g, PointF c, float r, Color col, float after, string mark)
         {
+            col = VaseTone(col);
             for (int i = 0; i < 6; i++)
             {
                 float k = ((after / 800f) + i / 6f) % 1f;
@@ -1796,11 +2010,13 @@ namespace Maze
                     path.AddArc(box.Right - r * 2, box.Bottom - r * 2, r * 2, r * 2, 0, 90);
                     path.AddArc(box.X, box.Bottom - r * 2, r * 2, r * 2, 90, 90);
                     path.CloseFigure();
-                    using (Brush b = new SolidBrush(Color.FromArgb((int)(235 * al), 255, 252, 240))) g.FillPath(b, path);
-                    using (Pen p = new Pen(Color.FromArgb((int)(255 * al), 90, 80, 60), 1.2f)) g.DrawPath(p, path);
+                    using (Brush b = new SolidBrush(Vz ? Va(245 * al, VWhite) : Color.FromArgb((int)(235 * al), 255, 252, 240))) g.FillPath(b, path);
+                    using (Pen p = new Pen(Vz ? Va(255 * al, VInk) : Color.FromArgb((int)(255 * al), 90, 80, 60), Vz ? 1.8f : 1.2f)) g.DrawPath(p, path);
                 }
                 PointF[] tail = { new PointF(anchor.X - 5, box.Bottom - 1), new PointF(anchor.X + 5, box.Bottom - 1), new PointF(anchor.X, box.Bottom + 9) };
-                using (Brush b = new SolidBrush(Color.FromArgb((int)(235 * al), 255, 252, 240))) g.FillPolygon(b, tail);
+                if (Vz)
+                    using (Pen p = new Pen(Va(255 * al, VInk), 1.8f)) g.DrawLines(p, new[] { tail[0], tail[2], tail[1] });
+                using (Brush b = new SolidBrush(Vz ? Va(245 * al, VWhite) : Color.FromArgb((int)(235 * al), 255, 252, 240))) g.FillPolygon(b, tail);
                 using (Brush b = new SolidBrush(Color.FromArgb((int)(255 * al), 50, 40, 30)))
                     g.DrawString(text, f, b, new RectangleF(box.X + 5, box.Y + 4, sz.Width + 2, sz.Height + 2));
             }
@@ -1810,6 +2026,7 @@ namespace Maze
         {
             float lt = t - s.start;
             if (lt < 0) return;
+            col = VaseTone(col);
             float k = Clamp01(lt / rampMs);
             float S = BaseScale * lane.scale;
             PointF c = CenterOf(s.atk, lane, 0);
@@ -1855,10 +2072,49 @@ namespace Maze
                 }
         }
 
+        // 足元の名前（と HP バー）が隣の者の名前と重ならないよう、左右に押し広げる。
+        // 毎フレーム、今の位置（攻撃で踏み込んだ分も含む）で並べ直すので、近づいたときだけ離れる
+        void LayoutNameLabels(Graphics g, Lane lane, Dictionary<Actor, float> offs, Dictionary<Actor, Motion> motions)
+        {
+            List<Actor> items = lane.actors.Where(a => a.label != null && !a.frontRow && !a.labelTop && !motions[a].hidden)
+                                           .OrderBy(a => a.x + offs[a]).ToList();
+            foreach (Actor a in lane.actors) a.nameShift = 0;
+            if (items.Count < 2) return;
+            const float gap = 4f;
+            float W = pic.Width;
+            int n = items.Count;
+            float[] cx = new float[n], half = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                Actor a = items[i];
+                float fs = a.hpBar ? (lane.scale >= 0.9f ? 8.5f : 7f) : (lane.scale >= 0.9f ? 8f : 7f);
+                using (Font f = new Font("Meiryo UI", fs, FontStyle.Bold))
+                    half[i] = g.MeasureString(a.label, f).Width / 2 - 2;     // MeasureString は左右に余白を含む
+                if (a.hpBar) half[i] = Math.Max(half[i], 19 * Math.Max(0.6f, lane.scale) + 1);
+                cx[i] = a.x + offs[a];
+            }
+            // 重なっている隣どうしを、重なった分の半分ずつ左右へ押す（片方だけが大きくずれないように）。
+            // 画面の端からははみ出させない。何度か繰り返すと、3人以上が近いときも落ち着く
+            for (int iter = 0; iter < 24; iter++)
+            {
+                bool moved = false;
+                for (int i = 0; i < n - 1; i++)
+                {
+                    float over = cx[i] + half[i] + gap + half[i + 1] - cx[i + 1];
+                    if (over <= 0.01f) continue;
+                    cx[i] -= over / 2; cx[i + 1] += over / 2;
+                    moved = true;
+                }
+                for (int i = 0; i < n; i++) cx[i] = Math.Max(half[i], Math.Min(W - half[i], cx[i]));
+                if (!moved) break;
+            }
+            for (int i = 0; i < n; i++) items[i].nameShift = cx[i] - (items[i].x + offs[items[i]]);
+        }
+
         void DrawLabel(Graphics g, Lane lane, Actor a, float t, float off, Anim anim)
         {
             if (a.label == null) return;
-            float x = a.x + off;
+            float x = a.x + off + (a.frontRow || a.labelTop ? 0 : a.nameShift);
             if (!a.hpBar)
             {
                 // 物・穴・階段: 名前だけ（手前の列は小さく、上下にずらす）
@@ -1867,6 +2123,8 @@ namespace Maze
                     DrawOutlined(g, a.label, 7.5f, Color.FromArgb(220, 230, 225, 210), new PointF(x, lane.groundY + a.fig.Top * S - 16), true);
                 else if (a.frontRow)
                     DrawOutlined(g, a.label, FrontLabelSize, Color.FromArgb(230, 240, 235, 215), new PointF(a.labelX, GroundOf(lane, a) + 2 + a.labelRow * 13), true);
+                else if (VaseArt.Enabled)
+                    DrawInscribed(g, a.label, lane.scale >= 0.9f ? 8f : 7f, new PointF(x, lane.groundY + 4 * lane.scale + 4));
                 else
                     DrawOutlined(g, a.label, lane.scale >= 0.9f ? 8f : 7f, Color.FromArgb(225, 230, 225, 210), new PointF(x, lane.groundY + 4 * lane.scale + 1), true);
                 return;
@@ -1878,13 +2136,15 @@ namespace Maze
                 if (s.def == a && CombatLog.IsCombat(s.ev.kind) && t - s.start < 0.5f * s.dur) hp += s.ev.damage;
             hp = Math.Max(0, Math.Min(hp, a.e.hitmax));
 
-            float y = lane.groundY + 4 * lane.scale + 1;
+            float y = lane.groundY + 4 * lane.scale + 1 + (VaseArt.Enabled ? 3 : 0);
             float fs = lane.scale >= 0.9f ? 8.5f : 7f;
-            DrawOutlined(g, a.label, fs, Color.FromArgb(235, 235, 235), new PointF(x, y), true);
+            if (VaseArt.Enabled) DrawInscribed(g, a.label, fs, new PointF(x, y));
+            else DrawOutlined(g, a.label, fs, Color.FromArgb(235, 235, 235), new PointF(x, y), true);
             float bw = 38 * Math.Max(0.6f, lane.scale), bh = 3.5f, by = y + fs * 1.6f + 1;
             float ratio = a.e.hitmax > 0 ? (float)hp / a.e.hitmax : 0;
             Color hc = ratio > 0.5f ? Color.LimeGreen : (ratio > 0.25f ? Color.Gold : Color.Red);
-            using (Brush b = new SolidBrush(Color.FromArgb(160, 0, 0, 0))) g.FillRectangle(b, x - bw / 2 - 1, by - 1, bw + 2, bh + 2);
+            if (VaseArt.Enabled) hc = ratio > 0.5f ? Color.FromArgb(95, 120, 40) : (ratio > 0.25f ? Color.FromArgb(215, 170, 50) : Color.FromArgb(150, 30, 20));
+            using (Brush b = new SolidBrush(VaseArt.Enabled ? VaseArt.InkG : Color.FromArgb(160, 0, 0, 0))) g.FillRectangle(b, x - bw / 2 - 1, by - 1, bw + 2, bh + 2);
             using (Brush b = new SolidBrush(hc)) g.FillRectangle(b, x - bw / 2, by, bw * ratio, bh);
         }
 
@@ -1952,6 +2212,22 @@ namespace Maze
             }
         }
 
+        // 壺絵の名前: 壺に書き入れた文字のように黒で書く（読みやすいよう地の色で薄く縁取る）
+        static void DrawInscribed(Graphics g, string s, float size, PointF p)
+        {
+            using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
+            {
+                SizeF sz = g.MeasureString(s, f);
+                float x = p.X - sz.Width / 2, y = p.Y;
+                using (Brush sh = new SolidBrush(Color.FromArgb(150, 0xE0, 0x8A, 0x55)))
+                {
+                    g.DrawString(s, f, sh, x - 1, y); g.DrawString(s, f, sh, x + 1, y);
+                    g.DrawString(s, f, sh, x, y - 1); g.DrawString(s, f, sh, x, y + 1);
+                }
+                using (Brush b = new SolidBrush(VaseArt.InkG)) g.DrawString(s, f, b, x, y);
+            }
+        }
+
         static void DrawOutlined(Graphics g, string s, float size, Color c, PointF p, bool center)
         {
             using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
@@ -1991,11 +2267,20 @@ namespace Maze
         //
         void EnsureBackground(int floor)
         {
-            if (bg != null && bgFloor == floor && bgLaneCount == lanes.Count) return;
+            if (bg != null && bgFloor == floor && bgLaneCount == lanes.Count && bgVase == VaseArt.Enabled) return;
             bgFloor = floor;
             bgLaneCount = lanes.Count;
+            bgVase = VaseArt.Enabled;
             if (bg != null) bg.Dispose();
             int W = Math.Max(1, pic.Width), H = Math.Max(1, pic.Height);
+            if (VaseArt.Enabled)
+            {
+                int ln = Math.Max(1, lanes.Count);
+                float[] gys = new float[ln];
+                for (int i = 0; i < ln; i++) gys[i] = GroundY(ln, i);
+                bg = VaseArt.Background(floor, W, H, gys, Scales[ln - 1]);
+                return;
+            }
             bg = new Bitmap(W, H);
             using (Graphics g = Graphics.FromImage(bg))
             {
@@ -2083,6 +2368,12 @@ namespace Maze
         void DrawAnimatedBackground(Graphics g, int floor, float time)
         {
             if (floor != 6) return;
+            if (VaseArt.Enabled)
+            {
+                int ln = Math.Max(1, lanes.Count);
+                for (int i = 0; i < ln; i++) VaseScenery.DrawWaves(g, pic.Width, GroundY(ln, i), Scales[ln - 1], time);
+                return;
+            }
             int W = pic.Width, H = pic.Height;
             float hz = H * 0.3f;   // 水平線（EnsureBackground と同じ）
             if (waves == null || wavesW != W || wavesH != H)

@@ -30,6 +30,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using SkiaSharp;
 
 namespace Maze
 {
@@ -87,6 +88,9 @@ namespace Maze
 
     class HeroFig : PartyFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Helmet, beard = true, shield = true }; } }
+
         public HeroFig() { color = Color.FromArgb(230, 40, 60); }
 
         protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
@@ -99,6 +103,9 @@ namespace Maze
 
     class CompanionFig : PartyFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Hood, trim = color.B == 235 ? 1 : 2 }; } }
+
         public CompanionFig(int index)
         {
             color = index == 0 ? Color.FromArgb(70, 110, 235) : Color.FromArgb(40, 160, 255);
@@ -124,6 +131,9 @@ namespace Maze
 
     class KoboldFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Jackal }; } }
+
         public KoboldFig()
         {
             height = 0.7f; color = Color.FromArgb(200, 150, 30); leanBias = 0.3f; defaultWeapon = WeaponKind.Knife;
@@ -142,6 +152,9 @@ namespace Maze
 
     class OrcFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Boar }; } }
+
         public OrcFig()
         {
             height = 1.15f; color = Color.FromArgb(110, 150, 40); thick = 5f; defaultWeapon = WeaponKind.Club;
@@ -162,6 +175,9 @@ namespace Maze
 
     class BatFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Bat(c, a); }
         public BatFig() { height = 0.4f; }
         public override float Top { get { return -104f; } }
         public override float CenterY { get { return -78f; } }
@@ -209,6 +225,9 @@ namespace Maze
 
     class AcidFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Acid(c, a); }
         public AcidFig() { height = 0.5f; }
         public override float Top { get { return -36f; } }
         public override float HalfWidth { get { return 26f; } }
@@ -251,6 +270,9 @@ namespace Maze
     // ゴルゴンの首: 宙に浮かぶ青白い首。髪は蛇、目は黄色く光る（石化の視線）
     class GorgonHeadFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.GorgonHead(c, a); }
         public GorgonHeadFig() { height = 0.7f; }
         public override float Top { get { return -86f; } }
         public override float CenterY { get { return -52f; } }
@@ -303,6 +325,9 @@ namespace Maze
 
     class IceFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Ice(c, a); }
         public IceFig() { height = 0.6f; }
         public override float Top { get { return -40f; } }
         public override float HalfWidth { get { return 28f; } }
@@ -369,12 +394,18 @@ namespace Maze
     // Dwarf の鍛冶屋: Dwarf の色違い（革の前掛けの茶色）で、金槌を持つ
     class SmithFig : DwarfFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Dwarf, apron = true }; } }
+
         public SmithFig() { color = Color.FromArgb(120, 80, 45); defaultWeapon = WeaponKind.Mace; }
     }
 
     // 大蜘蛛: 黒い胴に8本の脚。噛みつくときに体を前へ突き出す
     class SpiderFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Spider(c, a); }
         public SpiderFig() { height = 0.7f; }
         public override float Top { get { return -40f; } }
         public override float CenterY { get { return -20f; } }
@@ -408,6 +439,9 @@ namespace Maze
 
     class DwarfFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Dwarf }; } }
+
         public DwarfFig()
         {
             height = 0.75f; color = Color.FromArgb(170, 95, 50); thick = 5.5f; defaultWeapon = WeaponKind.Pick;
@@ -430,6 +464,9 @@ namespace Maze
 
     class HobbitFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Curly, bigFeet = true, vest = vest == Color.FromArgb(200, 40, 40) }; } }
+
         readonly Color vest;
         public HobbitFig(bool bilbo)
         {
@@ -465,6 +502,9 @@ namespace Maze
 
     class DragonFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Dragon(c, a); }
         const float S = 0.85f;  // 横幅が大きいので縮小して描く
         public DragonFig() { height = 1.6f; }
         public override float Top { get { return -122f * S; } }
@@ -547,6 +587,9 @@ namespace Maze
     // キルケーの館の狼（灰色）と獅子（黄土色、たてがみ）。四つ足で、噛みつくときに頭を突き出す
     class BeastFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Beast(c, a, lion); }
         readonly bool lion;
         public BeastFig(bool lion) { this.lion = lion; height = lion ? 1.2f : 0.95f; }
         float S { get { return lion ? 1.0f : 0.85f; } }
@@ -599,6 +642,9 @@ namespace Maze
 
     class SirenFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Woman, white = true, wings = true, talons = true, rock = true }; } }
+
         public SirenFig()
         {
             height = 0.9f; color = Color.FromArgb(221, 160, 221); lift = 12f; defaultWeapon = WeaponKind.Claw;
@@ -656,6 +702,9 @@ namespace Maze
     // ライストリュゴネス: 灰緑の肌の巨人。目は2つで、牙をむく
     class LaestrygonianFig : PolyphemusFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Giant, hide = true }; } }
+
         public LaestrygonianFig() { height = 1.85f; color = Color.FromArgb(115, 135, 105); }
 
         protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
@@ -680,6 +729,9 @@ namespace Maze
     // 太陽神ヘリオスの牛: 金色の毛並みと、日輪のような角の牛
     class CattleFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Cattle(c, a); }
         public CattleFig() { height = 1.0f; }
         public override float Top { get { return -66f; } }
         public override float CenterY { get { return -32f; } }
@@ -725,6 +777,9 @@ namespace Maze
 
     class PolyphemusFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Cyclops, hide = true }; } }
+
         public PolyphemusFig()
         {
             height = 2.0f; color = Color.FromArgb(205, 133, 63); thick = 4.5f; headScale = 1.25f; defaultWeapon = WeaponKind.Club;
@@ -754,6 +809,9 @@ namespace Maze
 
     class CursedSailorFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Skull, ribs = true, fall = VaseFall.Scatter }; } }
+
         public CursedSailorFig() { color = Color.FromArgb(150, 195, 150); defaultWeapon = WeaponKind.Cutlass; }
         protected override bool CustomDeath { get { return true; } }
 
@@ -810,6 +868,10 @@ namespace Maze
 
     class ScyllaFig : Figure
     {
+        // 壺絵（黒像式）: VaseBeasts で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Scylla(c, a); }
+        internal override SKRect VaseBox { get { return new SKRect(-175, -185, 205, 30); } }
         public ScyllaFig() { height = 1.4f; }
         public override float Top { get { return -140f; } }
         public override float CenterY { get { return -70f; } }
@@ -906,6 +968,9 @@ namespace Maze
     // ローブを着た人型（キルケー・テイレシアス）
     class RobedFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { robe = true, fall = VaseFall.Squash }; } }
+
         protected Color robe, hair, skin = Color.FromArgb(240, 210, 180);
         public RobedFig() { drawLegs = false; defaultWeapon = WeaponKind.Staff; }
         protected override bool CustomDeath { get { return true; } }
@@ -935,6 +1000,9 @@ namespace Maze
 
     class CirceFig : RobedFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Woman, white = true, robe = true, fall = VaseFall.Squash }; } }
+
         public CirceFig()
         {
             color = Color.FromArgb(170, 60, 220); robe = Color.FromArgb(148, 0, 211); hair = Color.FromArgb(40, 15, 50);
@@ -961,6 +1029,9 @@ namespace Maze
 
     class TeiresiasFig : RobedFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Elder, robe = true, fall = VaseFall.Squash }; } }
+
         public TeiresiasFig()
         {
             height = 0.95f; color = Color.FromArgb(230, 230, 220); robe = Color.FromArgb(220, 220, 210); hair = Color.WhiteSmoke;
@@ -983,11 +1054,17 @@ namespace Maze
     // エルペーノールの霊: Shade と同じ姿で、少し青い
     class ElpenorFig : ShadeFig
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { ghost = true, wings = true, trim = 2, fall = VaseFall.Fade }; } }
+
         public ElpenorFig() { color = Color.FromArgb(185, 210, 245); }
     }
 
     class ShadeFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { ghost = true, wings = true, fall = VaseFall.Fade }; } }
+
         public ShadeFig() { color = Color.FromArgb(225, 230, 245); drawLegs = false; defaultWeapon = WeaponKind.None; }
         protected override bool CustomDeath { get { return true; } }
 
@@ -1024,6 +1101,9 @@ namespace Maze
     // 未登録の敵: 頭に表示グラフの文字を描いた灰色のスティックマン
     class GenericFig : Humanoid
     {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Letter }; } }
+
         public GenericFig() { color = Color.Silver; }
 
         protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)

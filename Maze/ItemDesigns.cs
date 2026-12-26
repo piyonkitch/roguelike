@@ -30,6 +30,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using SkiaSharp;
 
 namespace Maze
 {
@@ -110,6 +111,9 @@ namespace Maze
     // ポーション: 丸いフラスコ。液体の色が未識別名の色
     class PotionFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Potion(c, a, liquid); }
         readonly Color liquid;
         public PotionFig(Color liquid) { this.liquid = liquid; height = 0.3f; }
         public override float Top { get { return -30f; } }
@@ -148,6 +152,9 @@ namespace Maze
     // 巻物: 丸めた羊皮紙に封蝋。紙の上にラベル文字
     class ScrollFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Scroll(c, a, label); }
         readonly string label;
         public ScrollFig(string label) { this.label = label; height = 0.2f; }
         public override float Top { get { return -18f; } }
@@ -179,6 +186,9 @@ namespace Maze
     // 宝石: カットした宝石。色は DisplayColor、大きな原石は大きく光る
     class GemFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Gem(c, a, color, large); }
         readonly Color color;
         readonly bool large;
         public GemFig(Color color, bool large) { this.color = color; this.large = large; height = 0.25f; }
@@ -233,6 +243,9 @@ namespace Maze
     // 金貨の山。枚数（額）で山の高さが変わる
     class GoldFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Gold(c, a, coins); }
         readonly int coins;
         public GoldFig(int amount) { coins = Math.Max(2, Math.Min(7, amount / 2)); height = 0.15f; }
         public override float Top { get { return -16f; } }
@@ -261,6 +274,9 @@ namespace Maze
     // 地面に置かれた武器（手に持つ武器と同じ描き分け。錆びは赤茶色、Sting は青白い縁取り）
     class WeaponItemFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Weapon(c, a, kind, sting, rust); }
         readonly WeaponKind kind;
         readonly bool sting, rust;
         public WeaponItemFig(WeaponKind kind, bool sting, bool rust) { this.kind = kind; this.sting = sting; this.rust = rust; height = 0.15f; }
@@ -278,6 +294,9 @@ namespace Maze
     // 防具: 胸当て。種類で模様を描き分け、錆びは赤茶色
     class ArmorFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Armor(c, a, kindName, rust); }
         readonly string kindName;
         readonly bool rust;
         public ArmorFig(string name, bool rust) { kindName = name ?? ""; this.rust = rust; height = 0.3f; }
@@ -379,6 +398,9 @@ namespace Maze
     // イーノーのヴェール: ゆるやかに波打つ、白く透ける布
     class VeilFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Veil(c, a); }
         public VeilFig() { height = 0.3f; }
         public override float Top { get { return -26f; } }
         public override float CenterY { get { return -12f; } }
@@ -406,6 +428,9 @@ namespace Maze
 
     class MolyFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Moly(c, a); }
         public MolyFig() { height = 0.3f; }
         public override float Top { get { return -30f; } }
         public override float CenterY { get { return -14f; } }
@@ -434,6 +459,9 @@ namespace Maze
     // ロートスの実: 地図では食べ物と同じ % だが、絵では本来の姿（蜜色の実のついた枝）で描く
     class LotusFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Lotus(c, a); }
         public LotusFig() { height = 0.3f; }
         public override float Top { get { return -26f; } }
         public override float CenterY { get { return -12f; } }
@@ -462,6 +490,9 @@ namespace Maze
     // 祭壇: 石の台座。空なら灰色のくぼみ、嵌め込み済みなら宝石の色に光る
     class AltarFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Altar(c, a, altar); }
         readonly Altar altar;
         public AltarFig(Altar altar) { this.altar = altar; height = 0.36f; }
         public override float Top { get { return -36f; } }
@@ -499,6 +530,9 @@ namespace Maze
     // 落とし穴: 地面に開いた黒い穴
     class PitFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Pit(c, a); }
         public PitFig() { height = 0.15f; }
         public override float Top { get { return -12f; } }
         public override float CenterY { get { return -3f; } }
@@ -527,6 +561,9 @@ namespace Maze
     // カリュブディス: 海面で回転する渦
     class CharybdisFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Charybdis(c, a); }
         public CharybdisFig() { height = 0.2f; }
         public override float Top { get { return -14f; } }
         public override float CenterY { get { return -3f; } }
@@ -558,6 +595,9 @@ namespace Maze
     // 階段（待機画面の背景）。下り階段は暗い入口へ続く段、上り階段は明るい出口へ登る段
     class StairFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Stair(c, a, down); }
         readonly bool down;
         public StairFig(bool down) { this.down = down; height = 0.8f; }
         public override float Top { get { return -80f; } }
@@ -606,6 +646,10 @@ namespace Maze
     // 岩の壁（Dwarf の壁掘り）。Anim.strike をひびの量、Anim.fall を崩れる量として使う
     class WallFig : Figure
     {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Wall(c, a); }
+        internal override bool VaseTintOnFall { get { return false; } }
         public WallFig() { height = 0.95f; }
         public override float Top { get { return -95f; } }
         public override float CenterY { get { return -45f; } }

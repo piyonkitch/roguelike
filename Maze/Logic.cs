@@ -1188,7 +1188,11 @@ namespace Maze
                             dropThings.Add(i.entity);
                         }
                         e.itemlist.Clear();
-                        if (e.gold > 0) dropThings.Add(new Gold(maze, floor, e.gold, e.xpos, e.ypos)); // gold があれば '$' を作る
+                        if (e.gold > 0)
+                        {
+                            dropThings.Add(new Gold(maze, floor, e.gold, e.xpos, e.ypos)); // gold があれば '$' を作る
+                            e.gold = 0;     // 落としたら持っていない（0 にしないと、死体から毎ターン同じ金貨が出ていた）
+                        }
                     }
                 }
                 foreach (Entity e in dropThings)        // foreach(entitylist) の外で、entitylist に dropThigs を追加する

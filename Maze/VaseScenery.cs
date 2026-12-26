@@ -1,0 +1,336 @@
+﻿/*
+Copyright(c) 2026, piyonkitch<kazuo.horikawa.ko@gmail.com>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+ list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of roguelike nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED.IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+using System;
+using System.Drawing;
+using SkiaSharp;
+
+#pragma warning disable CS0618     // SKPath の組み立て方（VaseArt.cs と同じ）
+
+namespace Maze
+{
+    //
+    // 壺絵の背景の模様（階ごと）。人物の黒い影絵が埋もれないよう、「薄く溶いた釉」の茶色で描く。
+    // 1段の場面（広い）では上のほうに飾りも描き、2〜3段の場面では柱や木だけにする。
+    //
+    static class VaseScenery
+    {
+        static readonly SKColor Clay = VaseArt.Clay, Ink = VaseArt.Ink, Red = VaseArt.Red, White = VaseArt.White;
+        static readonly SKColor Thin = Blend(0.20f);        // 薄い釉（遠くの物）
+        static readonly SKColor Thick = Blend(0.38f);       // 少し濃い釉（近くの物・線）
+
+        static SKColor Blend(float t)
+        {
+            SKColor a = VaseArt.Clay, b = VaseArt.Ink;
+            return new SKColor((byte)(a.Red + (b.Red - a.Red) * t), (byte)(a.Green + (b.Green - a.Green) * t), (byte)(a.Blue + (b.Blue - a.Blue) * t));
+        }
+
+        static SKPoint P(float x, float y) { return new SKPoint(x, y); }
+        static void Line(SKCanvas c, SKColor col, float w, float x0, float y0, float x1, float y1) { c.DrawLine(x0, y0, x1, y1, VaseArt.Stroke(col, w)); }
+        static void Rect(SKCanvas c, SKColor col, float x, float y, float w, float h) { c.DrawRect(x, y, w, h, VaseArt.Fill(col)); }
+        static void Disc(SKCanvas c, SKColor col, float x, float y, float r) { c.DrawCircle(x, y, r, VaseArt.Fill(col)); }
+        static void Ring(SKCanvas c, SKColor col, float w, float x, float y, float r) { c.DrawCircle(x, y, r, VaseArt.Stroke(col, w)); }
+        static void Poly(SKCanvas c, SKColor col, params SKPoint[] pts)
+        {
+            using (SKPath path = new SKPath()) { path.AddPoly(pts, true); c.DrawPath(path, VaseArt.Fill(col)); }
+        }
+
+        // 1段分の背景。top＝その段で使える上端、gy＝地面
+        public static void Draw(SKCanvas c, int floor, float W, float top, float gy, float scale)
+        {
+            float s = Math.Max(0.5f, scale);
+            bool roomy = gy - top >= 200;       // 1段の場面: 人物の頭の上に飾りを描く余裕がある
+            switch (floor)
+            {
+                case 5: Cave(c, W, top, gy, s, roomy); break;
+                case 6: Strait(c, W, top, gy, s, roomy); break;
+                case 7: Underworld(c, W, top, gy, s, roomy); break;
+                default:
+                    if (floor == 4) Lintel(c, W, top, s);
+                    float capTop = floor == 4 ? top + 15 * s : top;
+                    Column(c, 24 * s, capTop, gy, 20 * s);
+                    Column(c, W - 24 * s, capTop, gy, 20 * s);
+                    if (!roomy) break;
+                    if (floor == 1) Labyrinth(c, W / 2, top + 62, 44);
+                    else if (floor == 2) Tools(c, W, top + 26);
+                    else if (floor == 3) Arms(c, W, top + 62);
+                    else ThroneRoom(c, W, top + 15 * s);
+                    break;
+            }
+        }
+
+        // 溝のある柱（ドーリア式）
+        static void Column(SKCanvas c, float x, float top, float gy, float w)
+        {
+            float b = w / 2, t = b * 0.8f;
+            Rect(c, Thin, x - w * 0.75f, top, w * 1.5f, w * 0.28f);
+            Poly(c, Thin, P(x - w * 0.7f, top + w * 0.33f), P(x + w * 0.7f, top + w * 0.33f), P(x + t, top + w * 0.7f), P(x - t, top + w * 0.7f));
+            Poly(c, Thin, P(x - t, top + w * 0.76f), P(x + t, top + w * 0.76f), P(x + b, gy), P(x - b, gy));
+            for (int i = -1; i <= 1; i++) Line(c, Clay, 1.2f, x + i * t * 0.5f, top + w * 0.95f, x + i * b * 0.5f, gy - 3);
+        }
+
+        // 1階: 迷宮の印
+        static void Labyrinth(SKCanvas c, float cx, float cy, float r)
+        {
+            const int n = 5;
+            for (int i = 0; i < n; i++)
+            {
+                float q = r * (n - i) / n, gap = r / n * 0.9f;
+                float side = i % 2 == 0 ? 1 : -1;       // 入口は外から交互に下・上
+                using (SKPath p = new SKPath())
+                {
+                    p.MoveTo(cx - gap / 2, cy + side * q); p.LineTo(cx - q, cy + side * q); p.LineTo(cx - q, cy - side * q);
+                    p.LineTo(cx + q, cy - side * q); p.LineTo(cx + q, cy + side * q); p.LineTo(cx + gap / 2, cy + side * q);
+                    c.DrawPath(p, VaseArt.Stroke(Thick, 2.6f));
+                }
+            }
+        }
+
+        // 2階: 鍛冶屋の道具が壁に掛かっている（槌・やっとこ・鋸・斧）
+        static void Tools(SKCanvas c, float W, float y)
+        {
+            Line(c, Thick, 2f, 60, y, W - 60, y);
+            float[] xs = { 88, 146, W - 146, W - 88 };
+            foreach (float x in xs) Line(c, Thick, 1.4f, x, y, x, y + 9);
+            // 槌
+            Line(c, Thick, 4f, xs[0], y + 10, xs[0], y + 50); Rect(c, Thick, xs[0] - 13, y + 46, 26, 13);
+            // やっとこ
+            c.DrawOval(new SKRect(xs[1] - 7, y + 40, xs[1] + 7, y + 60), VaseArt.Stroke(Thick, 3f));
+            Line(c, Thick, 3f, xs[1], y + 40, xs[1] - 7, y + 10); Line(c, Thick, 3f, xs[1], y + 40, xs[1] + 7, y + 10);
+            // 鋸
+            float sx = xs[2];
+            Poly(c, Thick, P(sx - 4, y + 10), P(sx + 4, y + 10), P(sx + 5, y + 58), P(sx - 5, y + 58));
+            for (int i = 0; i < 7; i++) Poly(c, Thick, P(sx + 4, y + 14 + i * 6), P(sx + 9, y + 18 + i * 6), P(sx + 4, y + 20 + i * 6));
+            // 両刃の斧
+            float ax = xs[3];
+            Line(c, Thick, 3.4f, ax, y + 10, ax, y + 62);
+            Poly(c, Thick, P(ax, y + 24), P(ax - 17, y + 14), P(ax - 17, y + 42), P(ax, y + 32), P(ax + 17, y + 42), P(ax + 17, y + 14));
+        }
+
+        // 3階: 見張り小屋の盾と、交差した槍
+        static void Arms(SKCanvas c, float W, float cy)
+        {
+            foreach (float x in new[] { W * 0.31f, W * 0.69f })
+            {
+                foreach (int d in new[] { -1, 1 })
+                {
+                    Line(c, Thick, 2.4f, x - d * 34, cy + 36, x + d * 34, cy - 36);
+                    Poly(c, Thick, P(x + d * 40, cy - 43), P(x + d * 28, cy - 37), P(x + d * 35, cy - 29));
+                }
+                Disc(c, Clay, x, cy, 27); Disc(c, Thick, x, cy, 25);
+                Ring(c, Clay, 1.4f, x, cy, 20);
+            }
+            // 左の盾は星、右の盾は三日月
+            float lx = W * 0.31f, rx = W * 0.69f;
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                Line(c, White, 2f, lx, cy, lx + (float)Math.Cos(a) * 14, cy + (float)Math.Sin(a) * 14);
+            }
+            Disc(c, White, rx, cy, 13); Disc(c, Thick, rx + 6, cy - 2, 11);
+        }
+
+        // 4階: 王の間の梁
+        static void Lintel(SKCanvas c, float W, float top, float s)
+        {
+            Rect(c, Thin, 0, top, W, 13 * s);
+            for (float x = 10 * s; x < W; x += 30 * s)
+                for (int i = 0; i < 3; i++) Line(c, Clay, 1.2f, x + i * 4 * s, top + 3 * s, x + i * 4 * s, top + 10 * s);
+        }
+
+        // 4階: 空の玉座と、四方を示す4つの花の印
+        static void ThroneRoom(SKCanvas c, float W, float top)
+        {
+            float x = W / 2, y = top + 104;
+            Rect(c, Thin, x - 50, y, 100, 7); Rect(c, Thin, x - 38, y - 7, 76, 6);         // 段
+            Rect(c, Thick, x - 24, y - 40, 48, 8);                                          // 座
+            Line(c, Thick, 4f, x - 21, y - 34, x - 23, y - 9); Line(c, Thick, 4f, x + 21, y - 34, x + 23, y - 9);
+            Rect(c, Thick, x - 22, y - 88, 5, 50); Rect(c, Thick, x + 17, y - 88, 5, 50);
+            Rect(c, Thin, x - 17, y - 82, 34, 42);
+            Poly(c, Thick, P(x - 26, y - 88), P(x, y - 101), P(x + 26, y - 88));
+            foreach (float rx in new[] { 74f, 112f, W - 112, W - 74 })
+            {
+                for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; Disc(c, White, rx + (float)Math.Cos(a) * 8, y - 60 + (float)Math.Sin(a) * 8, 3.2f); }
+                Disc(c, Red, rx, y - 60, 4);
+            }
+        }
+
+        // 5階: 岩屋。黒い岩が上と左右をふちどり、ぶどうのつるが下がる
+        static void Cave(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            Random r = new Random(5 * 7919 + (int)gy);
+            foreach (bool near in new[] { false, true })
+            {
+                float side = (near ? 13 : 30) * s, drop = (near ? 12 : 30) * s;
+                using (SKPath p = new SKPath())
+                {
+                    p.MoveTo(0, top - 1); p.LineTo(0, gy);
+                    p.LineTo(side * 0.7f, gy);
+                    for (int i = 1; i <= 6; i++) p.LineTo(side * (0.6f + 0.6f * (float)r.NextDouble()), gy + (top + drop - gy) * i / 6.5f);
+                    int n = 9;
+                    for (int i = 0; i <= n; i++)
+                        p.LineTo(side + (W - side * 2) * i / n, top + drop * (i % 2 == 0 ? 0.45f : 0.9f + 0.7f * (float)r.NextDouble()));
+                    for (int i = 6; i >= 1; i--) p.LineTo(W - side * (0.6f + 0.6f * (float)r.NextDouble()), gy + (top + drop - gy) * i / 6.5f);
+                    p.LineTo(W - side * 0.7f, gy); p.LineTo(W, gy); p.LineTo(W, top - 1); p.Close();
+                    c.DrawPath(p, VaseArt.Fill(near ? Ink : Thin));
+                }
+            }
+            if (!roomy) return;
+            foreach (float x in new[] { W * 0.3f, W * 0.7f })
+            {
+                float y0 = top + 14;
+                using (SKPath p = new SKPath())
+                {
+                    p.MoveTo(x, y0); p.CubicTo(x + 16, y0 + 22, x - 16, y0 + 42, x + 4, y0 + 66);
+                    c.DrawPath(p, VaseArt.Stroke(Thick, 2.4f));
+                }
+                foreach (int d in new[] { -1, 1 })
+                {
+                    float ly = y0 + (d < 0 ? 26 : 46);
+                    Poly(c, Thick, P(x, ly), P(x + d * 9, ly - 11), P(x + d * 14, ly - 4), P(x + d * 23, ly - 3), P(x + d * 16, ly + 4), P(x + d * 14, ly + 12));
+                }
+                for (int row = 0; row < 4; row++)       // ぶどうの房
+                    for (int i = 0; i < 4 - row; i++) Disc(c, row % 2 == 0 ? Red : Thick, x + 4 + (i - (3 - row) / 2f) * 8, y0 + 70 + row * 7, 4.2f);
+            }
+        }
+
+        // 6階: 両側の崖と、跳ねるイルカ（波は動かすので DrawWaves で毎フレーム描く）
+        static void Strait(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            float h = gy - top;
+            Poly(c, Thin, P(0, top), P(42 * s, top), P(30 * s, top + h * 0.22f), P(38 * s, top + h * 0.45f), P(20 * s, top + h * 0.7f), P(27 * s, gy), P(0, gy));
+            Poly(c, Thin, P(W, top), P(W - 34 * s, top), P(W - 42 * s, top + h * 0.2f), P(W - 24 * s, top + h * 0.5f), P(W - 32 * s, top + h * 0.75f), P(W - 20 * s, gy), P(W, gy));
+            Line(c, Clay, 1.3f, 14 * s, top + h * 0.12f, 22 * s, top + h * 0.4f);
+            Line(c, Clay, 1.3f, W - 14 * s, top + h * 0.15f, W - 20 * s, top + h * 0.42f);
+            if (!roomy) return;
+            Dolphin(c, W * 0.36f, top + 62, 1); Dolphin(c, W * 0.65f, top + 40, 1);
+        }
+
+        static void Dolphin(SKCanvas c, float x, float y, int d)
+        {
+            using (SKPath p = new SKPath())
+            {
+                p.MoveTo(x + d * 37, y + 9);                                                    // 口の先
+                p.CubicTo(x + d * 24, y - 12, x - d * 8, y - 20, x - d * 30, y + 9);            // 背
+                p.LineTo(x - d * 43, y + 9); p.LineTo(x - d * 34, y + 15); p.LineTo(x - d * 35, y + 27);   // 尾
+                p.LineTo(x - d * 25, y + 15);
+                p.CubicTo(x - d * 6, y + 0, x + d * 12, y + 4, x + d * 24, y + 10); p.Close();
+                c.DrawPath(p, VaseArt.Fill(Thick));
+            }
+            Poly(c, Thick, P(x - d * 2, y - 11), P(x - d * 14, y - 22), P(x - d * 14, y - 7));  // 背びれ
+            Poly(c, Thick, P(x + d * 8, y + 1), P(x - d * 2, y + 15), P(x - d * 2, y + 1));     // 胸びれ
+            Disc(c, White, x + d * 22, y + 1, 1.8f);
+        }
+
+        // 7階: 糸杉と三日月、地面に咲くアスポデロスの花
+        static void Underworld(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            float h = Math.Min(gy - top - 4, 235 * s);
+            Cypress(c, 25 * s, gy, 30 * s, h); Cypress(c, W - 25 * s, gy, 30 * s, h * 0.92f);
+            if (roomy)
+            {
+                Cypress(c, 66, gy, 22, h * 0.6f); Cypress(c, W - 66, gy, 22, h * 0.66f);
+                Disc(c, White, W / 2, top + 48, 19); Disc(c, Clay, W / 2 + 9, top + 43, 17);
+            }
+            Random r = new Random(7 * 7919 + (int)gy);
+            for (float x = 12 * s; x < W; x += (30 + r.Next(16)) * s)
+            {
+                float fh = (18 + r.Next(14)) * s;
+                Line(c, Thick, 1.3f, x, gy, x, gy - fh);
+                Line(c, Thick, 1.3f, x, gy, x - 5 * s, gy - fh * 0.45f); Line(c, Thick, 1.3f, x, gy, x + 5 * s, gy - fh * 0.4f);
+                for (int i = 0; i < 4; i++) Disc(c, White.WithAlpha(190), x + (i % 2 == 0 ? -1.8f : 1.8f) * s, gy - fh + i * 3 * s, 1.7f * s);
+            }
+        }
+
+        static void Cypress(SKCanvas c, float x, float gy, float w, float h)
+        {
+            Rect(c, Thin, x - w * 0.09f, gy - h * 0.12f, w * 0.18f, h * 0.12f);
+            using (SKPath p = new SKPath())
+            {
+                p.MoveTo(x, gy - h);
+                p.CubicTo(x + w * 0.3f, gy - h * 0.7f, x + w * 0.75f, gy - h * 0.2f, x, gy - h * 0.07f);
+                p.CubicTo(x - w * 0.75f, gy - h * 0.2f, x - w * 0.3f, gy - h * 0.7f, x, gy - h); p.Close();
+                c.DrawPath(p, VaseArt.Fill(Thin));
+            }
+            Line(c, Clay, 1.1f, x, gy - h * 0.8f, x, gy - h * 0.2f);
+        }
+
+        //
+        // 6階の動く波。1周期ずつ同じ形なので、横に長い帯を1枚作っておき、ずらして貼るだけにする
+        //
+        static Bitmap[] strips;
+        static int stripW; static float stripK;
+        const float StripUp = 16;          // 帯の中での水面の高さ（×k）
+
+        public static void DrawWaves(Graphics g, float W, float gy, float scale, float time)
+        {
+            float k = Math.Max(0.55f, scale), period = 26 * k;
+            if (strips == null || stripW != (int)W || stripK != k)
+            {
+                if (strips != null) foreach (Bitmap b in strips) b.Dispose();
+                strips = new[] { Strip(W, k, Thick), Strip(W, k, Ink) };
+                stripW = (int)W; stripK = k;
+            }
+            // 奥の波は薄い色でゆっくり、手前の黒い波は速く。上下にもわずかに揺れる
+            float back = (time * 7 * k + period / 2) % period, front = (time * 15 * k) % period;
+            Paste(g, strips[0], -back, gy - (StripUp + 7) * k + (float)Math.Sin(time * 1.1f) * 1.5f * k);
+            Paste(g, strips[1], -front, gy - StripUp * k + (float)Math.Sin(time * 1.6f + 1) * 0.8f * k);
+        }
+
+        static void Paste(Graphics g, Bitmap b, float x, float y) { g.DrawImage(b, new RectangleF(x, y, b.Width, b.Height)); }
+
+        static Bitmap Strip(float W, float k, SKColor col)
+        {
+            int w = (int)Math.Ceiling(W + 54 * k), h = (int)Math.Ceiling((StripUp + 6) * k);
+            using (SKBitmap skb = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul)))
+            {
+                using (SKCanvas c = new SKCanvas(skb))
+                {
+                    c.Clear(SKColors.Transparent);
+                    float gy = StripUp * k;
+                    c.DrawRect(0, gy + 1.5f * k, w, 3.5f * k, VaseArt.Fill(col));
+                    for (float x = -26 * k; x < w; x += 26 * k)
+                    {
+                        using (SKPath p = new SKPath())
+                        {
+                            // 巻き波
+                            p.MoveTo(x, gy + 3 * k);
+                            p.CubicTo(x + 5 * k, gy - 17 * k, x + 24 * k, gy - 17 * k, x + 21 * k, gy - 3 * k);
+                            p.CubicTo(x + 19 * k, gy + 2 * k, x + 11 * k, gy + 1 * k, x + 13 * k, gy - 5 * k);
+                            p.LineTo(x + 26 * k, gy + 3 * k); p.Close();
+                            c.DrawPath(p, VaseArt.Fill(col));
+                        }
+                        if (col == Ink) Disc(c, White, x + 16 * k, gy - 5 * k, 1.5f * k);
+                    }
+                }
+                return VaseArt.ToGdi(skb);
+            }
+        }
+    }
+}
