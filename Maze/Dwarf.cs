@@ -165,17 +165,10 @@ namespace Maze
                 return;
             }
 
-            // 壁でない場合：@ と h は攻撃しない（通過もしない）
+            // 壁でない場合：生き物がいれば進まない（自分からは誰も攻撃しない。戦うのは上の foe にやり返すときだけ）
             foreach (Entity e in entitylist)
             {
-                if (e.xpos == nx && e.ypos == ny && (e.graph == '@' || e.graph == 'h'))
-                    return;
-            }
-
-            // 仲間のドワーフも攻撃しない
-            foreach (Entity e in entitylist)
-            {
-                if (e.xpos == nx && e.ypos == ny && e is Dwarf)
+                if (e.xpos == nx && e.ypos == ny && e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@' || e.graph == '&'))
                     return;
             }
 
