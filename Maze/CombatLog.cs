@@ -160,9 +160,10 @@ namespace Maze
             Push(new CombatEvent { attacker = speaker, defender = listener, kind = CombatKind.Talk, text = text });
         }
 
-        public static void AddGive(Entity giver, Entity receiver, Entity item, int gold)
+        public static void AddGive(Entity giver, Entity receiver, Entity item, int gold, bool thanks = false)
         {
-            Push(new CombatEvent { attacker = giver, defender = receiver, item = item, damage = gold, kind = CombatKind.Give });
+            // thanks: 鍛冶屋の仕事（金属を打つ音）ではなく、お礼の品
+            Push(new CombatEvent { attacker = giver, defender = receiver, item = item, damage = gold, success = thanks, kind = CombatKind.Give });
         }
 
         public static void AddEmbed(Entity who, Entity gem, Entity altar, bool success)

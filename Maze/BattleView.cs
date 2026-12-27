@@ -176,7 +176,7 @@ namespace Maze
                             break;
                         case CombatKind.Give:
                             // 鍛冶屋の仕事は、金属を2回打つ音。ほかはクエストのお礼
-                            if (ev.attacker is DwarfSmith) { Cue(cues, Sfx.HitPick, t0 + 0.2f * D); Cue(cues, Sfx.HitPick, t0 + 0.45f * D); }
+                            if (ev.attacker is DwarfSmith && !ev.success) { Cue(cues, Sfx.HitPick, t0 + 0.2f * D); Cue(cues, Sfx.HitPick, t0 + 0.45f * D); }
                             else Cue(cues, Sfx.Reward, t0 + 0.45f * D);
                             break;
                         case CombatKind.Embed: Cue(cues, ev.success ? Sfx.Embed : Sfx.EmbedFail, t0 + 0.5f * D); break;
@@ -1589,7 +1589,7 @@ namespace Maze
                         p.Y -= (float)Math.Sin(u * Math.PI) * 30 * S;
                         DrawFigureAt(g, s.itemFig, p, S * 1.4f, 1, u * 360, 1, time);
                     }
-                    if (lt >= 0.6f * D && lt < 0.95f * D)
+                    if (lt >= 0.6f * D && lt < 0.95f * D && !ev.success)      // success = お礼の品（金貨は動かない）
                     {
                         // お礼の金貨が返ってくる
                         float u = Clamp01((lt - 0.6f * D) / (0.3f * D));
@@ -1602,7 +1602,7 @@ namespace Maze
                         }
                     }
                     DrawBubble(g, "ありがとう！", HeadOf(rc, lane, 0), Hold(lt, 0.5f * D, 0.6f * D, D, D + 800), lane.scale);
-                    DrawRising(g, "+" + ev.damage + " Gold", Color.Gold, head, lt - 0.9f * D, fs);
+                    if (ev.damage > 0) DrawRising(g, "+" + ev.damage + " Gold", Color.Gold, head, lt - 0.9f * D, fs);
                     break;
                 }
 
@@ -1769,7 +1769,7 @@ namespace Maze
             switch (s.ev.dig)
             {
                 case DigStage.Knock:
-                    // 当たるたびに、岩の破片が Dwarf の側へ飛び、「がん」が左から順に出る
+                    // 当たるたびに、岩の破片が掘る者の側へ飛び、「がん」が左から順に出る
                     for (int n = 0; n < 3; n++)
                     {
                         float bt = it - n * BlowMs;

@@ -33,6 +33,7 @@ paths:
 - **錆**: `Weapon.rust()`・`Armor.rust()` は錆びていない錆びる物だけを錆びさせる（1回だけ −1。何度錆びても −1 のまま）。Protect の Scroll で錆びなくなる。鎧は材料に合わせ、革（Leather Armor）と特別な鎧だけが錆びず、鉄の鎧（Ring・Scale・Chain・Banded・Plate Mail）は錆びる。`repairRust()` で錆を落とすと1が戻る
 - **Acid Blob**（`A`、HP 3。2階に1体、3階に2体）: 2ターンに1歩さまよい、生き物のいるマスには入らない。隣のパーティーメンバー（見えない者は除く）に 30% で酸を吐き、鎧を錆びさせる（`CombatKind.AcidSpit`）。殴られると、殴った武器が錆びる（`beat()`）
 - **Dwarf の鍛冶屋**（`DwarfSmith`、`d`、金色、HP 20、`isNonHostile`。2階に1人、Hero から行ける場所）: 初めて隣に来たときに案内する。Hero がぶつかると（`Logic.heroStep()`）仕事を1つ頼める（そのターンは進む）。順番は「錆びた武器を直す → 錆びた鎧を直す（金貨10枚）→ 武器か鎧を +1 鍛える（武器の強さが鎧の固さ以下なら武器、それ以外は鎧。30枚から、頼むたびに10枚ずつ高くなる）」
+  - **宝石の頼みごと**: 初めて会うと「玉座の宝石を4つとも地下4階の祭壇に戻してくれたら、つるはしをやろう」と頼む（`gemsAsked`）。4つはめたあと（`DwarfSmith.gemsReturned`。`Logic.tick()` が `GemQuest.IsCompleted` を入れる）に隣へ行くと、つるはしを1回だけくれる（`pickaxeGiven`）。透明のクロークを着ていても話す（`target` ではなく本物の Hero を見る）
 - **大蜘蛛**（`Spider`、`s`、HP 8・強さ3・固さ1。1階に2体）: 1階の Hero には強すぎる敵で、最初は避けて、Kerkis を手に入れたり強くなったりしてから倒しに来る相手
   - 最初にいた場所が巣（`homeX`・`homeY`）。巣から2マス以内（`NestRange`）しか動かず、Hero が歩いて6歩以内なら近づく
   - 8方向・2マス先まで糸を投げる（`WebRange`。壁で止まる。Companion の魔法と同じ届き方）。25% で当たり、2ターン動けなくする（`frozen`。`CombatKind.Web`、戦闘ビューは蜘蛛の巣の膜 `Anim.web`）。見えない者・すでに動けない者には投げない。隣の相手には噛みつく
@@ -43,7 +44,7 @@ paths:
 - **捕らわれた Satyr**（`CaptiveSatyr`、`h`、HP 8。3階、Hero から遠い場所に1人、Orc 2体が見張り）: 見張りの Orc が3マス以内にいなくなってからパーティーメンバーが隣に来ると助け出せる。助けたあとは Hero について歩き、Hero がそのマスへ進むと位置を入れ替える。3階の `>` から下りるとき3マス以内にいれば、お礼に金貨60枚と Healing Potion（`Potion.CreateHealing()`）をくれて去る。敵は捕らわれた Satyr を攻撃しない
 
 ### Dwarf
-- 文字: `d`、HP=5、素の strength=3、toughness=1。**最初からつるはし（`Weapon.CreatePickaxe()`、name「Pickaxe」、鋭さ3・錆びる）と Ring Mail を装備している**（敵は装備の半分を生かすので、強さ5・固さ2）。倒されると両方落とす。つるはしは床には置かれず、Dwarf からだけ手に入る
+- 文字: `d`、HP=5、素の strength=3、toughness=1。**最初からつるはし（`Weapon.CreatePickaxe()`、name「Pickaxe」、鋭さ3・錆びる）と Ring Mail を装備している**（敵は装備の半分を生かすので、強さ5・固さ2）。倒されると両方落とす。つるはしは床には置かれず、倒された Dwarf が落とすか、鍛冶屋がお礼にくれる
 - **攻撃されたら、相手が隣にいる間は壁をたたくのをやめてやり返す**（`foe`。追いかけない。自分からは誰も攻撃せず、歩く先に生き物がいれば進まない。Hero・Companion・Satyr とは戦わない）。300ターンで倒される割合は、装備とやり返しがないとき12〜13%、今は1%くらい（Orc・Kobold が勝てそうにないと手を出さないため。`gear-and-packs.md` の `canBeat()`）
 - **2ターンに1回**行動（迅速性が低い）
 - **壁優先移動**: 隣接する壁がある方向からランダムに選択。なければランダム移動
@@ -55,6 +56,12 @@ paths:
 - **配置**: `elist`（`initEnemyAndThings()`）の小文字 `d` 列で階ごとの出現数を指定（デフォルトは2階のみ1体）。`clist` の大文字 `D` は Dragon が使用済みのため、Dwarf には小文字 `d` を割り当てている
 - Companion の AI から完全に除外: 魔法攻撃・射線確保・近接攻撃・逃走判定（`getNearestEnemy()`）すべて対象外。魔法の経路上にいれば Companion は撃たない（撃った魔法は経路上の Dwarf にも当たる）
 - **5x5壁クリアで1階上に穴発生**: Dwarf が壁を崩し続け、任意の5x5エリアが壁ゼロになると、その中心座標に対応する1階上の床タイルが穴（`MazeDist.pits`）になる。重複トリガー防止のため `triggeredPits` HashSet で管理。穴は `MazeAlgo.takePendingPits()` → `Logic.processPendingPits()` のパイプラインで `savedFloors[floor-1].maze` に反映される
+
+### Hero の壁掘り（つるはし）
+- つるはし（`Weapon.isPickaxe`）を**構えて**壁にぶつかると掘る（`Logic.heroStep()` → `digWall()`）。1回で1ターン。崩れる確率は**素の強さ**（`hero.strength`。武器の分は入れない）で決まる: 10%＋強さ×10%（10〜50%）。金貨は出ない。絵と音は Dwarf と同じ `CombatLog.AddDig()`
+- `breakWall()` を使うので、5x5 の壁がなくなると、Dwarf のときと同じく上の階に穴が開く
+- **6階の海峡の壁の帯だけは掘れない**（`isStraitWall()`。掘れるとスキュラも渦も避けて渡れてしまう）。帯の列は、ゲート2つを除く18マスが壁であることで見分ける。ここを通らずに進めない壁をほかに作ったら、同じように掘れなくすること
+- Companion は構えず、掘らない（`companion.md`）
 
 ### 穴タイルと落下
 - 穴は `MazeDist.pits` (HashSet<string>) で管理。`isPit(x,y)` / `addPit(x,y)` で操作

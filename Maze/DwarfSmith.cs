@@ -29,6 +29,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.Serialization;
 
 namespace Maze
 {
@@ -45,6 +47,9 @@ namespace Maze
         public const int EnchantStep = 10;
         public int enchantPrice = FirstEnchantPrice;
         bool wasAdjacent;
+        [OptionalField] bool gemsAsked;         // 宝石を祭壇に戻すよう頼んだ
+        [OptionalField] bool pickaxeGiven;      // お礼のつるはしを渡した
+        internal static bool gemsReturned;      // 4つの宝石がすべて祭壇に戻った。Logic.tick() が毎ターン入れる
 
         public DwarfSmith(MazeAlgo maze) : base(maze)
         {
@@ -65,13 +70,38 @@ namespace Maze
             CombatLog.AddTalk(this, to, line);
         }
 
-        // Hero が隣に来た最初のターンに、商売の案内をする
+        // Hero が隣に来た最初のターンに、宝石のことを頼み（1回だけ）、商売の案内をする。
+        // 宝石が4つとも祭壇に戻ったあとに会うと、お礼につるはしをくれる（1回だけ）。
+        // target は Hero が透明のクロークを着ていると別の場所になるので、本物の Hero を見る
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            target = entitylist.OfType<Hero>().FirstOrDefault() ?? target;
             bool adjacent = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
+            if (adjacent && gemsReturned && !pickaxeGiven)
+            {
+                GivePickaxe(maze, target);
+                wasAdjacent = true;
+                return;
+            }
+            if (adjacent && !gemsAsked && !gemsReturned)
+            {
+                gemsAsked = true;
+                Say("玉座の宝石は、わしの一族が磨いたものだ。盗まれて困っておる。4つとも地下4階の祭壇に戻してくれたら、礼にわしのつるはしをやろう", target);
+            }
             if (adjacent && !wasAdjacent)
                 Say("金貨を払えば、錆を落としたり、武器や鎧を鍛えたりしてやろう。（ぶつかると頼める。直すのは" + RepairPrice + "枚、鍛えるのは" + enchantPrice + "枚）", target);
             wasAdjacent = adjacent;
+        }
+
+        void GivePickaxe(MazeAlgo maze, Entity hero)
+        {
+            pickaxeGiven = true;
+            Weapon pick = Weapon.CreatePickaxe(maze);
+            pick.graph = ' ';                   // 拾われた物と同じく、床には表示しない
+            hero.itemlist.Add(new Item(pick));
+            Say("宝石を戻してくれたのか！ 恩に着る。約束のつるはしだ。構えて壁にぶつかれば、壁を掘れるぞ", hero);
+            Console.WriteLine("{0} は {1} をもらった", hero.name, pick.name);
+            CombatLog.AddGive(this, hero, pick, 0, true);
         }
 
         // Hero がぶつかったときの仕事。何かしたら true

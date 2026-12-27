@@ -47,6 +47,7 @@ paths:
   - Enchant Weapon・Enchant Armor・Protect は貯めておき、`ENCHANT_FLOOR`（5）階から今の武器・鎧に使う。階は `Logic.tick()` が `Companion.currentFloor` に入れる
   - 自分ではもう役に立たない物（`scrollUseless()`: Sleep、Identify＝Potion はすぐ飲むので識別する物がない、錆びない装備への Protect）は床に置いていく（「X は Y を置いていった」）。Hero が拾える
 - `)`（武器）・`[`（鎧）: 拾って自動装備。今より弱い or 同レベルなら drop
+- **つるはし**（`Weapon.isPickaxe`）: 構えず、壁も掘らない。Hero が持っていなければ拾いに行き、Hero の隣まで運んで足元に置く（`bringPickaxe()`。運んでいる間は2歩手前で止まらず隣まで行く）。仲間が一度置いた物（`Weapon.putDown`。Hero が `d` で落とした物も）は拾わない
 - **名前付き武器（`engraveName` あり）**: 装備・dropせずクエストアイテムとして保持
 - 有害判定: Poison/LoseStrength/Amnesia Potion、Scroll of Sleep
 - **拾っても捨てるだけの物は探しに行かない**（`Companion.wouldDiscard()`）: 今の装備以下の武器・鎧（名前付きのクエストアイテムは除く）、識別済みで有害な Potion、`scrollUseless()` の Scroll。探しに行くと「拾う→すぐ捨てる→Hero について1歩離れる→また拾いに戻る」を繰り返してそばから離れなくなるため

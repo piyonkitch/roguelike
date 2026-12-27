@@ -405,7 +405,8 @@ namespace Maze
             // Hero 追従（マンハッタン距離ではなく実際の経路長で判定する。
             // 壁を挟むとマンハッタン距離だけでは近く見えてしまい、動かなくなるバグを防ぐ）
             string route = routeToFollow(maze, entitylist, target);
-            if (route == "" || route.Length <= FOLLOW_DISTANCE)
+            // つるはしを運んでいる間は、渡せるよう隣まで行く
+            if (route == "" || route.Length <= (hasPickaxe(this) ? 1 : FOLLOW_DISTANCE))
             {
                 autoEquip(entitylist);
                 return;
@@ -434,6 +435,8 @@ namespace Maze
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
                 if (wouldDiscard(e)) continue;
+                // つるはしは Hero に運ぶために拾う。仲間が置いた物と、Hero がもう持っているときは拾いに行かない
+                if (e is Weapon p && p.isPickaxe && (p.putDown || hasPickaxe(hero))) continue;
                 // 大蜘蛛の巣の宝など、生きている大蜘蛛の近くの物は拾いに行かない（巣に入って糸と噛みつきでやられるため）
                 if (entitylist.Any(sp => sp is Spider && sp.hit > 0 && Math.Abs(sp.xpos - e.xpos) + Math.Abs(sp.ypos - e.ypos) <= Spider.NestRange + Spider.WebRange)) continue;
                 int distToItem = Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos);
@@ -458,7 +461,7 @@ namespace Maze
         private bool wouldDiscard(Entity e)
         {
             if (e is Weapon w)
-                return w.engraveName == null && weapon != null && w.sharpness <= ((Weapon)weapon).sharpness;
+                return w.engraveName == null && !w.isPickaxe && weapon != null && w.sharpness <= ((Weapon)weapon).sharpness;
             if (e is Armor a)
                 return armor != null && ArmorValue(a) <= ArmorValue((Armor)armor);
             if (e is Scroll s) return scrollUseless(s);
@@ -501,6 +504,27 @@ namespace Maze
                 itemlist.RemoveAt(i);
                 Console.WriteLine("{0} は {1} を {2} のために置いた", name, itemName, needy.name);
                 return;     // 1ターンに1個
+            }
+        }
+
+        static bool hasPickaxe(Entity who)
+        {
+            return who.itemlist.Any(i => i.entity is Weapon w && w.isPickaxe);
+        }
+
+        // 持っているつるはしを、Hero の隣（同じマスも）に来たら足元に置く。壁を掘るのは Hero だけ
+        private void bringPickaxe(List<Entity> entitylist)
+        {
+            if (weapon is Weapon held && held.isPickaxe) weapon = null;      // 前の版のセーブで構えていた
+            Hero hero = entitylist.OfType<Hero>().FirstOrDefault(h => h.hit > 0);
+            if (hero == null || Math.Abs(hero.xpos - xpos) + Math.Abs(hero.ypos - ypos) > 1) return;
+            for (int i = itemlist.Count - 1; i >= 0; i--)
+            {
+                if (!(itemlist[i].entity is Weapon w) || !w.isPickaxe) continue;
+                w.putDown = true;
+                dropToFloor(w, entitylist);
+                itemlist.RemoveAt(i);
+                Console.WriteLine("{0} は {1} を {2} のために置いた", name, w.name, hero.name);
             }
         }
 
@@ -814,13 +838,16 @@ namespace Maze
 
         private void autoEquip(List<Entity> entitylist)
         {
+            // つるはしは構えず、Hero の隣に来たら足元に置く
+            bringPickaxe(entitylist);
+
             // 武器の自動装備・弱い武器のdrop
             for (int i = itemlist.Count - 1; i >= 0; i--)
             {
                 Entity e = itemlist[i].entity;
                 if (!e.isWieldable()) continue;
                 if (e == weapon) continue;                      // 装備中はスキップ
-                if (e is Weapon qw && qw.engraveName != null) continue;  // クエストアイテムは装備しない
+                if (e is Weapon qw && (qw.engraveName != null || qw.isPickaxe)) continue;  // クエストアイテムとつるはしは装備しない
 
                 Weapon newWeapon = (Weapon)e;
                 if (weapon == null || newWeapon.sharpness > ((Weapon)weapon).sharpness)

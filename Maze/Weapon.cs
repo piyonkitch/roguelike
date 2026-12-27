@@ -57,6 +57,11 @@ namespace Maze
         public bool needsProtect { get { return rustable || isRust; } }  // Protect の Scroll がまだ役に立つか（錆びる・錆びている）
         public bool isRust;    // 錆びた
 
+        // つるはし。Hero が構えて壁にぶつかると壁を掘れる（Logic.digWall()）。Companion は構えず、Hero のところへ運ぶ
+        public bool isPickaxe { get { return origName == "Pickaxe"; } }
+        // つるはし: Hero か Companion が床に置いた。Companion はもう拾わない（拾っては置くのを繰り返さないため）。誰かが拾うと戻る
+        [OptionalField] public bool putDown;
+
         public Weapon(MazeAlgo maze, int floor)
             : base(maze)
         {
@@ -92,7 +97,7 @@ namespace Maze
             }
         }
 
-        // Dwarf が持っているつるはし。床には落ちておらず、倒された Dwarf が落とす（強さは Short Sword と同じ）
+        // Dwarf が持っているつるはし（強さは Short Sword と同じ）。床には落ちておらず、鍛冶屋がお礼にくれるか、倒された Dwarf が落とす
         public static Weapon CreatePickaxe(MazeAlgo maze)
         {
             return new Weapon(maze, 3) { name = "Pickaxe" };
@@ -139,6 +144,7 @@ namespace Maze
         public override void pickup(Entity user)
         {
             user.itemlist.Add(new Item(this));          // weapon はまとめない
+            putDown = false;
             if (!user.suppressConsole)
                 Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }

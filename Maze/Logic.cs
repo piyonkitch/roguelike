@@ -1170,6 +1170,7 @@ namespace Maze
                 if (hero.polymorphed > 0) hero.polymorphed--;
                 hero.naturalRegen();              // 自然回復（ほかの者は Entity.move() で）
                 Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
+                DwarfSmith.gemsReturned = gemQuest.IsCompleted;   // 鍛冶屋がお礼のつるはしを渡すかの判断に使う
 
                 foreach (Entity e in entitylist.ToList())  // ToList() でスナップショットを作りループ中の変更を許容
                 {
@@ -1338,6 +1339,7 @@ namespace Maze
                     Console.WriteLine("玉座の間が震え、床に下り階段が現れた！");
                 }
                 gemQuest.hiddenStair = false;
+                Console.WriteLine("地下2階の鍛冶屋に知らせよう。");
                 return;
             }
 
@@ -1726,10 +1728,46 @@ namespace Maze
                 tick();
                 return;
             }
+            // つるはしを構えて壁にぶつかったら、壁を掘る（そのターンは動かない）
+            if (hero.weapon is Weapon pick && pick.isPickaxe && hero.hit > 0 && hero.charmed <= 0 && hero.frozen <= 0 && hero.polymorphed <= 0 &&
+                tx >= 0 && ty >= 0 && tx < Constant.NGRID && ty < Constant.NGRID && maze.isWall(tx, ty))
+            {
+                digWall(tx, ty);
+                tick();
+                return;
+            }
             if (hero.charmed <= 0) hero.manualmove(dir, maze, entitylist);
             if (checkAndHandleHeroFall()) return;
             if (hero.xpos != ox || hero.ypos != oy) tellAltarHint();
             tick();
+        }
+
+        // Hero が壁を1回たたく。崩れる確率は素の強さで変わる（1 なら 20%、2 なら 30%…4 以上は 50%）。
+        // 5x5 の壁がなくなると、Dwarf が掘ったときと同じく上の階に穴が開く（breakWall()）
+        private readonly Random digRnd = Rng.Create();
+        private void digWall(int x, int y)
+        {
+            if (isStraitWall(x))
+            {
+                Console.WriteLine("この岩は硬くて歯が立たない");
+                return;
+            }
+            Console.WriteLine("がんがんがん");
+            CombatLog.AddDig(hero, DigStage.Knock);
+            if (digRnd.Next(100) >= Math.Max(10, Math.Min(50, 10 + hero.strength * 10))) return;
+            maze.breakWall(x, y);
+            Console.WriteLine("{0} は壁を砕いた！", hero.name);
+            CombatLog.AddDig(hero, DigStage.Break);
+        }
+
+        // 6階の海峡の壁の帯か。掘れると、スキュラも渦も避けて渡れてしまう。
+        // 帯はゲート2つを除く18マスが壁の列なので、壁の数で見分ける（帯の列の番号はセーブに入っていない）
+        private bool isStraitWall(int x)
+        {
+            if (floor != 6 || (x != Constant.NGRID / 2 && x != Constant.NGRID / 2 - 1)) return false;
+            int walls = 0;
+            for (int y = 0; y < Constant.NGRID; y++) if (maze.isWall(x, y)) walls++;
+            return walls >= Constant.NGRID - 2;
         }
 
         // 空いている祭壇の上に乗ったら、宝石のはめ込み方を教える
@@ -1950,6 +1988,7 @@ namespace Maze
             e.xpos = hero.xpos;
             e.ypos = hero.ypos;
             e.graph = e.graphOrig;
+            if (e is Weapon w && w.isPickaxe) w.putDown = true;     // 自分で置いたつるはしは、Companion が拾って持ってこない
             entitylist.Add(e);
 
             if (hero.itemlist[index].num == 0) hero.itemlist.RemoveAt(index);
