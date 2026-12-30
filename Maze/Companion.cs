@@ -223,6 +223,8 @@ namespace Maze
                     int bx = xpos + (beach[0] == '→' ? 1 : beach[0] == '←' ? -1 : 0), by = ypos + (beach[0] == '↓' ? 1 : beach[0] == '↑' ? -1 : 0);
                     ahead = entitylist.FirstOrDefault(o => o.xpos == bx && o.ypos == by && isOtherParty(o));
                 }
+                // 前の1体も材料を運んでいれば、自分で先へ進むので待つ（2体が毎ターン入れ替わり続けて、進めないことがあった）
+                if (ahead is Companion && ahead.itemlist.Any(i => i.entity is RaftPart)) { autoEquip(entitylist); return; }
                 if (ahead is Companion)
                 {
                     int ox = xpos, oy = ypos;

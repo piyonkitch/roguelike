@@ -89,7 +89,8 @@ namespace Maze
         public bool charybdis;      // Fall: カリュブディスの渦か
         public DigStage dig;        // Dig の段階
         public Sfx sound;           // Sound の音
-        public int hurt;            // Wave: 岩に叩きつけられたダメージ
+        public int hurt;            // Wave: 受けたダメージ（8階の筏）
+        public bool rock;           // Wave: 岩に叩きつけられたか
         public bool sail;           // Raft: 帆布があるか
     }
 
@@ -144,9 +145,9 @@ namespace Maze
             Push(new CombatEvent { attacker = who, kind = CombatKind.Fall, floor = floor, charybdis = charybdis });
         }
 
-        public static void AddWave(Entity who, int dx, int hurt = 0, List<Entity> crew = null)
+        public static void AddWave(Entity who, int dx, int hurt = 0, bool rock = false, List<Entity> crew = null)
         {
-            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx, hurt = hurt, crew = crew });
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx, hurt = hurt, rock = rock, crew = crew });
         }
 
         public static void AddRaft(Entity who, int timber, bool sail, bool done)

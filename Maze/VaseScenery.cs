@@ -29,6 +29,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using SkiaSharp;
 
 #pragma warning disable CS0618     // SKPath の組み立て方（VaseArt.cs と同じ）
@@ -44,6 +45,7 @@ namespace Maze
         static readonly SKColor Clay = VaseArt.Clay, Ink = VaseArt.Ink, Red = VaseArt.Red, White = VaseArt.White;
         static readonly SKColor Thin = Blend(0.20f);        // 薄い釉（遠くの物）
         static readonly SKColor Thick = Blend(0.38f);       // 少し濃い釉（近くの物・線）
+        static readonly Color ThickG = Color.FromArgb(Thick.Red, Thick.Green, Thick.Blue);
 
         static SKColor Blend(float t)
         {
@@ -360,57 +362,66 @@ namespace Maze
         }
 
         //
-        // 6階の動く波。1周期ずつ同じ形なので、横に長い帯を1枚作っておき、ずらして貼るだけにする
+        // 動く波（6階と8階の海）。同じ形の巻き波を、海面のゆったりしたうねりに乗せて流す。
+        // 波の1つ1つを伸び縮みさせたり形を変えたりすると、生き物のように見えて気持ちが悪いので、しない
         //
-        static Bitmap[] strips;
-        static int stripW; static float stripK;
-        const float StripUp = 16;          // 帯の中での水面の高さ（×k）
 
-        public static void DrawWaves(Graphics g, float W, float gy, float scale, float time)
+        // 1/f ゆらぎ: 速さを約2倍ずつ変えた波を同じ強さで足す（ゆっくりした変化も速い変化も同じくらい含まれる）。およそ -1〜1
+        static float Pink(float t, int seed)
         {
-            float k = Math.Max(0.55f, scale), period = 26 * k;
-            if (strips == null || stripW != (int)W || stripK != k)
-            {
-                if (strips != null) foreach (Bitmap b in strips) b.Dispose();
-                strips = new[] { Strip(W, k, Thick), Strip(W, k, Ink) };
-                stripW = (int)W; stripK = k;
-            }
-            // 奥の波は薄い色でゆっくり、手前の黒い波は速く。上下にもわずかに揺れる
-            float back = (time * 7 * k + period / 2) % period, front = (time * 15 * k) % period;
-            Paste(g, strips[0], -back, gy - (StripUp + 7) * k + (float)Math.Sin(time * 1.1f) * 1.5f * k);
-            Paste(g, strips[1], -front, gy - StripUp * k + (float)Math.Sin(time * 1.6f + 1) * 0.8f * k);
+            double s = 0, f = 0.045;
+            for (int i = 0; i < 5; i++, f *= 2.07) s += Math.Sin(2 * Math.PI * f * t + seed * 1.7 + i * i * 2.4);
+            return (float)(s / 2.6);
         }
 
-        static void Paste(Graphics g, Bitmap b, float x, float y) { g.DrawImage(b, new RectangleF(x, y, b.Width, b.Height)); }
-
-        static Bitmap Strip(float W, float k, SKColor col)
+        // 海面のうねり（左へ進む長い波2つ。強さは 1/f ゆらぎでゆっくり変わる）。下がプラスで、およそ -1〜1。筏の揺れにも使う
+        internal static float Swell(float x, float t)
         {
-            int w = (int)Math.Ceiling(W + 54 * k), h = (int)Math.Ceiling((StripUp + 6) * k);
-            using (SKBitmap skb = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul)))
-            {
-                using (SKCanvas c = new SKCanvas(skb))
+            double a = Math.Sin(0.95 * t + 0.0125 * x), b = Math.Sin(1.45 * t + 0.027 * x + 2.1);
+            return (float)(a + 0.6 * b) * (1 + 0.3f * Pink(t * 0.4f, 9)) / 1.3f;
+        }
+
+        // うねりの高さ（ピクセル）
+        internal static float SwellHeight(float scale, bool storm) { return (storm ? 4.5f : 2.6f) * Math.Max(0.55f, scale); }
+
+        // 波が流れた距離。流れる速さも 1/f ゆらぎで少し変わる
+        internal static float Drift(float speed, float t, int seed) { return speed * (t + 0.33f * Pink(t * 0.3f, seed)); }
+
+        public static void DrawWaves(Graphics g, float W, float gy, float scale, float time, bool storm)
+        {
+            // 奥の波は薄い色でゆっくり、手前の黒い波は速く
+            float k = Math.Max(0.55f, scale), rise = SwellHeight(scale, storm);
+            WaveRow(g, W, gy - 7 * k, k, time, rise, storm, false);
+            WaveRow(g, W, gy, k, time, rise, storm, true);
+        }
+
+        static void WaveRow(Graphics g, float W, float gy, float k, float time, float rise, bool storm, bool front)
+        {
+            float period = 26 * k, tall = storm ? 1.3f : 1f, sx = front ? 0 : 90;
+            float pos = Drift((front ? 15 : 7) * (storm ? 1.5f : 1) * k, time, front ? 3 : 4) + (front ? 0 : period / 2);
+            float first = -((pos % period + period) % period) - period;
+            using (Brush body = new SolidBrush(front ? VaseArt.InkG : ThickG))
+            using (Brush white = new SolidBrush(VaseArt.WhiteG))
+                for (float x0 = first; x0 < W + period; x0 += period)
                 {
-                    c.Clear(SKColors.Transparent);
-                    // 波は左へ流すので（DrawWaves）、進む向きの左へ崩れるよう、下の右向きの形を左右逆にして描く
-                    c.Scale(-1, 1, w / 2f, 0);
-                    float gy = StripUp * k;
-                    c.DrawRect(0, gy + 1.5f * k, w, 3.5f * k, VaseArt.Fill(col));
-                    for (float x = -26 * k; x < w; x += 26 * k)
+                    float x1 = x0 + period, d0 = Swell(x0 + sx, time) * rise, d1 = Swell(x1 + sx, time) * rise;
+                    // 巻き波。進む向きの左へ崩れるよう、x は右端から左へ測る
+                    Func<float, float, PointF> at = (x, y) => new PointF(x1 - x * k, gy + (y < 0 ? y * tall : y) * k + d1 + (d0 - d1) * x / 26);
+                    using (GraphicsPath p = new GraphicsPath())
                     {
-                        using (SKPath p = new SKPath())
-                        {
-                            // 巻き波
-                            p.MoveTo(x, gy + 3 * k);
-                            p.CubicTo(x + 5 * k, gy - 17 * k, x + 24 * k, gy - 17 * k, x + 21 * k, gy - 3 * k);
-                            p.CubicTo(x + 19 * k, gy + 2 * k, x + 11 * k, gy + 1 * k, x + 13 * k, gy - 5 * k);
-                            p.LineTo(x + 26 * k, gy + 3 * k); p.Close();
-                            c.DrawPath(p, VaseArt.Fill(col));
-                        }
-                        if (col == Ink) Disc(c, White, x + 16 * k, gy - 5 * k, 1.5f * k);
+                        p.AddBezier(at(0, 3), at(5, -17), at(24, -17), at(21, -3));
+                        p.AddBezier(at(21, -3), at(19, 2), at(11, 1), at(13, -5));
+                        p.AddLine(at(13, -5), at(26, 3));
+                        p.AddLine(at(26, 3), new PointF(x0 - 0.5f, gy + 9 * k));
+                        p.AddLine(new PointF(x0 - 0.5f, gy + 9 * k), new PointF(x1 + 0.5f, gy + 9 * k));
+                        p.CloseFigure();
+                        g.FillPath(body, p);
                     }
+                    if (!front) continue;
+                    PointF c = at(16, -5);
+                    float r = 1.5f * k;
+                    g.FillEllipse(white, c.X - r, c.Y - r, r * 2, r * 2);
                 }
-                return VaseArt.ToGdi(skb);
-            }
         }
     }
 }

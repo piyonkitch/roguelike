@@ -497,7 +497,7 @@ namespace Maze
         }
     }
 
-    // 川の口の岸（8階の海の向こう）: なだらかな丘と、葦
+    // 川の口（8階の海の向こう）: 岸に横たえた水がめから、水が海へ流れ出る（古代ギリシャの絵で、川の神が持つ水がめ）
     class ShoreFig : Figure
     {
         // 壺絵（黒像式）: VaseItems で描く
@@ -506,21 +506,54 @@ namespace Maze
         public ShoreFig() { height = 0.8f; }
         public override float Top { get { return -70f; } }
         public override float CenterY { get { return -30f; } }
-        public override float HalfWidth { get { return 55f; } }
+        public override float HalfWidth { get { return 80f; } }
+
+        // 流れ落ちる水の中の位置（どちらの絵でも使う）。s: 0＝沖の側の縁、1＝岸の側の縁。t: 0＝水がめの口、1＝海
+        internal static PointF Water(float s, float t)
+        {
+            float u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            float x0 = 2 * a - 22 * b - 26 * c - 44 * d, y0 = -44 * a - 42 * b - 20 * c + 5 * d;
+            float x1 = 4 * a - 4 * b - 6 * c - 4 * d, y1 = -32 * a - 26 * b - 14 * c + 5 * d;
+            return new PointF(x0 + (x1 - x0) * s, y0 + (y1 - y0) * s);
+        }
+
+        // 水の線 i が、今どこまで流れ落ちたか（0〜1）と、どの筋を流れるか
+        internal static float Flow(int i, Anim a) { return (a.time * 0.7f + i * 0.375f) % 1f; }
+        internal static float Lane(int i) { return 0.14f + i % 4 * 0.24f; }
 
         protected override void Draw(Graphics g, Anim a)
         {
-            Color hill = Tone(Color.FromArgb(86, 128, 70), a), reed = Tone(Color.FromArgb(180, 180, 90), a);
-            using (GraphicsPath path = new GraphicsPath())
+            Color hill = Tone(Color.FromArgb(86, 128, 70), a), reed = Tone(Color.FromArgb(180, 180, 90), a), leaf = Tone(Color.FromArgb(60, 104, 56), a);
+            Color water = Tone(Color.FromArgb(120, 180, 225), a), foam = Tone(Color.FromArgb(225, 240, 250), a);
+            Color jar = Tone(Color.FromArgb(190, 110, 62), a), band = Tone(Color.FromArgb(120, 56, 36), a), dark = Tone(Color.FromArgb(70, 36, 26), a);
+            Poly(g, hill, new PointF(-26, 5), new PointF(-16, -14), new PointF(4, -24), new PointF(40, -28), new PointF(80, -26), new PointF(80, 5));
+            Line(g, Tone(Color.FromArgb(110, 78, 48), a), 3f, new PointF(68, -26), new PointF(68, -42));
+            foreach (PointF q in new[] { new PointF(60, -45), new PointF(75, -45), new PointF(67, -51) }) Circle(g, leaf, q, 8f);
+            PointF[] fall = new PointF[26];
+            for (int i = 0; i <= 12; i++) { fall[i] = Water(0, i / 12f); fall[25 - i] = Water(1, i / 12f); }
+            Poly(g, water, fall);
+            for (int i = 0; i < 8; i++)
             {
-                path.AddBezier(-55, 4, -30, -10, -10, -46, 20, -48);
-                path.AddLine(55, -44, 55, 4);
-                path.CloseFigure();
-                using (Brush b = new SolidBrush(hill)) g.FillPath(b, path);
+                float t = Flow(i, a), s = Lane(i);
+                Line(g, foam, 1.4f, Water(s, t), Water(s, Math.Min(1, t + 0.09f)));
+                Line(g, foam, 1.4f, Water(s, Math.Min(1, t + 0.09f)), Water(s, Math.Min(1, t + 0.18f)));
             }
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 5; i++) Circle(g, foam, new PointF(-46 + i * 10, 2 - (float)Math.Abs(Math.Sin(a.time * 4 + i * 1.7f)) * 5), 2.8f);
+            // 水がめ（少し口を下げて横たえる）
+            GraphicsState st = g.Save();
+            g.TranslateTransform(4, -38);
+            g.RotateTransform(-8);
+            Poly(g, jar, new PointF(37, -6), new PointF(45, -9), new PointF(45, 9), new PointF(37, 6));
+            Poly(g, jar, new PointF(8, -7), new PointF(-2, -9), new PointF(-2, 9), new PointF(8, 7));
+            using (Brush b = new SolidBrush(jar)) g.FillEllipse(b, 4, -14, 36, 28);
+            using (Brush b = new SolidBrush(dark)) g.FillEllipse(b, -5, -10, 6, 20);
+            using (Brush b = new SolidBrush(water)) g.FillEllipse(b, -4, -6, 4, 15);
+            Line(g, band, 2.4f, new PointF(14, -11), new PointF(14, 11));
+            Line(g, band, 2.4f, new PointF(31, -10), new PointF(31, 10));
+            g.Restore(st);
+            for (int i = 0; i < 5; i++)
             {
-                float x = -42 + i * 8, sway = (float)Math.Sin(a.time * 1.5f + i) * 2;
+                float x = 22 + i * 6, sway = (float)Math.Sin(a.time * 1.5f + i) * 2;
                 Line(g, reed, 1.8f, new PointF(x, 4), new PointF(x + sway, -20 - i % 3 * 5));
             }
         }

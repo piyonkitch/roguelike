@@ -11,7 +11,7 @@ paths:
 - Companion は `isPartyMember = true`、`isCompanion = true`
 - Hero が Companion のマスへ移動すると位置を入れ替える。Companion は自発的に入れ替えない（8階で木材を運ぶときだけ、もう1人の Companion と入れ替わる）
 - Companion の AI（`Companion.move()`）の優先順位:
-  - （8階だけ、下の 0 より先）**筏に乗っている間は動かない**（`onRaft`。`floor-8.md`）→ **木材・帆布を持っていれば浜へ運ぶ**（`routeToBeach()`。Hero から離れていても運ぶ。もう1人の Companion が狭い道をふさいでいたら入れ替わる。入れ替わらないと2人とも動かなくなった）
+  - （8階だけ、下の 0 より先）**筏に乗っている間は動かない**（`onRaft`。`floor-8.md`）→ **木材・帆布を持っていれば浜へ運ぶ**（`routeToBeach()`。Hero から離れていても運ぶ。もう1人の Companion が狭い道をふさいでいたら入れ替わる。入れ替わらないと2人とも動かなくなった。前の1人も木材・帆布を運んでいれば、入れ替わらずに待つ。毎ターン入れ替わり続けて進めなくなった）
   0. **Heroから離れすぎ**（マンハッタン距離 > 8）: 他の行動をキャンセルして即座にHeroへ追従（`MAX_HERO_DISTANCE = 8`）
   1. **クエストアイテム配達**（名前付き武器を所持）: その物を欲しがっている者（`Entity.wantedQuestItem` が engraveName と一致する者。Silenos＝Kerkis、Elpenor＝櫂）がこの階にいればそちらへ移動。隣接したら待機（受け取りは受け取る側の `doMove()`）
   2. **魔法攻撃**（HP > max/3 かつ MP > 0）: 8方向2マスに敵がいて射線上に味方がいなければ魔法を放つ

@@ -192,7 +192,8 @@ namespace Maze
         const int SeaX = 13;                        // ここから東が海。1つ西の列が砂浜
         const int IsleArrivalX = 5;                 // 島に着く場所は、この列より西
         const int IsleRegen = 50;                   // 島にいる間の自然回復（%）
-        const int StormDamage = 3;                  // 大波で岩に叩きつけられたときのダメージ
+        const int StormDamage = 5;                  // 大波で岩に叩きつけられたときのダメージ（筏の全員）
+        const int WashDamage = 2;                   // 大波に流されただけのときのダメージ（同上）
         public CalypsoQuest calypsoQuest = new CalypsoQuest();
         private bool isleValid;                     // 8階に必要な物をすべて置けた（isMazeAcceptable() で見る）
 
@@ -557,7 +558,7 @@ namespace Maze
 
         // 海の大波（ポセイドンの怒りを買っているときだけ）。2ターン前に来る向きを予告する。
         // 岩の陰・川の口にいるときと、乗っている誰かがイーノーのヴェールを持っているときは流されない。
-        // 筏ごと流され、岩にぶつかると乗っている全員がダメージを受ける
+        // 筏ごと流され、乗っている全員がダメージを受ける（岩にぶつかると大きい）
         private void applySeaStorm()
         {
             CalypsoQuest q = calypsoQuest;
@@ -608,13 +609,11 @@ namespace Maze
                 if (!maze.isSea(nx, hero.ypos) || maze.isCalm(nx, hero.ypos)) break;      // 浜に打ち上げられた・川の口に入った
             }
             foreach (Entity e in crew) { e.xpos = hero.xpos; e.ypos = hero.ypos; }
-            if (crash)
-            {
-                foreach (Entity e in crew) e.hit -= StormDamage;
-                Console.WriteLine("筏が岩に叩きつけられた！（{0}に {1} のダメージ）", crew.Count > 1 ? "乗っている全員" : hero.name, StormDamage);
-            }
-            else if (moved > 0) Console.WriteLine("筏は{0}へ流された", to);
-            if (moved > 0 || crash) CombatLog.AddWave(hero, dx * Math.Max(1, moved), crash ? StormDamage : 0, crew);
+            if (moved == 0 && !crash) return;
+            int hurt = crash ? StormDamage : WashDamage;
+            foreach (Entity e in crew) e.hit -= hurt;
+            Console.WriteLine("{0}（{1}に {2} のダメージ）", crash ? "筏が岩に叩きつけられた！" : "筏は" + to + "へ流され、波をかぶった", crew.Count > 1 ? "乗っている全員" : hero.name, hurt);
+            CombatLog.AddWave(hero, dx * Math.Max(1, moved), hurt, crash, crew);
             foreach (Entity e in crew.Where(e => e.hit <= 0))
             {
                 Console.WriteLine("{0} は波にのまれて倒れた", e.name);

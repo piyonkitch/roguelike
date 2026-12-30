@@ -205,7 +205,7 @@ namespace Maze
                         case CombatKind.Lightning: Cue(cues, Sfx.Thunder, t0 + 0.2f * D); break;
                         case CombatKind.Frostbite: Cue(cues, Sfx.Frostbite, t0 + 0.5f * D); break;
                         case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
-                        case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); if (ev.hurt > 0) Cue(cues, Sfx.GiantSmash, t0 + 0.6f * D); break;
+                        case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); if (ev.rock) Cue(cues, Sfx.GiantSmash, t0 + 0.6f * D); break;
                         case CombatKind.Raft: Cue(cues, Sfx.HitBlunt, t0 + 0.4f * D); if (ev.success) Cue(cues, Sfx.Reward, t0 + 0.6f * D); break;
                         case CombatKind.Charm: Cue(cues, Sfx.SirenSong, t0 + 0.15f * D); break;
                         case CombatKind.Polymorph: Cue(cues, Sfx.CirceWarp, t0 + 0.3f * D); break;
@@ -525,7 +525,7 @@ namespace Maze
                     // 同じ筏の仲間は、波と反対側（Hero の後ろ）に並ぶ
                     for (int i = mates; i >= 1; i--) lane.actors.Add(MakeActor(ev.crew[i], s.atk.x + way * i * CrewGap, -way, i));
                     lane.actors.Add(s.atk);
-                    if (ev.hurt > 0)
+                    if (ev.rock)
                     {
                         // 流された先の岩（後ろに描く）
                         int moved = Math.Min(2, Math.Abs(ev.damage));
@@ -615,7 +615,7 @@ namespace Maze
             {
                 bool down = stair is Stair;
                 bool river = down && logic.floor == 8;      // 8階の > は、海の向こうの岸（川の口）
-                Actor st = MakeObject(river ? (Figure)new ShoreFig() : new StairFig(down), river ? 285 : 190, 1, river ? "川の口" : down ? "下り階段" : "上り階段", stair);
+                Actor st = MakeObject(river ? (Figure)new ShoreFig() : new StairFig(down), river ? 275 : 190, 1, river ? "川の口" : down ? "下り階段" : "上り階段", stair);
                 st.backdrop = true;
                 st.labelTop = true;
                 lane.actors.Add(st);
@@ -1071,11 +1071,24 @@ namespace Maze
             foreach (Actor a in lane.actors.Where(x => x.backdrop)) DrawActor(g, lane, a, anims[a], motions[a], S);
 
             // 海の上（8階）: パーティーの足元に筏を描く
+            Action rock = null;
             if (IsSeaScene(SceneFloor))
             {
                 // 足を前に投げ出して座るので、向いている側を長くする
                 List<Actor> crew = lane.actors.Where(a => OnRaft(a) && !motions[a].hidden).ToList();
-                if (crew.Count > 0) DrawRaft(g, crew.Min(a => a.x + offs[a] - (a.dir > 0 ? 24 : 38) * S), crew.Max(a => a.x + offs[a] + (a.dir > 0 ? 38 : 24) * S), lane.groundY + 7 * S, S, -1, true, time);
+                if (crew.Count > 0)
+                {
+                    // 筏と乗っている者は、海面のうねり（波と同じ VaseScenery.Swell()）に乗って上下し、少し傾く
+                    bool storm = SceneFloor == StormScene;
+                    float cx = crew.Average(a => a.x + offs[a]), cy = lane.groundY + 7 * S;
+                    float bob = VaseScenery.Swell(cx, time) * VaseScenery.SwellHeight(lane.scale, storm);
+                    float tilt = (VaseScenery.Swell(cx + 50, time) - VaseScenery.Swell(cx - 50, time)) * (storm ? 2.3f : 1.3f);
+                    rock = () => { g.TranslateTransform(cx, cy + bob); g.RotateTransform(tilt); g.TranslateTransform(-cx, -cy); };
+                    GraphicsState st = g.Save();
+                    rock();
+                    DrawRaft(g, crew.Min(a => a.x + offs[a] - (a.dir > 0 ? 24 : 38) * S), crew.Max(a => a.x + offs[a] + (a.dir > 0 ? 38 : 24) * S), lane.groundY + 7 * S, S, -1, true, time);
+                    g.Restore(st);
+                }
             }
 
             // 影（壺絵には影を描かない）
@@ -1099,7 +1112,13 @@ namespace Maze
             List<Actor> drawOrder = lane.actors.Where(a => !a.backdrop && !a.frontRow)
                                                .OrderBy(a => anims[a].strike > 0 ? 1 : 0).ToList();
             drawOrder.AddRange(lane.actors.Where(a => a.frontRow));
-            foreach (Actor a in drawOrder) DrawActor(g, lane, a, anims[a], motions[a], S);
+            foreach (Actor a in drawOrder)
+            {
+                GraphicsState st = g.Save();
+                if (rock != null && OnRaft(a)) rock();
+                DrawActor(g, lane, a, anims[a], motions[a], S);
+                g.Restore(st);
+            }
 
             foreach (Sched s in lane.evs)
             {
@@ -1655,7 +1674,7 @@ namespace Maze
 
                 case CombatKind.Wave:
                     DrawWave(g, lane, Math.Sign(ev.damage), lt, D, S, time);
-                    DrawRising(g, ev.hurt > 0 ? "岩に激突！ -" + ev.hurt : "大波！", Color.FromArgb(150, 210, 255), head, lt - (ev.hurt > 0 ? 0.6f : 0.3f) * D, fs);
+                    DrawRising(g, (ev.rock ? "岩に激突！" : "大波！") + (ev.hurt > 0 ? " -" + ev.hurt : ""), Color.FromArgb(150, 210, 255), head, lt - (ev.rock ? 0.6f : 0.3f) * D, fs);
                     break;
 
                 case CombatKind.Raft:
@@ -2459,7 +2478,7 @@ namespace Maze
             if (VaseArt.Enabled)
             {
                 int ln = Math.Max(1, lanes.Count);
-                for (int i = 0; i < ln; i++) VaseScenery.DrawWaves(g, pic.Width, GroundY(ln, i), Scales[ln - 1], time);
+                for (int i = 0; i < ln; i++) VaseScenery.DrawWaves(g, pic.Width, GroundY(ln, i), Scales[ln - 1], time, floor == StormScene);
                 return;
             }
             int W = pic.Width, H = pic.Height;
@@ -2472,15 +2491,15 @@ namespace Maze
                     waves[i] = new PointF(rnd.Next(W), hz + 6 + rnd.Next((int)(H - hz)));
                 wavesW = W; wavesH = H;
             }
-            // ゆっくり横に流し（手前＝画面の下ほど速い）、1本ずつ位相をずらして上下にわずかに揺らす
+            // ゆっくり左へ流し（手前＝画面の下ほど速い）、海面のうねりに乗せて上下させる（手前ほど大きく。壺絵の波と同じうねり）
             using (Pen p = new Pen(Color.FromArgb(50, 170, 210, 255), 1))
                 for (int i = 0; i < waves.Length; i++)
                 {
                     float depth = (waves[i].Y - hz) / (H - hz);          // 0=奥 1=手前
                     float speed = 4 + 6 * depth;                          // 毎秒 4〜10px
                     float span = W + 28;
-                    float x = ((waves[i].X + time * speed) % span + span) % span - 14;
-                    float y = waves[i].Y + (float)Math.Sin(time * 0.8f + i * 1.3f) * 1.5f;
+                    float x = ((waves[i].X - VaseScenery.Drift(speed * (floor == StormScene ? 1.5f : 1), time, 3)) % span + span) % span - 14;
+                    float y = waves[i].Y + VaseScenery.Swell(x, time) * VaseScenery.SwellHeight(1, floor == StormScene) * (0.4f + 0.6f * depth);
                     g.DrawArc(p, x, y, 14, 5, 200, 140);
                 }
         }

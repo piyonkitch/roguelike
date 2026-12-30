@@ -267,15 +267,38 @@ namespace Maze
             Ln(c, Ochre, 1.2f, P(-8.5f, -12.5f), P(8.5f, -12.5f));
         }
 
-        // 川の口の岸: 黒い丘と葦
+        // 川の口: 岸に横たえた水がめから、白い水が海へ流れ出る（川の神の水がめ）。木と葦
         internal static void Shore(SKCanvas c, Anim a)
         {
-            OPoly(c, Ink, Clay, 0.9f, P(-55, 4), P(-34, -7), P(-14, -28), P(4, -42), P(24, -48), P(55, -46), P(55, 4));
-            Ln(c, Clay, 1.1f, P(-24, -8), P(-6, -26), P(14, -37)); Ln(c, Clay, 1.1f, P(2, -8), P(16, -22), P(36, -30));
-            for (int i = 0; i < 6; i++)
+            Func<float, float, SKPoint> water = (s, t) => { System.Drawing.PointF w = ShoreFig.Water(s, t); return P(w.X, w.Y); };
+            OPoly(c, Ink, Clay, 0.9f, P(-26, 5), P(-16, -14), P(4, -24), P(40, -28), P(80, -26), P(80, 5));
+            Ln(c, Ink, 2.9f, P(68, -26), P(69, -35), P(67, -42));
+            foreach (SKPoint q in new[] { P(60, -45), P(75, -45), P(67, -51) }) ODisc(c, Ink, Clay, q, 8f, 0.8f);
+            using (SKPath w = new SKPath())
             {
-                float x = -46 + i * 7, y = -18 - i % 3 * 6, sway = Sin(a.time * 1.5f + i) * 2;
-                Ln(c, Ink, 1.5f, P(x, 4), P(x + sway, y)); OOval(c, Red, Ink, R(x + sway - 1.6f, y - 7, 3.2f, 8), 0.4f);
+                w.MoveTo(water(0, 0));
+                for (int i = 1; i <= 12; i++) w.LineTo(water(0, i / 12f));
+                for (int i = 12; i >= 0; i--) w.LineTo(water(1, i / 12f));
+                w.Close();
+                c.DrawPath(w, VaseArt.Stroke(Ink, 2f)); c.DrawPath(w, VaseArt.Fill(White));
+            }
+            for (int i = 0; i < 8; i++)      // 流れ落ちる水の線
+            {
+                float t = ShoreFig.Flow(i, a), s = ShoreFig.Lane(i);
+                Ln(c, Ink, 1f, water(s, t), water(s, Math.Min(1, t + 0.09f)), water(s, Math.Min(1, t + 0.18f)));
+            }
+            for (int i = 0; i < 5; i++) ODisc(c, White, Ink, P(-46 + i * 10, 2 - Math.Abs(Sin(a.time * 4 + i * 1.7f)) * 5), 2.6f, 0.8f);      // しぶき
+            // 水がめ: 赤い帯と、ぎざぎざの模様
+            c.Save(); c.Translate(4, -38); c.RotateDegrees(-8);
+            OOval(c, Ink, Clay, R(4, -14, 36, 28), 1f); OPoly(c, Ink, Clay, 1f, P(8, -7), P(-2, -9), P(-2, 9), P(8, 7)); OOval(c, White, Ink, R(-5, -10, 6, 20), 1f);
+            OPoly(c, Ink, Clay, 1f, P(37, -6), P(45, -9), P(45, 9), P(37, 6));
+            Ln(c, Red, 2.2f, P(14, -12), P(14, 12)); Ln(c, Red, 2.2f, P(32, -11), P(32, 11));
+            for (int i = -1; i <= 1; i++) Ln(c, Clay, 1f, P(18, i * 6), P(21, i * 6 - 3), P(24, i * 6), P(27, i * 6 - 3), P(29, i * 6 - 1));
+            c.Restore();
+            for (int i = 0; i < 5; i++)      // 葦
+            {
+                float x = 22 + i * 6, y = -14 - i % 3 * 5, sway = Sin(a.time * 1.5f + i) * 2;
+                Ln(c, Clay, 3f, P(x, 4), P(x + sway, y)); Ln(c, Ink, 1.5f, P(x, 4), P(x + sway, y)); OOval(c, Red, Clay, R(x + sway - 1.6f, y - 7, 3.2f, 8), 0.7f);
             }
         }
 
