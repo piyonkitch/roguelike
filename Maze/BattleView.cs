@@ -838,8 +838,8 @@ namespace Maze
                     a.strike = Math.Max(a.strike, k);
                     if (IsMelee(kind) && lt >= 0 && lt < D) a.aimY = AimY(s);
                     if (IsMelee(kind)) m.off += actor.dir * k * LungeDist(s, lane);
-                    if (IsMelee(kind) && actor.fig is DogFig dog)       // 番犬は跳んで近づき、跳んで戻る
-                        m.yoff -= ((float)Math.Sin(Math.PI * k) * 9f + k * (dog.SnoutY - dog.StrikePoint(AimY(s)).Y)) * BaseScale * lane.scale;
+                    if (IsMelee(kind) && actor.fig is BeastFig beast)   // 狼・獅子・番犬は跳んで近づき、跳んで戻る
+                        m.yoff -= beast.Leap(k, AimY(s)) * BaseScale * lane.scale;
                     if ((kind == CombatKind.Magic || kind == CombatKind.Polymorph || kind == CombatKind.Meet) && lt >= 0 && lt < D) a.cast = true;
                 }
                 if (s.def == actor)

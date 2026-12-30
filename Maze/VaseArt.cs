@@ -801,13 +801,13 @@ namespace Maze
                 case VaseHead.Dwarf:
                     {
                         ODisc(c, Ink, Clay, h, R);
-                        // 長いひげ
-                        OPoly(c, Ink, Clay, 1.0f, P(h.X - R * 0.3f, h.Y + R * 0.2f), P(h.X + R * 1.05f, h.Y + R * 0.2f), P(h.X + R * 0.3f, h.Y + R * 2.5f));
-                        for (int i = 0; i < 3; i++) Ln(c, Clay, 0.8f, P(h.X + R * (0.0f + i * 0.35f), h.Y + R * 0.5f), P(h.X + R * (0.2f + i * 0.08f), h.Y + R * 2.0f));
+                        // 長いひげ（帽子との間に目が入るだけ空ける）
+                        OPoly(c, Ink, Clay, 1.0f, P(h.X - R * 0.3f, h.Y + R * 0.5f), P(h.X + R * 1.0f, h.Y + R * 0.5f), P(h.X + R * 0.3f, h.Y + R * 2.5f));
+                        for (int i = 0; i < 3; i++) Ln(c, Clay, 0.8f, P(h.X + R * (0.0f + i * 0.35f), h.Y + R * 0.8f), P(h.X + R * (0.2f + i * 0.08f), h.Y + R * 2.0f));
                         // とんがり帽子
-                        OPoly(c, Ink, Clay, 1.1f, P(h.X - R * 1.1f, h.Y - R * 0.3f), P(h.X - R * 0.3f, h.Y - R * 2.3f), P(h.X + R * 1.1f, h.Y - R * 0.35f));
-                        Ln(c, Red, 1.5f * H, P(h.X - R * 1.0f, h.Y - R * 0.45f), P(h.X + R * 1.0f, h.Y - R * 0.5f));
-                        Eye(c, h, R, Clay, squint, H);
+                        OPoly(c, Ink, Clay, 1.1f, P(h.X - R * 1.1f, h.Y - R * 0.45f), P(h.X - R * 0.3f, h.Y - R * 2.4f), P(h.X + R * 1.1f, h.Y - R * 0.5f));
+                        Ln(c, Red, 1.5f * H, P(h.X - R * 1.0f, h.Y - R * 0.6f), P(h.X + R * 1.0f, h.Y - R * 0.65f));
+                        ManEye(c, h, R, Clay, squint);
                         break;
                     }
                 case VaseHead.Satyr:
@@ -825,7 +825,7 @@ namespace Maze
                         if (o.elder)
                             for (int i = 0; i < 5; i++) Disc(c, Red, Add(h, Dir(1.75f + i * 0.42f, R * 1.02f)), R * 0.24f);
                         else Ln(c, Red, 1.3f * H, P(h.X - R * 0.5f, h.Y - R * 0.75f), P(h.X + R * 0.85f, h.Y - R * 0.5f));
-                        Eye(c, h, R, skinLn, squint, H);
+                        ManEye(c, h, R, skinLn, squint);
                         break;
                     }
                 case VaseHead.Skull:
@@ -866,7 +866,7 @@ namespace Maze
                     Ln(c, Red, 1.3f * H, P(h.X - R * 0.85f, h.Y - R * 0.8f), P(h.X + R * 0.85f, h.Y - R * 0.9f));
                     OPoly(c, White, Ink, 0.8f, P(h.X + R * 0.15f, h.Y - R * 0.8f), P(h.X - R * 1.6f, h.Y - R * 2.2f), P(h.X - R * 1.3f, h.Y - R * 1.35f), P(h.X - R * 0.5f, h.Y - R * 0.7f));
                     Ln(c, Ink, 0.8f, P(h.X - R * 0.2f, h.Y - R * 0.95f), P(h.X - R * 1.2f, h.Y - R * 1.7f));
-                    Eye(c, h, R, skinLn, squint, H);
+                    ManEye(c, h, R, skinLn, squint);
                     break;
                 case VaseHead.Letter:
                     ODisc(c, Ink, Clay, h, R);
@@ -877,8 +877,8 @@ namespace Maze
                 default:
                     ODisc(c, skin, skinLn, h, R);
                     if (o.trim != 0) Ln(c, o.trim == 2 ? White : Red, 1.5f * H, P(h.X - R * 0.9f, h.Y - R * 0.4f), P(h.X + R * 0.6f, h.Y - R * 0.8f));
-                    else Ln(c, skinLn, 1.1f, P(h.X - R * 0.9f, h.Y - R * 0.1f), P(h.X + R * 0.95f, h.Y - R * 0.45f));   // 鉢巻き・帽子のふち
-                    Eye(c, h, R, skinLn, squint, H);
+                    else Ln(c, skinLn, 1.1f, P(h.X - R * 0.95f, h.Y - R * 0.3f), P(h.X + R * 0.8f, h.Y - R * 0.6f));   // 鉢巻き・帽子のふち
+                    ManEye(c, h, R, skinLn, squint);
                     break;
             }
             if (o.beard && kind != VaseHead.Pig)
@@ -931,13 +931,6 @@ namespace Maze
             Disc(c, Ink, e, r);
             Ring(c, line, 0.85f, e, r);
             Disc(c, line, e, r * 0.42f);
-        }
-
-        static void Eye(SKCanvas c, SKPoint h, float R, SKColor line, bool squint, float H)
-        {
-            SKPoint e = P(h.X + R * 0.5f, h.Y - R * 0.05f);
-            if (squint) Ln(c, line, 1.0f, P(e.X - 2 * H, e.Y), P(e.X + 2 * H, e.Y));
-            else Ring(c, line, 0.9f, e, 1.5f * H);
         }
 
         //

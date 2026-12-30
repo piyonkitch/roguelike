@@ -699,11 +699,7 @@ namespace Maze
         public override float CenterY { get { return base.CenterY * size / 0.95f; } }
         public override float HalfWidth { get { return base.HalfWidth * size / 0.95f; } }
         public override PointF Mouth { get { return new PointF(base.Mouth.X * size / 0.95f, base.Mouth.Y * size / 0.95f); } }
-        // 狼や獅子と違い、口が相手に届く所まで跳びかかる（BattleView.LungeDist()）。噛みついたときの鼻先の位置
-        // 宙に浮いている相手（Bat）には、その高さまで跳び上がる
-        public override PointF StrikePoint(float aimY) { return new PointF(58f * size / 0.95f, aimY < -60f ? aimY : SnoutY); }
-        public float SnoutY { get { return -42f * size / 0.95f; } }
-        public override float MaxLunge { get { return 1000f; } }
+        protected override PointF Bite { get { return new PointF(base.Bite.X * size / 0.95f, base.Bite.Y * size / 0.95f); } }
         protected override Color Coat { get { return silver ? Color.FromArgb(205, 212, 222) : Color.FromArgb(232, 186, 70); } }
         protected override Color Shade { get { return silver ? Color.FromArgb(120, 130, 148) : Color.FromArgb(150, 105, 30); } }
 
@@ -735,7 +731,12 @@ namespace Maze
         public override float CenterY { get { return -32f * S; } }
         public override float HalfWidth { get { return 44f * S; } }
         public override PointF Mouth { get { return new PointF(46f * S, -44f * S); } }
-        public override float MaxLunge { get { return 14f; } }
+        // 相手に届く所まで跳びかかる（BattleView.LungeDist()）。当たる所は、噛みつく鼻先。壺絵の獅子は立ち上がるので、前足の爪
+        protected virtual PointF Bite { get { return !lion ? new PointF(58, -42) : VaseArt.Enabled ? new PointF(44, -55) : new PointF(68, -44); } }
+        // 宙に浮いている相手（Bat）には、その高さまで跳び上がる
+        public override PointF StrikePoint(float aimY) { return new PointF(Bite.X, aimY < -60f ? aimY : Bite.Y); }
+        // 跳んで近づき、跳んで戻るときの高さ（k = 0〜1。1 で相手に届く）
+        public float Leap(float k, float aimY) { return (float)Math.Sin(Math.PI * k) * 9f + k * (Bite.Y - StrikePoint(aimY).Y); }
         protected override bool CustomDeath { get { return true; } }
 
         protected override void Draw(Graphics g, Anim a)
