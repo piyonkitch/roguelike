@@ -69,6 +69,7 @@ namespace Maze
             else if (e is Shade) f = new ShadeFig();
             else if (e is Teiresias) f = new TeiresiasFig();
             else if (e is Calypso) f = new CalypsoFig();
+            else if (e is Hermes) f = new HermesFig();
             else if (e is GorgonHead) f = new GorgonHeadFig();
             else f = new GenericFig();
             f.entity = e;
@@ -1055,6 +1056,60 @@ namespace Maze
             for (int i = 0; i < 4; i++) Circle(g, Tone(Color.FromArgb(250, 235, 240), a), new PointF(h.X - R * 0.8f + i * R * 0.5f, h.Y - R * 0.75f - (i % 3 == 0 ? 0 : R * 0.2f)), R * 0.2f);
             Circle(g, Tone(Color.FromArgb(40, 90, 70), a), new PointF(h.X + R * 0.5f, h.Y - R * 0.05f), R * 0.14f);
             Line(g, Tone(Color.FromArgb(200, 80, 90), a), 1.3f, new PointF(h.X + R * 0.5f, h.Y + R * 0.5f), new PointF(h.X + R * 0.85f, h.Y + R * 0.45f));
+        }
+    }
+
+    // ヘルメース: つばの広い旅の帽子と、翼のあるサンダル、2匹の蛇がからむ伝令の杖
+    class HermesFig : Humanoid
+    {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Traveller, beard = true, herald = true, trim = 2, fall = VaseFall.Fade }; } }
+
+        public HermesFig() { color = Color.FromArgb(235, 195, 90); defaultWeapon = WeaponKind.Staff; }
+
+        static readonly Color Feather = Color.FromArgb(250, 250, 245);
+
+        protected override void DrawBehind(Graphics g, Rig r, Anim a)
+        {
+            // 肩から背中へ流れる短い外套
+            float f = (float)Math.Sin(a.time * 4) * 2;
+            Poly(g, Tone(Color.FromArgb(170, 60, 60), a), new PointF(r.shoulder.X + 4, r.shoulder.Y - 1), new PointF(r.shoulder.X - 4, r.shoulder.Y - 1),
+                 new PointF(r.shoulder.X - 18 + f, r.shoulder.Y + 28), new PointF(r.hip.X - 4, r.hip.Y + 4));
+        }
+
+        protected override void DrawFeet(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            float flap = (float)Math.Sin(a.time * 9) * 2;
+            foreach (PointF p in new[] { r.lFoot, r.rFoot })
+            {
+                Line(g, c, w, p, new PointF(p.X + 5, p.Y));
+                Poly(g, Tone(Feather, a), new PointF(p.X, p.Y - 2), new PointF(p.X - 13, p.Y - 13 + flap), new PointF(p.X - 11, p.Y - 5 + flap * 0.5f), new PointF(p.X - 4, p.Y - 1));
+            }
+        }
+
+        protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            base.DrawHead(g, r, a, c, w);
+            PointF h = r.head; float R = r.headR;
+            Color hat = Tone(Color.FromArgb(150, 110, 60), a);
+            using (Brush b = new SolidBrush(hat)) g.FillPie(b, h.X - R * 0.95f, h.Y - R * 1.55f, R * 1.9f, R * 1.9f, 180, 180);
+            Line(g, hat, 2.6f, new PointF(h.X - R * 1.7f, h.Y - R * 0.45f), new PointF(h.X + R * 1.8f, h.Y - R * 0.65f));
+            Poly(g, Tone(Feather, a), new PointF(h.X + R * 0.1f, h.Y - R * 0.8f), new PointF(h.X - R * 1.5f, h.Y - R * 2.1f), new PointF(h.X - R * 1.2f, h.Y - R * 1.3f), new PointF(h.X - R * 0.5f, h.Y - R * 0.65f));
+        }
+
+        protected override void DrawFront(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            if (a.hideWeapon || a.pig) return;
+            // 杖の先: 8の字にからみ、上が開いた2匹の蛇
+            PointF top = Add(r.rHand, Dir(r.weaponAngle, WeaponLength(WeaponKind.Staff))), up = Dir(r.weaponAngle, 1);
+            Color gold = Tone(Color.FromArgb(235, 200, 70), a);
+            Ring(g, gold, 1.8f, new PointF(top.X + up.X * 4, top.Y + up.Y * 4), 4f);
+            foreach (int side in new[] { -1, 1 })
+            {
+                PointF n = new PointF(-up.Y * side, up.X * side);
+                Lines(g, gold, 1.8f, new PointF(top.X + up.X * 8, top.Y + up.Y * 8), new PointF(top.X + up.X * 11 + n.X * 4, top.Y + up.Y * 11 + n.Y * 4),
+                      new PointF(top.X + up.X * 15 + n.X * 3.5f, top.Y + up.Y * 15 + n.Y * 3.5f), new PointF(top.X + up.X * 17 + n.X * 0.8f, top.Y + up.Y * 17 + n.Y * 0.8f));
+            }
         }
     }
 

@@ -297,7 +297,7 @@ namespace Maze
         internal static SKPaint Stroke(SKColor c, float w) { strokeP.Color = c; strokeP.StrokeWidth = w; strokeP.StrokeCap = SKStrokeCap.Round; strokeP.StrokeJoin = SKStrokeJoin.Round; return strokeP; }
     }
 
-    enum VaseHead { Plain, Helmet, Hood, Cyclops, Giant, Pig, Woman, Jackal, Boar, Dwarf, Satyr, Skull, Elder, Letter }
+    enum VaseHead { Plain, Helmet, Hood, Cyclops, Giant, Pig, Woman, Jackal, Boar, Dwarf, Satyr, Skull, Elder, Letter, Traveller }
     enum VaseFall { Topple, Squash, Fade, Scatter }
 
     // 壺絵での見た目（EnemyDesigns の各絵が Humanoid.Vase で返す）
@@ -317,6 +317,7 @@ namespace Maze
         public bool apron;          // 鍛冶屋の前掛け
         public bool elder;          // 白いひげと赤い葉の冠（Silenos）
         public bool hide;           // 毛皮の腰巻き（巨人）
+        public bool herald;         // ヘルメースの外套・翼のあるサンダル・伝令の杖
         public int trim;            // 飾りの色（0 なし・1 赤・2 白）
         public VaseFall fall = VaseFall.Topple;
     }
@@ -433,8 +434,18 @@ namespace Maze
             {
                 float f = (float)Math.Sin(a.time * 4) * 2 * H;
                 OPoly(c, Ink, Clay, 1.2f, Add(sh0, P(-2 * H, -3 * H)), Add(sh0, P(6 * H, 0)), P(hip.X - 4 * H, hip.Y + 6 * H),
-                      P(hip.X - 22 * H + f, hip.Y + 14 * H), P(sh0.X - 18 * H + f, sh0.Y + 10 * H));
+                      P(hip.X - 22 * H + f, hip.Y + (a.sit ? 7 : 14) * H), P(sh0.X - 18 * H + f, sh0.Y + 10 * H));
                 for (int i = 0; i < 5; i++) Disc(c, White, Mid(P(hip.X - 4 * H, hip.Y + 6 * H), P(hip.X - 22 * H + f, hip.Y + 14 * H), (i + 0.5f) / 5f), 1.1f * H);
+            }
+
+            // ヘルメースの短い外套（奥）
+            if (o.herald)
+            {
+                float f = (float)Math.Sin(a.time * 4) * 2 * H;
+                SKPoint c0 = P(hip.X - 3 * H, hip.Y + 3 * H), c1 = P(sh0.X - 20 * H + f, sh0.Y + 30 * H);
+                OPoly(c, Ink, Clay, 1.2f, Add(sh0, P(5 * H, -3 * H)), Add(sh0, P(-5 * H, -2 * H)), c1, c0);
+                Ln(c, Red, 2f * H, Mid(c0, c1, 0.1f), Mid(c0, c1, 0.92f));
+                Ln(c, Clay, 0.9f, Add(sh0, P(-3 * H, 4 * H)), Mid(c0, c1, 0.6f));
             }
 
             // 馬のしっぽ（奥）
@@ -535,7 +546,7 @@ namespace Maze
                     else
                     {
                         // 短い衣
-                        SKPoint hem = Add(hip, Mul(u, -12 * H));
+                        SKPoint hem = Add(hip, Mul(u, (a.sit ? -5 : -12) * H));
                         OPoly(c, cloth, clothLn, 1.2f, Add(waist, Mul(n, 6.5f * H)), Add(waist, Mul(n, -6.5f * H)), Add(hem, Mul(n, -10.5f * H)), Add(hem, Mul(n, 11.5f * H)));
                         for (int i = -1; i <= 1; i++) Ln(c, clothLn, 0.9f, Add(waist, Mul(n, i * 3.5f * H)), Add(hem, Mul(n, i * 7 * H)));
                         for (int i = 0; i < 5; i++) Disc(c, o.trim == 2 ? White : Red, Add(Add(hem, Mul(u, 2.3f * H)), Mul(n, (-8 + i * 4) * H)), 1.2f * H);
@@ -558,12 +569,27 @@ namespace Maze
 
             Head(c, h, r, o, a, skin, skinLn, H);
             if (!a.hideWeapon && !pig) Weapon(c, h, r, a, H);
+            if (o.herald && !a.hideWeapon && !pig) SnakesOfStaff(c, Add(V(r.rHand), Dir(r.weaponAngle, 34 * H)), Dir(r.weaponAngle, 1), H);
 
             // 手前の腕
             OLimb(c, skin, skinLn, sh0, V(r.rElbow), 6.8f * H, 5.2f * H);
             OLimb(c, skin, skinLn, V(r.rElbow), V(r.rHand), 5.2f * H, 4f * H);
             if (o.talons || h.WeaponFor(a) == WeaponKind.Claw)
                 for (int i = -1; i <= 1; i++) Ln(c, White, 1.1f * H, V(r.rHand), Add(V(r.rHand), Dir(r.weaponAngle + i * 0.4f, 5.5f * H)));
+        }
+
+        // 伝令の杖の先: 8の字にからみ、上が開いた2匹の蛇（top は棒の先、d は棒の向き）
+        static void SnakesOfStaff(SKCanvas c, SKPoint top, SKPoint d, float H)
+        {
+            SKPoint n = P(-d.Y, d.X);
+            for (int pass = 0; pass < 2; pass++)     // 地の色の縁 → 黒
+            {
+                SKColor col = pass == 0 ? Clay : Ink;
+                float w = (pass == 0 ? 4.4f : 2.2f) * H;
+                Ring(c, col, w, Add(top, Mul(d, 4 * H)), 4.2f * H);
+                foreach (int side in new[] { -1, 1 })
+                    Bez(c, col, w, Add(top, Mul(d, 8 * H)), Add(Add(top, Mul(d, 10 * H)), Mul(n, side * 7 * H)), Add(Add(top, Mul(d, 17 * H)), Mul(n, side * 6 * H)), Add(Add(top, Mul(d, 17 * H)), Mul(n, side * 1.6f * H)));
+            }
         }
 
         static void Foot(SKCanvas c, VaseLook o, SKPoint f, SKColor skin, SKColor skinLn, float H)
@@ -574,6 +600,12 @@ namespace Maze
                 return;
             }
             OLimb(c, skin, skinLn, f, Add(f, P(6 * H, 0)), 4f * H, 3f * H);
+            if (o.herald)      // かかとの翼
+            {
+                OPoly(c, White, Ink, 0.8f, Add(f, P(0, -2 * H)), Add(f, P(-14 * H, -13 * H)), Add(f, P(-12 * H, -5 * H)), Add(f, P(-4 * H, 0)));
+                Ln(c, Ink, 0.8f, Add(f, P(-3 * H, -2 * H)), Add(f, P(-11 * H, -8 * H)));
+                Ln(c, Red, 1.4f * H, Add(f, P(-2 * H, -4 * H)), Add(f, P(3 * H, -4 * H)));
+            }
         }
 
         // 鎧: 革は赤い帯、金属はうろこのきざみ、氷の鎧は白い菱形、錆びた鎧は赤い点
@@ -795,6 +827,22 @@ namespace Maze
                     OPoly(c, White, Ink, 0.8f, P(h.X - R * 0.2f, h.Y + R * 0.2f), P(h.X + R * 1.0f, h.Y + R * 0.3f), P(h.X + R * 0.2f, h.Y + R * 3.0f));
                     Ln(c, Red, 1.4f * H, P(h.X - R * 0.95f, h.Y - R * 0.45f), P(h.X + R * 0.6f, h.Y - R * 0.8f));
                     Ln(c, Clay, 1.1f, P(h.X + R * 0.25f, h.Y - R * 0.15f), P(h.X + R * 0.75f, h.Y - R * 0.1f));   // 閉じた目
+                    break;
+                case VaseHead.Traveller:
+                    // つばの広い旅の帽子と、その翼
+                    ODisc(c, skin, skinLn, h, R);
+                    using (SKPath crown = new SKPath())
+                    {
+                        crown.AddArc(new SKRect(h.X - R * 0.95f, h.Y - R * 1.6f, h.X + R * 0.95f, h.Y + R * 0.5f), 180, 180);
+                        crown.Close();
+                        c.DrawPath(crown, VaseArt.Stroke(Clay, 2.2f));
+                        c.DrawPath(crown, VaseArt.Fill(Ink));
+                    }
+                    OLimb(c, Ink, Clay, P(h.X - R * 1.7f, h.Y - R * 0.45f), P(h.X + R * 1.8f, h.Y - R * 0.65f), 2.6f * H, 2.6f * H, 1.0f);
+                    Ln(c, Red, 1.3f * H, P(h.X - R * 0.85f, h.Y - R * 0.8f), P(h.X + R * 0.85f, h.Y - R * 0.9f));
+                    OPoly(c, White, Ink, 0.8f, P(h.X + R * 0.15f, h.Y - R * 0.8f), P(h.X - R * 1.6f, h.Y - R * 2.2f), P(h.X - R * 1.3f, h.Y - R * 1.35f), P(h.X - R * 0.5f, h.Y - R * 0.7f));
+                    Ln(c, Ink, 0.8f, P(h.X - R * 0.2f, h.Y - R * 0.95f), P(h.X - R * 1.2f, h.Y - R * 1.7f));
+                    Eye(c, h, R, skinLn, squint, H);
                     break;
                 case VaseHead.Letter:
                     ODisc(c, Ink, Clay, h, R);

@@ -102,7 +102,7 @@ namespace Maze
             {
                 xpos = rnd.Next(Constant.NGRID);
                 ypos = rnd.Next(Constant.NGRID);
-            } while (maze.isBlocked(xpos, ypos));
+            } while (maze.isBlocked(xpos, ypos) || maze.isSea(xpos, ypos));
         }
 
         public void changePosNear(MazeAlgo maze, int cx, int cy, int maxDist, int maxWalkDist = 10)  // 指定座標の近くに配置
@@ -114,7 +114,7 @@ namespace Maze
                 ypos = rnd.Next(Math.Max(0, cy - maxDist), Math.Min(Constant.NGRID, cy + maxDist + 1));
                 tries++;
                 if (tries > 200) { changePos(maze); return; }  // 見つからなければランダム配置
-                if (maze.isBlocked(xpos, ypos) || maze.isPit(xpos, ypos) || (xpos == cx && ypos == cy)) continue;
+                if (maze.isBlocked(xpos, ypos) || maze.isSea(xpos, ypos) || maze.isPit(xpos, ypos) || (xpos == cx && ypos == cy)) continue;
                 string wk = maze.walk(xpos, ypos, cx, cy);
                 if (wk != "" && wk.Length <= maxWalkDist) return;
             }
@@ -123,6 +123,7 @@ namespace Maze
         private bool tryMove(int x, int y, MazeAlgo maze, List<Entity> entitylist)
         {
             if (maze.isBlocked(x, y)) return false;
+            if (isCompanion && maze.isSea(x, y)) return false;      // 海へは Hero の漕ぐ筏でしか出ない（Logic.syncRaft()）
 
             List<Entity> thigsOnGrid = new List<Entity>(); 
             foreach (Entity e in entitylist)

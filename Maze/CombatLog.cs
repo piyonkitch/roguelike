@@ -84,6 +84,7 @@ namespace Maze
         public UseEffect effect;    // Use の効果（各効果の関数が SetUseEffect で記録する）
         public bool success = true; // Use・Embed が効いたか
         public string text;         // Talk の台詞
+        public List<Entity> crew;   // Wave: 同じ筏に乗っている者（8階。先頭は attacker）
         public int floor;           // Fall: 落ちる前の階
         public bool charybdis;      // Fall: カリュブディスの渦か
         public DigStage dig;        // Dig の段階
@@ -143,9 +144,9 @@ namespace Maze
             Push(new CombatEvent { attacker = who, kind = CombatKind.Fall, floor = floor, charybdis = charybdis });
         }
 
-        public static void AddWave(Entity who, int dx, int hurt = 0)
+        public static void AddWave(Entity who, int dx, int hurt = 0, List<Entity> crew = null)
         {
-            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx, hurt = hurt });
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx, hurt = hurt, crew = crew });
         }
 
         public static void AddRaft(Entity who, int timber, bool sail, bool done)

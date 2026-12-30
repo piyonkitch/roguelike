@@ -107,10 +107,12 @@ namespace Maze
         {
             get
             {
+                if (washed) return StormScene;
                 if (logic.floor != 8 || !logic.maze.isSea(logic.hero.xpos, logic.hero.ypos)) return logic.floor;
                 return logic.polyphemusQuest.poseidonWrath ? StormScene : SeaScene;
             }
         }
+        bool washed;                    // 今の場面は、筏が大波に流されたところ（浜に打ち上げられて Hero がもう陸にいても、海の絵で見せる）
         static bool IsSeaScene(int floor) { return floor == SeaScene || floor == StormScene; }
         int fallFloor = -1;             // Hero が穴に落ちた場面は、落ちる前の階の背景で描く
 
@@ -132,6 +134,7 @@ namespace Maze
             long now = clock.ElapsedMilliseconds;
             CombatEvent heroFall = events.FirstOrDefault(ev => ev.kind == CombatKind.Fall && ev.attacker == logic.hero);
             fallFloor = heroFall != null ? heroFall.floor : -1;
+            washed = events.Any(ev => ev.kind == CombatKind.Wave && ev.crew != null);
             foreach (Lane lane in lanes)
             {
                 foreach (Actor a in lane.actors) if (a.fig != null) a.fig.ReleaseVase();
@@ -184,6 +187,7 @@ namespace Maze
                         case CombatKind.Talk:
                             // 笛は Satyr だけ。ほかの者の台詞は無音
                             if (ev.attacker is Satyr sa) Cue(cues, sa.isQuestGiver ? Sfx.SilenosPipe : Sfx.SatyrPipe, t0);
+                            else if (ev.attacker is Hermes) Cue(cues, Sfx.Sage, t0);
                             break;
                         case CombatKind.Give:
                             // 鍛冶屋の仕事は、金属を2回打つ音。ほかはクエストのお礼
@@ -331,6 +335,7 @@ namespace Maze
         static readonly float[] Scales = { 1f, 0.6f, 0.45f };
         static readonly float[] LeftX = { 112f, 70f, 30f };
         const float RightX = 255f;
+        const float CrewGap = 44f;      // 同じ筏に並んで座る間隔
 
         float GroundY(int lanes, int i)
         {
@@ -404,7 +409,7 @@ namespace Maze
             return result;
         }
 
-        // 戦闘以外の場面。同じ人の「拾う」、同じ Dwarf の「掘る」は1つの段にまとめて順番に再生する
+        // 戦闘以外の場面。同じ人の「拾う」、同じ Dwarf の「掘る」、同じ2人の「話す・渡す」は1つの段にまとめて順番に再生する
         List<Lane> BuildSolo(List<CombatEvent> events)
         {
             List<Lane> result = new List<Lane>();
@@ -414,6 +419,11 @@ namespace Maze
                 bool mergeable = ev.kind == CombatKind.Pickup || ev.kind == CombatKind.Dig;
                 Tuple<CombatKind, Entity> key = Tuple.Create(ev.kind, ev.attacker);
                 Lane lane;
+                if (IsChat(ev.kind))
+                {
+                    lane = result.FirstOrDefault(l => IsChat(l.evs[0].ev.kind) && l.actors.Any(a => a.e == ev.attacker) && l.actors.Any(a => a.e == ev.defender));
+                    if (lane != null) { AppendChat(lane, ev); continue; }
+                }
                 if (mergeable && merge.TryGetValue(key, out lane))
                 {
                     AppendSolo(lane, ev);
@@ -426,6 +436,25 @@ namespace Maze
             }
             return result;
         }
+
+        // 2人で向かい合う場面か（話す・渡す）
+        static bool IsChat(CombatKind k) { return k == CombatKind.Talk || k == CombatKind.Give; }
+
+        // 同じ2人の続き: 立っている所は変えずに、前の台詞を読む間をおいてから始める
+        static void AppendChat(Lane lane, CombatEvent ev)
+        {
+            Sched prev = lane.evs[lane.evs.Count - 1];
+            lane.evs.Add(new Sched
+            {
+                ev = ev, start = prev.start + prev.dur + ChatGapMs, dur = SoloDuration(ev),
+                atk = lane.actors.First(a => a.e == ev.attacker), def = lane.actors.First(a => a.e == ev.defender),
+                itemFig = ev.kind == CombatKind.Give ? ItemDesigns.Create(ev.item) : null
+            });
+        }
+        const float ChatGapMs = 500f;
+
+        // 吹き出しを残す長さ: 続きがあれば、始まるまでに消す
+        static float BubbleTail(Lane lane, Sched s) { return lane.evs[lane.evs.Count - 1] == s ? 800f : ChatGapMs; }
 
         static float SoloDuration(CombatEvent ev)
         {
@@ -466,6 +495,11 @@ namespace Maze
                 case CombatKind.Use:
                     s.atk = MakeActor(ev.attacker, 165, 1, 0);
                     s.itemFig = ItemDesigns.Create(ev.item);
+                    if (IsSeaScene(SceneFloor) && ev.attacker == logic.hero)     // 同じ筏の仲間も描く
+                    {
+                        List<Entity> mates = logic.companions.Where(c => c is Companion k && k.onRaft).ToList();
+                        for (int i = mates.Count; i >= 1; i--) lane.actors.Add(MakeActor(mates[i - 1], s.atk.x - i * CrewGap, 1, i));
+                    }
                     lane.actors.Add(s.atk);
                     break;
                 case CombatKind.Fall:
@@ -485,16 +519,21 @@ namespace Maze
                     break;
                 case CombatKind.Wave:
                     // 押される向きと反対側に立たせ、そこから押し流す
-                    s.atk = MakeActor(ev.attacker, ev.damage > 0 ? 130 : 230, ev.damage > 0 ? -1 : 1, 0);
+                {
+                    int way = Math.Sign(ev.damage), mates = ev.crew != null ? Math.Min(2, ev.crew.Count - 1) : 0;
+                    s.atk = MakeActor(ev.attacker, (way > 0 ? 130 : 230) - way * mates * 22, -way, 0);
+                    // 同じ筏の仲間は、波と反対側（Hero の後ろ）に並ぶ
+                    for (int i = mates; i >= 1; i--) lane.actors.Add(MakeActor(ev.crew[i], s.atk.x + way * i * CrewGap, -way, i));
                     lane.actors.Add(s.atk);
                     if (ev.hurt > 0)
                     {
                         // 流された先の岩（後ろに描く）
-                        int moved = Math.Min(2, Math.Abs(ev.damage)), way = Math.Sign(ev.damage);
-                        s.def = MakeObject(new WallFig(), s.atk.x + way * (moved * 28 * BaseScale + 44), -way, null, null);
+                        int moved = Math.Min(2, Math.Abs(ev.damage));
+                        s.def = MakeObject(new WallFig(), s.atk.x + way * (mates * CrewGap + moved * 28 * BaseScale + 48), -way, null, null);
                         lane.actors.Insert(0, s.def);
                     }
                     break;
+                }
                 case CombatKind.Raft:
                     s.atk = MakeActor(ev.attacker, 100, 1, 0);
                     lane.actors.Add(s.atk);
@@ -508,16 +547,15 @@ namespace Maze
                 case CombatKind.Talk:
                 case CombatKind.Give:
                 {
-                    // 左にパーティメンバー、右に Satyr
-                    Entity party = ev.kind == CombatKind.Talk ? ev.defender : ev.attacker;
-                    Entity satyr = ev.kind == CombatKind.Talk ? ev.attacker : ev.defender;
-                    if (party == null || satyr == null) return null;
-                    Actor pa = MakeActor(party, LeftX[0] + 18, 1, 0);
-                    Actor ha = MakeActor(satyr, RightX - 20, -1, 3);
+                    // 左にパーティメンバー（いなければ聞き手・渡す者）、右に相手。話すときも渡すときも、同じ者は同じ側に立つ
+                    if (ev.attacker == null || ev.defender == null) return null;
+                    bool atkLeft = ev.attacker.isPartyMember != ev.defender.isPartyMember ? ev.attacker.isPartyMember : ev.kind == CombatKind.Give;
+                    Actor pa = MakeActor(atkLeft ? ev.attacker : ev.defender, LeftX[0] + 18, 1, 0);
+                    Actor ha = MakeActor(atkLeft ? ev.defender : ev.attacker, RightX - 20, -1, 3);
                     lane.actors.Add(pa);
                     lane.actors.Add(ha);
-                    s.atk = ev.kind == CombatKind.Talk ? ha : pa;
-                    s.def = ev.kind == CombatKind.Talk ? pa : ha;
+                    s.atk = atkLeft ? pa : ha;
+                    s.def = atkLeft ? ha : pa;
                     if (ev.kind == CombatKind.Give) s.itemFig = ItemDesigns.Create(ev.item);
                     break;
                 }
@@ -740,9 +778,13 @@ namespace Maze
             return Math.Max(0, Math.Min(gap, s.atk.fig.MaxLunge * S));
         }
 
+        // 筏に乗って座っているか（海の上のパーティー全員）
+        bool OnRaft(Actor a) { return a.e != null && a.hpBar && a.e.isPartyMember && IsSeaScene(SceneFloor); }
+        const float SitDrop = 39f;      // 座ると頭や手が下がる量（身長 100 のとき）
+
         Anim ComputeAnim(Lane lane, Actor actor, float t, float time, Motion m)
         {
-            Anim a = new Anim { time = time + actor.phase, dir = actor.dir };
+            Anim a = new Anim { time = time + actor.phase, dir = actor.dir, sit = OnRaft(actor) };
             bool pendFreeze = false, pendCharm = false, pendPig = false;
             bool hitFreeze = false, hitCharm = false, hitPig = false, hitStone = false, hitWeb = false;
 
@@ -898,6 +940,8 @@ namespace Maze
                 case CombatKind.Talk:
                     if (s.atk == actor && lt >= 0 && actor.e is Satyr)   // 手を振るのは Satyr だけ（乗組員・霊・キルケーは振らない）
                         a.wave = Math.Max(a.wave, Hold(lt, 0, 0.1f * D, D, D + 250));
+                    if (s.atk == actor && actor.e is Hermes)     // 空から舞い降りる
+                        m.yoff = -(1 - Ease(lt / (0.35f * D))) * 230 * S;
                     break;
 
                 case CombatKind.Give:
@@ -916,13 +960,14 @@ namespace Maze
                     break;
 
                 case CombatKind.Wave:
-                    if (s.atk != actor || lt < 0) break;
+                    if ((s.atk != actor && (ev.crew == null || !ev.crew.Contains(actor.e))) || lt < 0) break;
                     {
                         // 波が届いたら（0.25D〜0.75D）よろけながら押し流される
                         float u = Clamp01((lt - 0.25f * D) / (0.5f * D));
                         m.off += Math.Sign(ev.damage) * Math.Min(2, Math.Abs(ev.damage)) * 28 * S * Ease(u);
                         a.recoil = Math.Max(a.recoil, 0.6f * Hold(lt, 0.2f * D, 0.3f * D, 0.6f * D, 0.9f * D));
-                        if (u > 0 && u < 1) m.rot += (float)Math.Sin(u * Math.PI) * 10 * Math.Sign(ev.damage);
+                        if (u > 0 && u < 1) m.rot += (float)Math.Sin(u * Math.PI) * (a.sit ? 5 : 10) * Math.Sign(ev.damage);
+                        if (ev.crew != null && actor.e.hit <= 0) a.fall = Math.Max(a.fall, Ease((lt - 0.8f * D) / FallMs));   // 岩にぶつかって倒れた
                     }
                     break;
 
@@ -1028,8 +1073,9 @@ namespace Maze
             // 海の上（8階）: パーティーの足元に筏を描く
             if (IsSeaScene(SceneFloor))
             {
-                List<float> xs = lane.actors.Where(a => a.e != null && a.e.isPartyMember && !motions[a].hidden).Select(a => a.x + offs[a]).ToList();
-                if (xs.Count > 0) DrawRaft(g, xs.Min() - 26 * S, xs.Max() + 26 * S, lane.groundY + 7 * S, S, -1, true, time);
+                // 足を前に投げ出して座るので、向いている側を長くする
+                List<Actor> crew = lane.actors.Where(a => OnRaft(a) && !motions[a].hidden).ToList();
+                if (crew.Count > 0) DrawRaft(g, crew.Min(a => a.x + offs[a] - (a.dir > 0 ? 24 : 38) * S), crew.Max(a => a.x + offs[a] + (a.dir > 0 ? 38 : 24) * S), lane.groundY + 7 * S, S, -1, true, time);
             }
 
             // 影（壺絵には影を描かない）
@@ -1116,13 +1162,14 @@ namespace Maze
 
         PointF HeadOf(Actor a, Lane lane, float off)
         {
-            return new PointF(a.x + off, GroundOf(lane, a) + a.fig.Top * BaseScale * lane.scale);
+            return new PointF(a.x + off, GroundOf(lane, a) + (a.fig.Top + (OnRaft(a) ? SitDrop * a.fig.height : 0)) * BaseScale * lane.scale);
         }
 
         // 手前に構えた手のおおよその位置
         PointF HandOf(Actor a, Lane lane, float forward, float up)
         {
             float S = BaseScale * lane.scale, h = a.fig.height;
+            if (OnRaft(a)) up -= SitDrop;
             return new PointF(a.x + a.dir * forward * S * h, lane.groundY - up * S * h);
         }
 
@@ -1628,7 +1675,10 @@ namespace Maze
                     break;
 
                 case CombatKind.Talk:
-                    DrawBubble(g, ev.text, head, Hold(lt, 0.05f * D, 0.15f * D, D, D + 800), lane.scale);
+                    {
+                    float at = ev.attacker is Hermes ? 0.35f : 0.05f;      // ヘルメースは降り立ってから話す
+                    DrawBubble(g, ev.text, head, Hold(lt, at * D, (at + 0.1f) * D, D, D + BubbleTail(lane, s)), lane.scale);
+                    }
                     break;
 
                 case CombatKind.Give:
@@ -1655,7 +1705,7 @@ namespace Maze
                             DrawCoin(g, p, S);
                         }
                     }
-                    DrawBubble(g, "ありがとう！", HeadOf(rc, lane, 0), Hold(lt, 0.5f * D, 0.6f * D, D, D + 800), lane.scale);
+                    DrawBubble(g, "ありがとう！", HeadOf(rc, lane, 0), Hold(lt, 0.5f * D, 0.6f * D, D, D + BubbleTail(lane, s)), lane.scale);
                     if (ev.damage > 0) DrawRising(g, "+" + ev.damage + " Gold", Color.Gold, head, lt - 0.9f * D, fs);
                     break;
                 }
@@ -1686,6 +1736,19 @@ namespace Maze
             }
         }
 
+        // 帆の縁（高さ 0→20→38→56 の3次曲線）の、上から 14 の高さでの横の位置
+        static float SailEdge(float x0, float x1, float x2, float x3)
+        {
+            float lo = 0, hi = 1;
+            for (int i = 0; i < 12; i++)
+            {
+                float m = (lo + hi) / 2, n = 1 - m;
+                if (3 * n * n * m * 20 + 3 * n * m * m * 38 + m * m * m * 56 < 14) lo = m; else hi = m;
+            }
+            float u = lo, v = 1 - lo;
+            return v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3;
+        }
+
         // 筏: 丸太の切り口を横に並べ、帆柱と帆を立てる。logs が -1 なら x0〜x1 を丸太で埋める
         static void DrawRaft(Graphics g, float x0, float x1, float cy, float S, int logs, bool sail, float time)
         {
@@ -1706,7 +1769,9 @@ namespace Maze
                     using (Brush b = new SolidBrush(Vz ? VWhite : Color.FromArgb(235, 230, 215))) g.FillPath(b, path);
                     using (Pen p = new Pen(wood, 1.6f)) g.DrawPath(p, path);
                 }
-                using (Pen p = new Pen(Vz ? VRed : Color.FromArgb(170, 60, 50), 2.4f * S + 0.4f)) g.DrawLine(p, mid - 36 * S, top + 14 * S, mid + 38 * S, top + 14 * S);
+                // 赤い横縞。帆の縁はふくらみに合わせて動くので、その高さの縁の位置から位置まで引く（はみ出さないように）
+                float xl = SailEdge(-38 * S, -30 * S + sway, -28 * S + sway, -34 * S), xr = SailEdge(38 * S, 48 * S + sway, 46 * S + sway, 34 * S);
+                using (Pen p = new Pen(Vz ? VRed : Color.FromArgb(170, 60, 50), 2.4f * S + 0.4f)) g.DrawLine(p, mid + xl + 1.5f * S, top + 14 * S, mid + xr - 1.5f * S, top + 14 * S);
                 using (Pen p = new Pen(wood, 3f * S + 0.6f)) g.DrawLine(p, mid - 42 * S, top, mid + 42 * S, top);
             }
             int n = logs >= 0 ? logs : Math.Max(4, (int)Math.Round((x1 - x0) / (r * 2)));

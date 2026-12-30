@@ -391,6 +391,8 @@ namespace Maze
                 using (SKCanvas c = new SKCanvas(skb))
                 {
                     c.Clear(SKColors.Transparent);
+                    // 波は左へ流すので（DrawWaves）、進む向きの左へ崩れるよう、下の右向きの形を左右逆にして描く
+                    c.Scale(-1, 1, w / 2f, 0);
                     float gy = StripUp * k;
                     c.DrawRect(0, gy + 1.5f * k, w, 3.5f * k, VaseArt.Fill(col));
                     for (float x = -26 * k; x < w; x += 26 * k)

@@ -286,7 +286,7 @@ namespace Maze
                     continue;
                 }
                 labelStatus.Text += "COM" + (i + 1) + " HP= " + c.hit + "/" + c.hitmax
-                                  + " MP= " + c.mp + "/" + c.mpmax + "\n";
+                                  + " MP= " + c.mp + "/" + c.mpmax + (c.onRaft ? " (筏)" : "") + "\n";
             }
 
             // 宝石クエスト状況（1行でコンパクト表示）

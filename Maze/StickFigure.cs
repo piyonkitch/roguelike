@@ -98,6 +98,7 @@ namespace Maze
         public float read;          // 巻物を両手で広げる 0..1
         public float wave;          // 手を振る 0..1
         public float cheer;         // 両手を上げて喜ぶ 0..1
+        public bool sit;            // 筏の上に座っている（脚だけの姿勢なので、腕の動きと一緒に使える）
         public bool hideWeapon;     // 武器を描かない（瓶・巻物・宝石を持っている間）
         public bool before;         // 出来事が起きる前の見た目で描く（祭壇の嵌め込み前など）
     }
@@ -441,6 +442,13 @@ namespace Maze
             }
             p = Pose.Lerp(p, Cheer, a.cheer);
             p = Pose.Lerp(p, Recoil, a.recoil);
+            if (a.sit)
+            {
+                // ひざを立てて座る
+                p.lean = p.lean * 0.5f - 0.05f;
+                p.rTh = 2.25f; p.rSh = -2.05f;
+                p.lTh = 2.1f; p.lSh = -1.6f;
+            }
 
             float H = height;
             float th = 24 * H, sh = 24 * H, spine = 30 * H, ua = 17 * H, fa = 15 * H, neck = 3 * H;

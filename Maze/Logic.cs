@@ -1184,7 +1184,7 @@ namespace Maze
             do
             {                    // hero.frozen が > 0、または hero.charmed が > 0 なら繰り返す
                 if (hero.polymorphed > 0) hero.polymorphed--;
-                prepareIsleTurn();                // 8階: 回復の速さと、大波の予告を Companion へ
+                prepareIsleTurn();                // 8階: 回復の速さと、筏の乗り降り
                 hero.naturalRegen();              // 自然回復（ほかの者は Entity.move() で）
                 Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
                 DwarfSmith.gemsReturned = gemQuest.IsCompleted;   // 鍛冶屋がお礼のつるはしを渡すかの判断に使う

@@ -59,6 +59,22 @@ namespace Maze
         public override Color mapColor { get { return Color.DarkGreen; } }
     }
 
+    // 神々の使いヘルメース。戦闘ビューの場面に出るだけで、地図には置かない（entitylist に入れない）
+    [Serializable]
+    class Hermes : Entity
+    {
+        public Hermes(MazeAlgo maze) : base(maze)
+        {
+            name = "Hermes";
+            graph = graphOrig = '&';
+            hit = hitmax = 10;
+            strength = strengthmax = 0;
+            toughness = 0;
+        }
+
+        public override bool isNonHostile { get { return true; } }
+    }
+
     // 筏の材料（木材・帆布）。graph '(' は NetHack の「道具」の記号。拾うのはパーティーだけ（Entity.tryMove()）
     [Serializable]
     class RaftPart : Entity
@@ -127,7 +143,7 @@ namespace Maze
     [Serializable]
     class CalypsoQuest
     {
-        public const int TimberNeeded = 4, MaxYears = 7, TurnsPerYear = 60, SongFromYear = 3;
+        public const int TimberNeeded = 4, MaxYears = 7, TurnsPerYear = 60, SongFromYear = 3, HermesYear = 1;
 
         public bool triggered;      // 島に着いた
         public bool met;            // カリュプソーに会い、帆布とアンブロシアをもらった
@@ -141,6 +157,8 @@ namespace Maze
         public bool nextTo;         // 前のターンもカリュプソーの隣にいた（同じ話を繰り返さないため）
         public int waveCountdown;   // 次の大波までのターン数（2 で予告、0 で大波）
         public bool waveFromWest;   // 予告した大波の向き
+        [OptionalField] public bool asked;      // カリュプソーに「残ってほしい」と誘われた（後から足した項目）
+        [OptionalField] public bool hermes;     // ヘルメースがゼウスの命令を伝えに来た（同上）
     }
 
     // 海の大波から逃れられる所か
@@ -336,14 +354,37 @@ namespace Maze
             return e.isPartyMember && e.hit > 0 && !(e is Companion c && c.isInactive);
         }
 
-        // 生き物が動く前: 島での回復の速さと、Companion に大波の予告を知らせる
+        // 生き物が動く前: 島での回復の速さと、筏の乗り降り
         private void prepareIsleTurn()
         {
             bool ashore = floor == IsleFloor && !maze.isSea(hero.xpos, hero.ypos);
             Entity.partyRegen = ashore ? IsleRegen : Entity.NormalRegen;
-            bool coming = floor == IsleFloor && calypsoQuest.waveCountdown >= 1 && calypsoQuest.waveCountdown <= 2;
-            Companion.waveTurns = coming ? calypsoQuest.waveCountdown : 0;
-            Companion.waveDx = calypsoQuest.waveFromWest ? 1 : -1;
+            syncRaft();
+        }
+
+        // 筏は1つなので、Hero が海の上にいる間、Companion は全員同じ筏に乗り（onRaft）、Hero と同じマスにいる。
+        // 陸に戻ったら Hero の近くに降ろす。Companion が自分で海に入ることはない（Entity.tryMove()・Companion.shut()）
+        private void syncRaft()
+        {
+            bool atSea = floor == IsleFloor && maze.isSea(hero.xpos, hero.ypos);
+            var boarded = new List<string>();
+            foreach (Companion c in companions.OfType<Companion>())
+            {
+                if (c.isInactive || c.hit <= 0) { c.onRaft = false; continue; }
+                if (atSea)
+                {
+                    if (!c.onRaft) boarded.Add(c.name);
+                    c.onRaft = true;
+                    c.xpos = hero.xpos;
+                    c.ypos = hero.ypos;
+                }
+                else if (c.onRaft || (floor == IsleFloor && maze.isSea(c.xpos, c.ypos)))
+                {
+                    c.onRaft = false;
+                    if (floor == IsleFloor) placeCompanionNearHero(c);      // 階を移ったときは、移る処理が置く
+                }
+            }
+            if (boarded.Count > 0) Console.WriteLine("{0} も筏に乗り込んだ", string.Join(" と ", boarded));
         }
 
         private void updateCalypsoQuest()
@@ -363,7 +404,7 @@ namespace Maze
                 Console.WriteLine("ここはカリュプソーの島…泉が湧き、葡萄が実る。ここでは傷の治りが早い。");
                 Console.WriteLine("だが、この島に長くいると、年月が飛ぶように過ぎていくという。早く海へ出る手立てを探そう。");
             }
-            meetCalypso();
+            if (!meetCalypso()) sendHermes();       // カリュプソーと話したターンは待つ（場面が重ならないように）
             bringRaftParts();
             if (q.completed) return;
 
@@ -406,36 +447,69 @@ namespace Maze
             else if (before == 0) Console.WriteLine("故郷では、妻に言い寄る求婚者が増えているという…");
         }
 
-        // カリュプソーの隣に来たとき: 初めては誘いとゼウスの命令。帆布とアンブロシアをくれる。2回目からは筏の作り方を教える
-        private void meetCalypso()
+        // 島で HermesYear 年が過ぎると、ヘルメースがカリュプソーのもとへ来て、Hero を帰せというゼウスの命令を伝える。
+        // これより前は、カリュプソーは引き止めるだけで帆布をくれない（原作では7年目にようやく来る）
+        private void sendHermes()
+        {
+            CalypsoQuest q = calypsoQuest;
+            if (q.hermes || q.met || q.years < CalypsoQuest.HermesYear) return;
+            Calypso c = entitylist.OfType<Calypso>().FirstOrDefault();
+            if (c == null) return;
+            q.hermes = true;
+            string order = "ゼウスの命令だ。その者を故郷へ帰せ";
+            Console.WriteLine("空から、神々の使いヘルメースがカリュプソーのもとへ舞い降りた。「{0}」", order);
+            int dx = c.xpos - hero.xpos, dy = c.ypos - hero.ypos;
+            if (Math.Abs(dx) + Math.Abs(dy) > 1) Console.WriteLine("カリュプソーは{0}のほうにいる。会いに行こう。", directionName(dx, dy));
+            CombatLog.AddTalk(new Hermes(maze), c, order);
+        }
+
+        // カリュプソーの隣に来たとき: 初めては「残ってほしい」と誘う。ヘルメースが来たあとなら、帆布とアンブロシアをくれる。
+        // 何か話したら true
+        private bool meetCalypso()
         {
             CalypsoQuest q = calypsoQuest;
             Calypso c = entitylist.OfType<Calypso>().FirstOrDefault();
             bool near = c != null && Math.Abs(c.xpos - hero.xpos) + Math.Abs(c.ypos - hero.ypos) <= 1;
             bool first = near && !q.nextTo;
             q.nextTo = near;
-            if (!first || q.completed) return;
-            if (!q.met)
+            if (!near || q.completed) return false;
+            bool invited = !q.asked && !q.met;
+            if (invited)
             {
-                q.met = true;
+                q.asked = true;
                 string word = "ここに残って、わたしと暮らしませんか。そうすれば、不死にしてあげましょう";
                 Console.WriteLine("Calypso: 「{0}」", word);
                 CombatLog.AddTalk(c, hero, word);
-                Console.WriteLine("そこへ、神々の使いヘルメースが舞い降りた。「ゼウスの命令だ。その者を故郷へ帰せ」");
-                Console.WriteLine("Calypso: 「…神々は、なんて妬み深いのでしょう。いいわ、筏を作りなさい。木材を{0}本、東の浜へ運ぶのです」", CalypsoQuest.TimberNeeded);
+                if (!q.hermes)
+                {
+                    Console.WriteLine("Calypso: 「帰りたいと言っても、船も漕ぎ手もないのでしょう？」");
+                    Console.WriteLine("帆になる布は、機を織るカリュプソーしか持っていない。今は木材を東の浜に集めながら、神々の助けを待とう。");
+                    return true;
+                }
+            }
+            if (q.hermes && !q.met)
+            {
+                // 隣にいるあいだにヘルメースが来たときも、離れて戻らなくてももらえる
+                q.met = true;
+                string yield = string.Format("…神々は、なんて妬み深いのでしょう。いいわ、筏を作りなさい。木材を{0}本、東の浜へ運ぶのです", CalypsoQuest.TimberNeeded);
+                Console.WriteLine("Calypso: 「{0}」", yield);
+                if (!invited) CombatLog.AddTalk(c, hero, yield);
                 SailCloth sail = new SailCloth(maze) { graph = ' ' };
                 Ambrosia food = new Ambrosia(maze) { graph = ' ' };
                 hero.itemlist.Add(new Item(sail));
                 hero.itemlist.Add(new Item(food));
                 Console.WriteLine("{0} は {1} と {2} をもらった", hero.name, sail.name, food.name);
                 CombatLog.AddGive(c, hero, sail, 0, true);
-                return;
+                return true;
             }
-            string hint = maze.isSeaOpen ? "行ってしまうのですね。…どうか、よい風が吹きますように" :
+            if (!first) return false;
+            string hint = !q.met ? "まだ帰りたいのですか。…ここなら、老いることもないのに" :
+                          maze.isSeaOpen ? "行ってしまうのですね。…どうか、よい風が吹きますように" :
                           q.timber < CalypsoQuest.TimberNeeded ? "島のあちこちに、筏になる木があります。東の浜へ運びなさい" :
                           "あとは帆布です。東の浜へ持っておいきなさい";
             Console.WriteLine("Calypso: 「{0}」", hint);
             CombatLog.AddTalk(c, hero, hint);
+            return true;
         }
 
         // 木材・帆布を持った者が浜に立つと、その場に置く。そろうと筏ができて海へ出られる
@@ -482,14 +556,16 @@ namespace Maze
         }
 
         // 海の大波（ポセイドンの怒りを買っているときだけ）。2ターン前に来る向きを予告する。
-        // 岩の陰・川の口にいる者とイーノーのヴェールを持つ者は流されない。流されて岩にぶつかるとダメージ
+        // 岩の陰・川の口にいるときと、乗っている誰かがイーノーのヴェールを持っているときは流されない。
+        // 筏ごと流され、岩にぶつかると乗っている全員がダメージを受ける
         private void applySeaStorm()
         {
             CalypsoQuest q = calypsoQuest;
             if (floor != IsleFloor || !maze.isSeaOpen || !polyphemusQuest.poseidonWrath) return;
             if (q.waveCountdown <= 0) { q.waveCountdown = waveRnd.Next(3, 6); return; }    // 大波は4〜6ターンおき
             q.waveCountdown--;
-            bool hears = maze.isBeach(hero.xpos, hero.ypos) || entitylist.Any(e => isActiveParty(e) && maze.isSea(e.xpos, e.ypos));
+            bool atSea = maze.isSea(hero.xpos, hero.ypos), hears = atSea || maze.isBeach(hero.xpos, hero.ypos);
+            string from = q.waveFromWest ? "西" : "東", to = q.waveFromWest ? "東" : "西";
             if (q.waveCountdown == 2)
             {
                 q.waveFromWest = waveRnd.Next(2) == 0;
@@ -498,52 +574,53 @@ namespace Maze
             }
             if (q.waveCountdown == 1)
             {
-                if (hears) Console.WriteLine("{0}から、大波がすぐそこまで来ている！", q.waveFromWest ? "西" : "東");
+                if (hears) Console.WriteLine("{0}から、大波がすぐそこまで来ている！", from);
                 return;
             }
             if (q.waveCountdown > 0) return;
 
             int dx = q.waveFromWest ? 1 : -1;
-            if (hears) Console.WriteLine("ポセイドンの大波が、{0}から{1}へ海を駆け抜けた！", q.waveFromWest ? "西" : "東", q.waveFromWest ? "東" : "西");
-            // 波の先頭側から順に押す（applyPoseidonWave() と同じ）
-            foreach (Entity e in entitylist.Where(e => isActiveParty(e) && maze.isSea(e.xpos, e.ypos)).OrderBy(e => -dx * e.xpos).ToList())
+            if (hears) Console.WriteLine("ポセイドンの大波が、{0}から{1}へ海を駆け抜けた！", from, to);
+            if (!atSea || maze.isCalm(hero.xpos, hero.ypos)) return;
+
+            var crew = new List<Entity> { hero };
+            crew.AddRange(companions.Where(c => c is Companion k && k.onRaft && k.hit > 0));
+            Entity holder = crew.FirstOrDefault(e => e.itemlist.Any(i => i.entity is InoVeil));
+            if (holder != null)
             {
-                if (maze.isCalm(e.xpos, e.ypos)) continue;
-                if (e.itemlist.Any(i => i.entity is InoVeil))
-                {
-                    Console.WriteLine("{0} はイーノーのヴェールに守られ、波に流されなかった", e.name);
-                    continue;
-                }
-                if (SeaStorm.IsSheltered(maze, e.xpos, e.ypos, dx))
-                {
-                    Console.WriteLine("{0} は陰に入って、大波をやり過ごした", e.name);
-                    continue;
-                }
-                int moved = 0;
-                bool crash = false;
-                for (int k = 0; k < 2; k++)
-                {
-                    int nx = e.xpos + dx;
-                    if (nx < 0 || nx >= Constant.NGRID) break;
-                    if (maze.isWall(nx, e.ypos)) { crash = true; break; }
-                    if (entitylist.Any(o => o != e && o.hit > 0 && o.xpos == nx && o.ypos == e.ypos && (char.IsLetter(o.graph) || o.graph == '@'))) break;
-                    e.xpos = nx;
-                    moved++;
-                    if (!maze.isSea(nx, e.ypos) || maze.isCalm(nx, e.ypos)) break;      // 浜に打ち上げられた・川の口に入った
-                }
-                if (crash)
-                {
-                    e.hit -= StormDamage;
-                    Console.WriteLine("{0} は岩に叩きつけられた！（{1} のダメージ）", e.name, StormDamage);
-                }
-                else if (moved > 0) Console.WriteLine("{0} は{1}へ流された", e.name, dx > 0 ? "東" : "西");
-                if (moved > 0 || crash) CombatLog.AddWave(e, dx * Math.Max(1, moved), crash ? StormDamage : 0);
-                if (e.hit <= 0)
-                {
-                    Console.WriteLine("{0} は波にのまれて倒れた", e.name);
-                    e.becomeCorpse();
-                }
+                Console.WriteLine("{0} の持つイーノーのヴェールに守られ、筏は波に流されなかった", holder.name);
+                return;
             }
+            if (SeaStorm.IsSheltered(maze, hero.xpos, hero.ypos, dx))
+            {
+                Console.WriteLine("筏は陰に入って、大波をやり過ごした");
+                return;
+            }
+            int moved = 0;
+            bool crash = false;
+            for (int k = 0; k < 2; k++)
+            {
+                int nx = hero.xpos + dx;
+                if (nx < 0 || nx >= Constant.NGRID) break;
+                if (maze.isWall(nx, hero.ypos)) { crash = true; break; }
+                hero.xpos = nx;
+                moved++;
+                if (!maze.isSea(nx, hero.ypos) || maze.isCalm(nx, hero.ypos)) break;      // 浜に打ち上げられた・川の口に入った
+            }
+            foreach (Entity e in crew) { e.xpos = hero.xpos; e.ypos = hero.ypos; }
+            if (crash)
+            {
+                foreach (Entity e in crew) e.hit -= StormDamage;
+                Console.WriteLine("筏が岩に叩きつけられた！（{0}に {1} のダメージ）", crew.Count > 1 ? "乗っている全員" : hero.name, StormDamage);
+            }
+            else if (moved > 0) Console.WriteLine("筏は{0}へ流された", to);
+            if (moved > 0 || crash) CombatLog.AddWave(hero, dx * Math.Max(1, moved), crash ? StormDamage : 0, crew);
+            foreach (Entity e in crew.Where(e => e.hit <= 0))
+            {
+                Console.WriteLine("{0} は波にのまれて倒れた", e.name);
+                e.becomeCorpse();
+            }
+            syncRaft();
         }
     }
 }
