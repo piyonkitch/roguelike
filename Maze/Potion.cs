@@ -116,13 +116,13 @@ namespace Maze
         }
 
         // Healing Potion を1つ作る（捕らわれた Satyr のお礼など）
-        public static Potion CreateHealing(MazeAlgo maze)
+        public static Potion CreateHealing(MazeAlgo maze) { return Create(maze, "Healing Potion"); }
+
+        // 本当の名前を指定して1つ作る（9階の市の品など）
+        public static Potion Create(MazeAlgo maze, string real)
         {
-            Potion p = new Potion(maze, 1);
-            p.nickname = potiondef[0].nickname;
-            p.myuse    = potiondef[0].myuse;
-            p.realname = potiondef[0].realname;
-            return p;
+            PotionDefine d = potiondef.First(x => x.realname == real);
+            return new Potion(maze, 1) { nickname = d.nickname, myuse = d.myuse, realname = d.realname };
         }
 
         public Potion(MazeAlgo maze, int floor)

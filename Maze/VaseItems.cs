@@ -44,7 +44,7 @@ namespace Maze
     static class VaseItems
     {
         static readonly SKColor Clay = VaseArt.Clay, Ink = VaseArt.Ink, Red = VaseArt.Red, White = VaseArt.White;
-        static readonly SKColor Ochre = new SKColor(0xD7, 0xAA, 0x32);     // 金貨・実の色（HP バーの黄色と同じ）
+        internal static readonly SKColor Ochre = new SKColor(0xD7, 0xAA, 0x32);     // 金貨・実の色（HP バーの黄色と同じ）
 
         static SKColor Sk(Color c) { return new SKColor(c.R, c.G, c.B, c.A); }
         static SKColor Mix(SKColor a, SKColor b, float k)
@@ -265,6 +265,20 @@ namespace Maze
             ODisc(c, White, Ink, P(-4, -16), 3.6f, 0.6f); ODisc(c, White, Ink, P(4, -16), 3.6f, 0.6f); ODisc(c, White, Ink, P(0, -20), 3.6f, 0.6f);
             OPoly(c, Ink, Clay, 0.7f, P(-11, -15), P(11, -15), P(6, -7), P(1.5f, -6), P(1.5f, -2), P(6, 0), P(-6, 0), P(-1.5f, -2), P(-1.5f, -6), P(-6, -7));
             Ln(c, Ochre, 1.2f, P(-8.5f, -12.5f), P(8.5f, -12.5f));
+        }
+
+        // 竪琴: 亀の甲羅の胴、曲がった2本の腕、横木と弦。base（下の端）が原点
+        internal static void Lyre(SKCanvas c, Anim a)
+        {
+            for (int pass = 0; pass < 2; pass++)     // 地の色の縁 → 黒
+            {
+                SKColor col = pass == 0 ? Clay : Ink; float w = pass == 0 ? 4.6f : 2.8f;
+                foreach (int d in new[] { -1, 1 }) Bez(c, col, w, P(d * 6, -9), P(d * 14, -16), P(d * 12, -24), P(d * 7, -30));
+                Ln(c, col, w, P(-11, -27), P(11, -27));
+            }
+            OOval(c, Ink, Clay, R(-9, -13, 18, 13), 1f);
+            Arc(c, Ochre, 1.4f, R(-6, -11, 12, 8), 190, 160);
+            for (int i = -2; i <= 2; i++) Ln(c, White, 0.9f, P(i * 2.2f, -5), P(i * 2.6f + Sin(a.time * 14 + i) * 0.3f, -27));
         }
 
         // 川の口: 岸に横たえた水がめから、白い水が海へ流れ出る（川の神の水がめ）。木と葦

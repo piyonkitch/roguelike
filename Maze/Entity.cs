@@ -125,6 +125,9 @@ namespace Maze
             if (maze.isBlocked(x, y)) return false;
             if (isCompanion && maze.isSea(x, y)) return false;      // 海へは Hero の漕ぐ筏でしか出ない（Logic.syncRaft()）
 
+            // 王の贈り物・市の品は床の物ではないので、拾えず、上も通れない（Hero がぶつかったときは Logic.phaeaciaStep()）
+            if (entitylist.Any(o => o is Offer && o.xpos == x && o.ypos == y)) return false;
+
             List<Entity> thigsOnGrid = new List<Entity>(); 
             foreach (Entity e in entitylist)
             {
@@ -155,6 +158,10 @@ namespace Maze
                     {
                         ;
                     }
+                    else if (e is DiscusMark || (e is GuardDog down && down.isDown))
+                    {                                    // 円盤投げの印と、倒れて止まっている番犬: 上を通れる
+                        ;
+                    }
                     else if (e is GorgonHead && this.isPartyMember)
                     {                                    // ゴルゴンの首は宙に浮いているので、下をくぐり抜けられる（細い通路で帰り道をふさがないように）
                         ;
@@ -165,13 +172,13 @@ namespace Maze
                         e.ypos = this.ypos;
                         return true;
                     }
-                    else if (e.graph == '@' && this.isPartyMember && !this.isCompanion)
-                    {                                    // Hero → Companion: 位置を入れ替える
+                    else if (e.isPartyMember && this.isPartyMember && (!this.isCompanion || swapsWith(e)))
+                    {                                    // Hero → Companion・番犬: 位置を入れ替える
                         e.xpos = this.xpos;
                         e.ypos = this.ypos;
                         return true;
                     }
-                    else if (e.graph == '@' && this.isPartyMember)
+                    else if (e.isPartyMember && this.isPartyMember)
                     {                                    // Companion → @: 通れない
                         return false;
                     }
@@ -207,82 +214,11 @@ namespace Maze
                         // 魅了中は魅了元へ引き寄せられるだけで攻撃できない（通れないが攻撃もしない）
                         if (this.charmed > 0) return false;
 
-                        e.beat(this);                   // 攻撃していることを相手に伝える
-                        e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
-
-                        // 攻撃をすり抜ける相手（Shade等）には、ダメージ処理を行わず通行不可のまま終える
-                        if (e.avoidsAttack(this))
-                        {
-                            Console.WriteLine("{0} の攻撃は {1} をすり抜けた", this.name, e.name);
-                            CombatLog.Add(this, e, CombatKind.Pass, 0);
-                            return false;
-                        }
-                        //
-                        // ヒットポイントの変化、経験値の変化は、ここから下に書く
-                        //
-                        // 自分の強さ - 相手の耐久性 - サファイア結界（±1のランダム性を持たせる）
-                        int naturalDiff = this.getStrength() - e.getToughness() + rnd.Next(-1, 2);
-                        // Kerkis は大蜘蛛によく効く（ダメージ +2）
-                        if (e is Spider && this.weapon != null && this.weapon.engraveName == "Kerkis") naturalDiff += 2;
-                        int barrier     = e.getGemBarrier();
-                        int critChance  = this.getGemCritChance();
-                        bool isCrit     = critChance > 0 && rnd.Next(100) < critChance;
-                        int diff        = naturalDiff - barrier;
-                        if (isCrit && diff > 0)
-                        {
-                            int critPower = this.getGemCritPower();
-                            diff = critPower >= 2 ? (int)(diff * 1.5) : (int)(diff * 1.3);
-                        }
-
-                        if (diff > 0)
-                        {
-                            e.hit -= diff;
-                            CombatLog.Add(this, e, isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
-                            if (isCrit)
-                            {
-                                if (this.innateCrit > 0) Console.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
-                                else Console.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
-                                revealGemEffect(this, Gem.GemAbility.CritBoost);
-                            }
-                            else
-                            {
-                                Console.WriteLine("{0} は {1} にヒット", this.name, e.name);
-                            }
-                            // アンバー時間停止（30%の確率）。倒した相手には発動しない
-                            int freezeTime = this.getGemFreezeTime();
-                            if (freezeTime > 0 && e.hit > 0 && rnd.Next(100) < 30)
-                            {
-                                if (freezeTime > e.frozen) { e.frozen = freezeTime; e.frozenBy = null; }   // 時間停止で上書きしたら凍傷は止まる
-                                Console.WriteLine("{0} は時間が止まった！（{1}ターン）", e.name, freezeTime);
-                                revealGemEffect(this, Gem.GemAbility.TimeStop);
-                            }
-                        }
-                        else if (barrier > 0 && naturalDiff > 0)
-                        {
-                            if (e.innateBarrier > 0) Console.WriteLine("{0} のたてがみが {1} の攻撃を阻んだ", e.name, this.name);
-                            else Console.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
-                            CombatLog.Add(this, e, CombatKind.Barrier, 0);
-                            revealGemEffect(e, Gem.GemAbility.Barrier);
-                        }
-                        else
-                        {
-                            Console.WriteLine("{0} は {1} を攻撃したが、はじき返された", this.name, e.name);
-                            CombatLog.Add(this, e, CombatKind.Miss, 0);
-                        }
-
-                        if (e.hit <= 0)
-                        {
-                            e.becomeCorpse();           // 死体に変え、持ち物を落とす準備をする
-                            Console.WriteLine("{0} は {1} を倒した", this.name, e.name);
-
-                            experience++;
-                            if (experience >= 5)
-                            {
-                                hitmax += rnd.Next(3) + 1;
-                                experience = 0;
-                                if (this is Hero) CombatLog.AddSound(Sfx.LevelUp);
-                            }
-                        }
+                        attack(e, entitylist);
+                        // 銀の柄の剣: ひと振りで、ほかの隣の敵もすべて斬る（自分からは戦わない相手は巻き込まない）
+                        if (this.weapon != null && this.weapon.sweep)
+                            foreach (Entity o in entitylist)
+                                if (o != e && isFoe(o) && Dist(o, this) == 1) attack(o, entitylist);
                         return false;                   // 生物がいるところは通れない
                     }
                 }
@@ -299,6 +235,7 @@ namespace Maze
                     if (e.graph == ' ' || itemlist.Any(it => ReferenceEquals(it.entity, e))) continue;
                     if (this.isCompanion && e is Weapon left && left.putDown) continue;   // 仲間が置いたつるはしは、Companion は拾わない
                     if (e is RaftPart && !this.isPartyMember) continue;                   // 筏の材料を敵が持っていくと、島から出られなくなる
+                    if (e is Lyre && !(this is Hero)) continue;                           // 竪琴を奏でるのは Hero だけ
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
                     if (e.graph != ' ' && (this.isPartyMember || !this.suppressConsole)) CombatLog.AddPickup(this, e);
                     e.pickup(this);
@@ -310,6 +247,87 @@ namespace Maze
             }
 
             return true; // 誰もいない
+        }
+
+        // 近接攻撃を1回する（攻撃してよい相手かどうかは呼ぶ側で確かめる）
+        private void attack(Entity e, List<Entity> entitylist)
+        {
+            e.beat(this);                   // 攻撃していることを相手に伝える
+            e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
+
+            // 攻撃をすり抜ける相手（Shade等）には、ダメージ処理を行わず通行不可のまま終える
+            if (e.avoidsAttack(this))
+            {
+                Console.WriteLine("{0} の攻撃は {1} をすり抜けた", this.name, e.name);
+                CombatLog.Add(this, e, CombatKind.Pass, 0);
+                return;
+            }
+            //
+            // ヒットポイントの変化、経験値の変化は、ここから下に書く
+            //
+            // 自分の強さ - 相手の耐久性 - サファイア結界（±1のランダム性を持たせる）
+            int naturalDiff = this.getStrength() - e.getToughness() + rnd.Next(-1, 2);
+            // Kerkis は大蜘蛛によく効く（ダメージ +2）
+            if (e is Spider && this.weapon != null && this.weapon.engraveName == "Kerkis") naturalDiff += 2;
+            int barrier     = e.getGemBarrier();
+            int critChance  = this.getGemCritChance();
+            bool isCrit     = critChance > 0 && rnd.Next(100) < critChance;
+            int diff        = naturalDiff - barrier;
+            if (isCrit && diff > 0)
+            {
+                int critPower = this.getGemCritPower();
+                diff = critPower >= 2 ? (int)(diff * 1.5) : (int)(diff * 1.3);
+            }
+
+            if (diff > 0)
+            {
+                e.hit -= diff;
+                CombatLog.Add(this, e, isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
+                if (isCrit)
+                {
+                    if (this.innateCrit > 0) Console.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
+                    else Console.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
+                    revealGemEffect(this, Gem.GemAbility.CritBoost);
+                }
+                else
+                {
+                    Console.WriteLine("{0} は {1} にヒット", this.name, e.name);
+                }
+                // アンバー時間停止（30%の確率）。倒した相手には発動しない
+                int freezeTime = this.getGemFreezeTime();
+                if (freezeTime > 0 && e.hit > 0 && rnd.Next(100) < 30)
+                {
+                    if (freezeTime > e.frozen) { e.frozen = freezeTime; e.frozenBy = null; }   // 時間停止で上書きしたら凍傷は止まる
+                    Console.WriteLine("{0} は時間が止まった！（{1}ターン）", e.name, freezeTime);
+                    revealGemEffect(this, Gem.GemAbility.TimeStop);
+                }
+            }
+            else if (barrier > 0 && naturalDiff > 0)
+            {
+                if (e.innateBarrier > 0) Console.WriteLine("{0} のたてがみが {1} の攻撃を阻んだ", e.name, this.name);
+                else Console.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
+                CombatLog.Add(this, e, CombatKind.Barrier, 0);
+                revealGemEffect(e, Gem.GemAbility.Barrier);
+            }
+            else
+            {
+                Console.WriteLine("{0} は {1} を攻撃したが、はじき返された", this.name, e.name);
+                CombatLog.Add(this, e, CombatKind.Miss, 0);
+            }
+
+            if (e.hit <= 0)
+            {
+                e.becomeCorpse();           // 死体に変え、持ち物を落とす準備をする
+                Console.WriteLine("{0} は {1} を倒した", this.name, e.name);
+
+                if (gainsLevels) experience++;
+                if (experience >= 5)
+                {
+                    hitmax += rnd.Next(3) + 1;
+                    experience = 0;
+                    if (this is Hero) CombatLog.AddSound(Sfx.LevelUp);
+                }
+            }
         }
 
         public virtual void move(MazeAlgo maze, List<Entity> entitylist, Entity target)
@@ -352,7 +370,24 @@ namespace Maze
         const int GearSeekRange = 4;     // この距離の中に自分より強い武器・鎧が落ちていれば拾いに行く
         const int GearShareRange = 3;    // この距離の中の仲間に、余った武器・鎧を渡す
 
-        static int Dist(Entity a, Entity b) { return Math.Abs(a.xpos - b.xpos) + Math.Abs(a.ypos - b.ypos); }
+        // パーティーの敵か（自分からは戦わない相手・Companion が手を出さない相手は入らない）
+        internal static bool isFoe(Entity e)
+        {
+            return !e.isPartyMember && e.hit > 0 && char.IsLetter(e.graph) && !(e is Satyr) && !(e is Dwarf) && !(e is Ice) && !(e is Spider) &&
+                   !e.isNonHostile && !e.isPeaceful;
+        }
+
+        // Companion と番犬が狭い道で行き合ったとき、この者が相手と入れ替わって進めるか。
+        // 向きを決めておく（Companion → 番犬、金の犬 → 銀の犬）。お互いに入れ替われると、毎ターン入れ替わり続けて進めない
+        bool swapsWith(Entity e)
+        {
+            return e is GuardDog dog && (this is GuardDog me ? !me.silver && dog.silver : true);
+        }
+
+        // 敵を倒すと経験値が入るか（作り物の番犬は育たない）
+        public virtual bool gainsLevels { get { return true; } }
+
+        protected static int Dist(Entity a, Entity b) { return Math.Abs(a.xpos - b.xpos) + Math.Abs(a.ypos - b.ypos); }
 
         // 攻撃された。群れる種類なら、周りの同じ種類に攻撃した相手を知らせる
         public void callPack(Entity attacker, List<Entity> entitylist)
@@ -637,6 +672,8 @@ namespace Maze
             ;                                       // 通常のものは何も役に立たない
         }
 
+        public virtual bool isReusable { get { return false; } }    // 使ってもなくならない（デーモドコスの竪琴）
+
         public virtual bool isWieldable()
         {
             return false;                           // 通常のものは武器ではない
@@ -726,7 +763,7 @@ namespace Maze
         }
 
         // 倒れて死体になる。持ち物を落とす準備をする（床への配置は Logic.tick() で行う）
-        public void becomeCorpse()
+        public virtual void becomeCorpse()
         {
             graph = '%';
             foreach (Item i in itemlist)

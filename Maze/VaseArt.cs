@@ -215,7 +215,7 @@ namespace Maze
                         // 階ごとの模様（VaseScenery）。使えるのは、上の帯か、1つ上の段の名前と HP の札より下
                         float top = i == 0 ? 49 : grounds[i - 1] + 44 * Math.Max(0.6f, scale);
                         VaseScenery.Draw(c, floor, W, top, gy, scale);
-                        if (floor != 6 && floor < 80)     // 6階と、8階の海（BattleView の SeaScene・StormScene）の地面は動く波（VaseScenery.DrawWaves）
+                        if (floor != 6 && floor != 80 && floor != 81)     // 6階と、8階の海（BattleView の SeaScene・StormScene）の地面は動く波（VaseScenery.DrawWaves）
                             c.DrawLine(0, gy + 1.5f, W, gy + 1.5f, Stroke(Ink, 3f * Math.Max(0.6f, scale)));
                     }
 
@@ -318,6 +318,9 @@ namespace Maze
         public bool elder;          // 白いひげと赤い葉の冠（Silenos）
         public bool hide;           // 毛皮の腰巻き（巨人）
         public bool herald;         // ヘルメースの外套・翼のあるサンダル・伝令の杖
+        public bool crown;          // 金の冠（パイエーケス人の王と王妃）
+        public bool lyre;           // 竪琴を抱える（歌い手デーモドコス）
+        public bool discus;         // 円盤を持つ（若者エウリュアロス）
         public int trim;            // 飾りの色（0 なし・1 赤・2 白）
         public VaseFall fall = VaseFall.Topple;
     }
@@ -574,6 +577,25 @@ namespace Maze
             // 手前の腕
             OLimb(c, skin, skinLn, sh0, V(r.rElbow), 6.8f * H, 5.2f * H);
             OLimb(c, skin, skinLn, V(r.rElbow), V(r.rHand), 5.2f * H, 4f * H);
+            if (o.crown)
+            {
+                SKPoint q = V(r.head); float R = r.headR;
+                OPoly(c, VaseItems.Ochre, Ink, 0.9f, P(q.X - R * 0.95f, q.Y - R * 0.5f), P(q.X - R * 1.05f, q.Y - R * 1.5f), P(q.X - R * 0.45f, q.Y - R * 1.05f), P(q.X, q.Y - R * 1.75f),
+                      P(q.X + R * 0.45f, q.Y - R * 1.05f), P(q.X + R * 1.0f, q.Y - R * 1.5f), P(q.X + R * 0.85f, q.Y - R * 0.6f));
+            }
+            if (o.lyre && !a.hideWeapon && !pig)
+            {
+                c.Save();
+                c.Translate(r.rHand.X + 1, r.rHand.Y + 13);
+                VaseItems.Lyre(c, a);
+                c.Restore();
+            }
+            if (o.discus && !a.hideWeapon && !pig)
+            {
+                SKPoint q = Add(V(r.rHand), P(0, 5 * H));
+                ODisc(c, Ink, Clay, q, 7.5f * H, 1.1f);
+                Ring(c, Clay, 0.9f, q, 4.5f * H);
+            }
             if (o.talons || h.WeaponFor(a) == WeaponKind.Claw)
                 for (int i = -1; i <= 1; i++) Ln(c, White, 1.1f * H, V(r.rHand), Add(V(r.rHand), Dir(r.weaponAngle + i * 0.4f, 5.5f * H)));
         }
@@ -677,10 +699,12 @@ namespace Maze
                     }
                 case VaseHead.Hood:
                     {
-                        OPoly(c, Ink, Clay, 1.2f, P(h.X - R * 1.2f, h.Y + R * 0.8f), P(h.X - R * 0.5f, h.Y - R * 2.0f), P(h.X + R * 0.9f, h.Y - R * 0.4f), P(h.X + R * 0.6f, h.Y + R * 0.3f));
+                        // とがった鼻の横顔
+                        OPoly(c, skin, skinLn, 1f, P(h.X + R * 0.75f, h.Y - R * 0.25f), P(h.X + R * 1.38f, h.Y + R * 0.42f), P(h.X + R * 0.75f, h.Y + R * 0.55f));
                         ODisc(c, skin, skinLn, h, R);
-                        if (o.trim != 0) Ln(c, o.trim == 2 ? White : Red, 1.6f * H, P(h.X - R * 0.9f, h.Y - R * 0.5f), P(h.X + R * 0.7f, h.Y - R * 0.75f));
-                        Eye(c, h, R, skinLn, squint, H);
+                        Poly(c, skin, P(h.X + R * 0.6f, h.Y - R * 0.3f), P(h.X + R * 1.3f, h.Y + R * 0.4f), P(h.X + R * 0.6f, h.Y + R * 0.6f));   // 頭と鼻のつなぎ目の線を消す
+                        FurCap(c, h, R, o.trim, H);
+                        ManEye(c, h, R, skinLn, squint);
                         break;
                     }
                 case VaseHead.Cyclops:
@@ -859,6 +883,54 @@ namespace Maze
             }
             if (o.beard && kind != VaseHead.Pig)
                 OPoly(c, skin, skinLn, 1.0f, P(h.X + R * 0.1f, h.Y + R * 0.6f), P(h.X + R * 0.9f, h.Y + R * 0.5f), P(h.X + R * 0.55f, h.Y + R * 1.55f));
+        }
+
+        // 毛皮の帽子（目と同じ壺の、牛飼いエウリュティオーンの帽子のまね）: 頭にぴったりした低い三角で、短い線を何段もきざむ。
+        // ふちの線の色（trim。1＝赤、2＝白）で Companion を見分ける
+        static void FurCap(SKCanvas c, SKPoint h, float R, int trim, float H)
+        {
+            Func<float, float, SKPoint> Q = (x, y) => P(h.X + R * x, h.Y + R * y);
+            using (SKPath b = new SKPath())
+            {
+                b.MoveTo(Q(1.02f, -0.42f));
+                b.QuadTo(Q(0.72f, -1.12f), Q(-0.08f, -1.55f));
+                b.QuadTo(Q(-0.25f, -1.61f), Q(-0.4f, -1.47f));
+                b.QuadTo(Q(-1.15f, -0.95f), Q(-1.3f, 0.35f));
+                b.QuadTo(Q(-1.05f, 0.62f), Q(-0.75f, 0.55f));
+                b.QuadTo(Q(-0.6f, -0.1f), Q(1.02f, -0.42f));
+                b.Close();
+                c.DrawPath(b, VaseArt.Stroke(Clay, 2.2f));
+                c.DrawPath(b, VaseArt.Fill(Ink));
+                c.Save();
+                c.ClipPath(b, SKClipOperation.Intersect, true);
+                for (int row = 0; row < 4; row++)
+                    for (int k = 0; k < 9; k++)
+                    {
+                        float x = -1.3f + k * 0.29f + (row % 2) * 0.14f, y = -0.62f - row * 0.34f - x * 0.16f;
+                        Ln(c, Clay, 0.75f, Q(x, y), Q(x + 0.1f, y - 0.17f));
+                    }
+                c.Restore();
+            }
+            if (trim == 0) return;
+            using (SKPath rim = new SKPath())
+            {
+                rim.MoveTo(Q(1.0f, -0.42f));
+                rim.QuadTo(Q(-0.55f, -0.18f), Q(-0.78f, 0.5f));
+                c.DrawPath(rim, VaseArt.Stroke(trim == 2 ? White : Red, 1.6f * H));
+            }
+        }
+
+        // 黒像式の男の目（ミュンヘンのヘーラクレースとゲーリュオーンの壺のまね）: 二重の丸と、両端のとがった目頭・目尻
+        static void ManEye(SKCanvas c, SKPoint h, float R, SKColor line, bool squint)
+        {
+            SKPoint e = P(h.X + R * 0.36f, h.Y - R * 0.02f);
+            float r = R * 0.3f;
+            if (squint) { Ln(c, line, 1.1f, P(e.X - r * 1.7f, e.Y), P(e.X + r * 1.6f, e.Y + r * 0.2f)); return; }
+            Poly(c, line, P(e.X - r * 1.95f, e.Y + r * 0.1f), P(e.X - r * 0.8f, e.Y - r * 0.6f), P(e.X - r * 0.8f, e.Y + r * 0.6f));
+            Poly(c, line, P(e.X + r * 1.75f, e.Y + r * 0.35f), P(e.X + r * 0.75f, e.Y - r * 0.55f), P(e.X + r * 0.7f, e.Y + r * 0.7f));
+            Disc(c, Ink, e, r);
+            Ring(c, line, 0.85f, e, r);
+            Disc(c, line, e, r * 0.42f);
         }
 
         static void Eye(SKCanvas c, SKPoint h, float R, SKColor line, bool squint, float H)

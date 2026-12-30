@@ -55,6 +55,7 @@ namespace Maze
         [OptionalField] private int seaX;
         [OptionalField] private int riverY;         // 川の口（東の端の下り階段）の行
         [OptionalField] private bool seaOpen;       // 筏ができて、海に出られる
+        [OptionalField] private string terrain;     // 町の地形（9階。setTerrain()）。ほかの階は null
 
         // initialize a maze (dungeon) using random number generator.
         public override void initmaze()
@@ -231,7 +232,9 @@ namespace Maze
         public override void makeSea(int x, int mouth) { seaX = x; riverY = mouth; seaOpen = false; }
         public override void openSea() { seaOpen = true; }
         public override bool isSeaOpen { get { return seaOpen; } }
-        public override bool isSea(int x, int y) { return seaX > 0 && x >= seaX && !grid[x, y].isWall; }
+        public override bool isSea(int x, int y) { return (seaX > 0 && x >= seaX && !grid[x, y].isWall) || (terrain != null && terrain[y * Constant.NGRID + x] == '~'); }
+        public override void setTerrain(string map) { terrain = map; }
+        public override bool isSand(int x, int y) { return isBeach(x, y) || (terrain != null && terrain[y * Constant.NGRID + x] == ','); }
         public override bool isBeach(int x, int y) { return seaX > 0 && x == seaX - 1 && !grid[x, y].isWall; }
         public override bool isCalm(int x, int y) { return seaX > 0 && x >= seaX && Math.Abs(x - mouthX) + Math.Abs(y - riverY) <= CalmRange; }
         public override int mouthX { get { return Constant.NGRID - 1; } }

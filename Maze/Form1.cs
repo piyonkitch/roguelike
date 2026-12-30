@@ -75,9 +75,9 @@ namespace Maze
             menuStrip1.Items.Add(viewMenu);
 
 #if DEBUG
-            // デバッグ用: 5〜8階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
+            // デバッグ用: 5〜9階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
             ToolStripMenuItem debugMenu = new ToolStripMenuItem("Debug");
-            foreach (int f in new[] { 5, 6, 7, 8 })
+            foreach (int f in new[] { 5, 6, 7, 8, 9 })
             {
                 int targetFloor = f;
                 debugMenu.DropDownItems.Add(targetFloor + "F へワープ", null, (s, ev) =>
@@ -283,6 +283,11 @@ namespace Maze
                 if (c.isInactive)
                 {
                     labelStatus.Text += "COM" + (i + 1) + " (別フロア)\n";
+                    continue;
+                }
+                if (c is GuardDog dog)
+                {
+                    labelStatus.Text += dog.name + " " + (dog.isDown ? "倒れている（あと" + dog.downTurns + "）" : "HP= " + dog.hit + "/" + dog.hitmax) + (c.onRaft ? " (筏)" : "") + "\n";
                     continue;
                 }
                 labelStatus.Text += "COM" + (i + 1) + " HP= " + c.hit + "/" + c.hitmax

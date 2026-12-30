@@ -43,7 +43,9 @@ namespace Maze
         public static Figure Create(Entity e, int companionIndex)
         {
             Figure f;
+            if (e is Offer offer) e = offer.thing;
             if (e is Hero) f = new HeroFig();
+            else if (e is GuardDog dog) f = new DogFig(dog.silver, 0.8f);
             else if (e is Companion) f = new CompanionFig(companionIndex);
             else if (e is Kobold) f = new KoboldFig();
             else if (e is Orc) f = new OrcFig();
@@ -71,6 +73,7 @@ namespace Maze
             else if (e is Calypso) f = new CalypsoFig();
             else if (e is Hermes) f = new HermesFig();
             else if (e is GorgonHead) f = new GorgonHeadFig();
+            else if (e is Phaeacian ph) f = ph.role == Phaeacian.Role.Euryalus ? (Figure)new YouthFig() : new PhaeacianFig(ph.role);
             else f = new GenericFig();
             f.entity = e;
             return f;
@@ -582,6 +585,138 @@ namespace Maze
     }
 
     // ================================================================
+    // 9階 パイエーケス人の国
+    // ================================================================
+
+    // 長い衣の人たち: ナウシカアー（若い王女）、王妃アレーテー（冠と糸巻き）、王アルキノオス（冠と杖）、盲目の歌い手デーモドコス（竪琴）
+    class PhaeacianFig : RobedFig
+    {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase
+        {
+            get
+            {
+                VaseLook v = new VaseLook { robe = true, fall = VaseFall.Squash };
+                if (role == Phaeacian.Role.Demodocus) { v.head = VaseHead.Elder; v.lyre = true; }
+                else if (role == Phaeacian.Role.Alcinous) { v.beard = true; v.crown = true; v.trim = 1; }
+                else { v.head = VaseHead.Woman; v.white = true; v.crown = role == Phaeacian.Role.Arete; }
+                return v;
+            }
+        }
+        readonly Phaeacian.Role role;
+
+        public PhaeacianFig(Phaeacian.Role role)
+        {
+            this.role = role;
+            defaultWeapon = role == Phaeacian.Role.Alcinous ? WeaponKind.Staff : WeaponKind.None;
+            switch (role)
+            {
+                case Phaeacian.Role.Nausicaa: height = 0.93f; robe = Color.FromArgb(235, 215, 225); hair = Color.FromArgb(120, 70, 35); break;
+                case Phaeacian.Role.Arete: robe = Color.FromArgb(120, 60, 140); hair = Color.FromArgb(70, 45, 35); break;
+                case Phaeacian.Role.Alcinous: robe = Color.FromArgb(150, 45, 50); hair = Color.FromArgb(110, 90, 75); staffOrb = Color.Gold; break;
+                default: height = 0.95f; robe = Color.FromArgb(205, 200, 185); hair = Color.WhiteSmoke; leanBias = 0.1f; break;
+            }
+            color = role == Phaeacian.Role.Nausicaa ? Color.FromArgb(225, 190, 165) : robe;
+        }
+
+        protected override void DrawBehind(Graphics g, Rig r, Anim a)
+        {
+            if (role != Phaeacian.Role.Nausicaa && role != Phaeacian.Role.Arete) return;
+            PointF h = r.head;
+            using (Pen p = MakePen(Tone(hair, a), 3f))
+                for (int i = 0; i < 3; i++)
+                    g.DrawBezier(p, h.X, h.Y - r.headR, h.X - 13 - i * 2, h.Y - 4, h.X - 7 - i * 3, h.Y + 12, h.X - 10 - i * 3, h.Y + 26 + (float)Math.Sin(a.time * 1.5 + i) * 2);
+        }
+
+        protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            PointF h = r.head; float R = r.headR;
+            Circle(g, Tone(skin, a), h, R);
+            using (Brush b = new SolidBrush(Tone(hair, a))) g.FillPie(b, h.X - R * 1.05f, h.Y - R * 1.1f, R * 2.1f, R * 1.9f, 170, 200);
+            Color eye = Tone(Color.FromArgb(60, 45, 40), a);
+            if (role == Phaeacian.Role.Demodocus) Line(g, eye, 1.4f, new PointF(h.X + R * 0.25f, h.Y - R * 0.1f), new PointF(h.X + R * 0.75f, h.Y - R * 0.05f));     // 閉じた目
+            else Circle(g, eye, new PointF(h.X + R * 0.5f, h.Y - R * 0.05f), R * 0.14f);
+            if (role == Phaeacian.Role.Demodocus || role == Phaeacian.Role.Alcinous)
+                Poly(g, Tone(hair, a), new PointF(h.X - R * 0.2f, h.Y + R * 0.3f), new PointF(h.X + R * 0.95f, h.Y + R * 0.3f), new PointF(h.X + R * 0.3f, h.Y + R * (role == Phaeacian.Role.Demodocus ? 2.6f : 1.7f)));
+            else Line(g, Tone(Color.FromArgb(200, 80, 90), a), 1.3f, new PointF(h.X + R * 0.5f, h.Y + R * 0.5f), new PointF(h.X + R * 0.85f, h.Y + R * 0.45f));
+            if (role == Phaeacian.Role.Arete || role == Phaeacian.Role.Alcinous)
+                Poly(g, Tone(Color.FromArgb(235, 195, 60), a), new PointF(h.X - R * 0.9f, h.Y - R * 0.55f), new PointF(h.X - R * 1.0f, h.Y - R * 1.5f), new PointF(h.X - R * 0.4f, h.Y - R * 1.05f),
+                     new PointF(h.X, h.Y - R * 1.7f), new PointF(h.X + R * 0.4f, h.Y - R * 1.05f), new PointF(h.X + R * 1.0f, h.Y - R * 1.5f), new PointF(h.X + R * 0.9f, h.Y - R * 0.55f));
+        }
+
+        protected override void DrawFront(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            if (role != Phaeacian.Role.Demodocus) return;
+            GraphicsState st = g.Save();
+            g.TranslateTransform(r.rHand.X + 1, r.rHand.Y + 13);
+            LyreFig.Paint(g, a);
+            g.Restore(st);
+        }
+    }
+
+    // 若者エウリュアロス: 短い衣に鉢巻き、円盤を持つ
+    class YouthFig : Humanoid
+    {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { trim = 1, discus = true }; } }
+
+        public YouthFig() { color = Color.FromArgb(225, 170, 120); }
+
+        protected override void DrawTorso(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            base.DrawTorso(g, r, a, c, w);
+            Poly(g, Tone(Color.FromArgb(90, 130, 190), a), new PointF(r.shoulder.X - 6, r.shoulder.Y + 2), new PointF(r.shoulder.X + 6, r.shoulder.Y + 2), new PointF(r.hip.X + 10, r.hip.Y + 10), new PointF(r.hip.X - 10, r.hip.Y + 10));
+        }
+
+        protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            base.DrawHead(g, r, a, c, w);
+            Line(g, Tone(Color.FromArgb(190, 50, 50), a), 2.2f, new PointF(r.head.X - r.headR, r.head.Y - r.headR * 0.4f), new PointF(r.head.X + r.headR * 0.9f, r.head.Y - r.headR * 0.5f));
+        }
+
+        protected override void DrawFront(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            if (a.hideWeapon || a.pig) return;
+            Circle(g, Tone(Color.FromArgb(110, 75, 40), a), Add(r.rHand, new PointF(0, 5)), 8f);
+            Circle(g, Tone(Color.FromArgb(200, 150, 80), a), Add(r.rHand, new PointF(0, 5)), 6.5f);
+        }
+    }
+
+    // 金銀の番犬: 狼と同じ骨組みで、金と銀。size は大きさ（門の前の像は小さく描く）
+    class DogFig : BeastFig
+    {
+        internal override void PaintVase(SKCanvas c, Anim a)
+        {
+            c.Save();
+            c.Scale(size / 0.95f);
+            VaseBeasts.Beast(c, a, false, silver ? VaseArt.White : VaseItems.Ochre, VaseArt.Ink);
+            c.Restore();
+        }
+        readonly bool silver;
+        readonly float size;
+        public DogFig(bool silver, float size) : base(false) { this.silver = silver; this.size = size; }
+        public override float Top { get { return base.Top * size / 0.95f; } }
+        public override float CenterY { get { return base.CenterY * size / 0.95f; } }
+        public override float HalfWidth { get { return base.HalfWidth * size / 0.95f; } }
+        public override PointF Mouth { get { return new PointF(base.Mouth.X * size / 0.95f, base.Mouth.Y * size / 0.95f); } }
+        // 狼や獅子と違い、口が相手に届く所まで跳びかかる（BattleView.LungeDist()）。噛みついたときの鼻先の位置
+        // 宙に浮いている相手（Bat）には、その高さまで跳び上がる
+        public override PointF StrikePoint(float aimY) { return new PointF(58f * size / 0.95f, aimY < -60f ? aimY : SnoutY); }
+        public float SnoutY { get { return -42f * size / 0.95f; } }
+        public override float MaxLunge { get { return 1000f; } }
+        protected override Color Coat { get { return silver ? Color.FromArgb(205, 212, 222) : Color.FromArgb(232, 186, 70); } }
+        protected override Color Shade { get { return silver ? Color.FromArgb(120, 130, 148) : Color.FromArgb(150, 105, 30); } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            GraphicsState st = g.Save();
+            g.ScaleTransform(size / 0.95f, size / 0.95f);
+            base.Draw(g, a);
+            g.Restore(st);
+        }
+    }
+
+    // ================================================================
     // 5〜7階（オデュッセイア）
     // ================================================================
 
@@ -592,6 +727,8 @@ namespace Maze
         internal override bool HasVase { get { return true; } }
         internal override void PaintVase(SKCanvas c, Anim a) { VaseBeasts.Beast(c, a, lion); }
         readonly bool lion;
+        protected virtual Color Coat { get { return lion ? Color.FromArgb(200, 160, 80) : Color.FromArgb(125, 125, 130); } }
+        protected virtual Color Shade { get { return lion ? Color.FromArgb(140, 95, 40) : Color.FromArgb(75, 75, 82); } }
         public BeastFig(bool lion) { this.lion = lion; height = lion ? 1.2f : 0.95f; }
         float S { get { return lion ? 1.0f : 0.85f; } }
         public override float Top { get { return -70f * S; } }
@@ -606,25 +743,25 @@ namespace Maze
             GraphicsState st = g.Save();
             g.ScaleTransform(S, S);
             g.TranslateTransform(0, 10f * a.fall);
-            Color body = Tone(lion ? Color.FromArgb(200, 160, 80) : Color.FromArgb(125, 125, 130), a);
-            Color dark = Tone(lion ? Color.FromArgb(140, 95, 40) : Color.FromArgb(75, 75, 82), a);
+            Color body = Tone(Coat, a), dark = Tone(Shade, a);
             float breath = (float)Math.Sin(a.time * 3) * 1.2f;
-            float walk = (float)Math.Sin(a.time * 6) * 4 * (1 - a.fall);
+            float sway = (float)Math.Sin(a.time * 2.1f) * (1 - a.fall);       // しっぽ。立っている間、足は動かさない（その場で足踏みして見えるため）
+            float L = a.fall > 0 ? 0 : a.strike;                              // 跳びかかる間は、足を前後に開く
 
             // 奥の脚
-            Lines(g, dark, 6, new PointF(16, -26), new PointF(18 - walk, 0));
-            Lines(g, dark, 6, new PointF(-24, -26), new PointF(-22 + walk, 0));
+            Lines(g, dark, 6, new PointF(16, -26), new PointF(14 + 20 * L, -12 * L));
+            Lines(g, dark, 6, new PointF(-24, -26), new PointF(-27 - 5 * L, 0));
             // 尾
             PointF[] tail = lion
-                ? new[] { new PointF(-34, -36), new PointF(-50, -30), new PointF(-56, -14) }
-                : new[] { new PointF(-34, -36), new PointF(-52, -40), new PointF(-60, -30) };
+                ? new[] { new PointF(-34, -36), new PointF(-50 + 1.5f * sway, -30), new PointF(-56 + 4 * sway, -14) }
+                : new[] { new PointF(-34, -36), new PointF(-52, -40 + 2 * sway), new PointF(-60, -30 + 5 * sway) };
             using (Pen p = MakePen(body, lion ? 4 : 7)) g.DrawCurve(p, tail);
-            if (lion) Circle(g, dark, new PointF(-56, -12), 4);
+            if (lion) Circle(g, dark, new PointF(-56 + 4 * sway, -12), 4);
             // 胴
             using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -38, -46 + breath, 70, 26);
             // 手前の脚
-            Lines(g, body, 7, new PointF(20, -26), new PointF(22 + walk, 0));
-            Lines(g, body, 7, new PointF(-20, -26), new PointF(-18 - walk, 0));
+            Lines(g, body, 7, new PointF(20, -26), new PointF(22 + 22 * L, -15 * L));
+            Lines(g, body, 7, new PointF(-20, -26), new PointF(-18 - 14 * L, 0));
             // 頭（振りかぶりで引き、噛みつきで前へ、倒れると下がる）
             float hx = 36 - a.windup * 6 + a.strike * 14 - a.recoil * 6;
             float hy = -46 - a.windup * 4 + a.strike * 4 + breath;
@@ -748,13 +885,13 @@ namespace Maze
             Color body = Tone(Color.FromArgb(225, 180, 70), a);
             Color dark = Tone(Color.FromArgb(160, 115, 40), a);
             float breath = (float)Math.Sin(a.time * 2) * 1f;
-            float walk = (float)Math.Sin(a.time * 3) * 2 * (1 - a.fall);
-            Lines(g, dark, 6, new PointF(16, -26), new PointF(17 - walk, 0));
-            Lines(g, dark, 6, new PointF(-22, -26), new PointF(-21 + walk, 0));
-            using (Pen p = MakePen(body, 3)) g.DrawCurve(p, new[] { new PointF(-36, -40), new PointF(-44, -30), new PointF(-42, -16) });
+            float sway = (float)Math.Sin(a.time * 2.1f) * (1 - a.fall);       // しっぽ。足は動かさない
+            Lines(g, dark, 6, new PointF(16, -26), new PointF(13, 0));
+            Lines(g, dark, 6, new PointF(-22, -26), new PointF(-25, 0));
+            using (Pen p = MakePen(body, 3)) g.DrawCurve(p, new[] { new PointF(-36, -40), new PointF(-44 + sway, -30), new PointF(-42 + 4 * sway, -16) });
             using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -38, -50 + breath, 72, 30);
-            Lines(g, body, 7, new PointF(20, -26), new PointF(21 + walk, 0));
-            Lines(g, body, 7, new PointF(-18, -26), new PointF(-17 - walk, 0));
+            Lines(g, body, 7, new PointF(20, -26), new PointF(21, 0));
+            Lines(g, body, 7, new PointF(-18, -26), new PointF(-17, 0));
             float hx = Lerp(38 - a.recoil * 6, 44, a.fall), hy = Lerp(-44 + breath, -10, a.fall);
             using (Brush b = new SolidBrush(body)) g.FillEllipse(b, hx - 11, hy - 10, 22, 20);
             using (Brush b = new SolidBrush(Tone(Color.FromArgb(240, 205, 160), a))) g.FillEllipse(b, hx + 3, hy - 2, 12, 9);   // 鼻先

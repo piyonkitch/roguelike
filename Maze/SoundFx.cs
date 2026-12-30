@@ -53,6 +53,7 @@ namespace Maze
         DigKnock, DigBreak, Fall, Vortex, StairsDown, StairsUp, Web,   // 壁掘り、落とし穴、カリュブディス、階段、大蜘蛛の糸
         SatyrPipe, SilenosPipe, Reward, Embed, EmbedFail, AllGems, Sage,   // 会話、お礼、祭壇、テイレシアス
         LevelUp, HeroDead,                                      // Hero の最大 HP が増えた、Hero が倒れた
+        Song, LyreCharm,                                        // 9階の歌い手の歌、竪琴を奏でる
     }
 
     //
@@ -261,6 +262,10 @@ namespace Maze
                     float[] drop = Add(Thump(0.5f, 120, 55, 0.12f, 0.45f), NoiseBurst(r, 0.4f, 0.06f, 900, 0.35f));
                     return Add(drop, Delay(Lyre(r, 0.45f, 1.0f, 0, 440f, 0.22f, 349.23f, 0.44f, 293.66f, 0.72f, 146.83f, 0.72f, 174.61f, 0.72f, 220f), 0.25f, 0));
                 }
+                case Sfx.Song:                      // 歌い手デーモドコス。ゆっくりした古い調べ
+                    return Lyre(R(5026), 0.36f, 1.1f, 0, 293.66f, 0f, 440f, 0.28f, 523.25f, 0.46f, 587.33f, 0.74f, 523.25f, 0.92f, 440f, 1.20f, 392f, 1.38f, 440f, 1.66f, 293.66f, 1.66f, 587.33f);
+                case Sfx.LyreCharm:                 // 竪琴をかき鳴らす: 低い弦から高い弦へ、そして静かに2音
+                    return Lyre(R(5027), 0.34f, 1.2f, 0, 293.66f, 0.05f, 349.23f, 0.10f, 440f, 0.15f, 523.25f, 0.20f, 698.46f, 0.25f, 880f, 0.62f, 698.46f, 0.86f, 880f);
                 case Sfx.Web: r = R(5025);          // 大蜘蛛の糸「シュッ、ペタ」
                 {
                     float[] shot = Whoosh(r, 0.13f, 1500, 6000, 0.35f);

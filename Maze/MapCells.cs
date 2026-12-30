@@ -39,11 +39,13 @@ namespace Maze
     {
         public static int Priority(Entity e)
         {
-            if (e.graph == '@' && !e.isCompanion) return 4; // Hero
-            if (e.graph == '@' && e.isCompanion)  return 3; // Companion
+            if (e is Hero && e.hit > 0)            return 4;
+            if (e.isCompanion && e.hit > 0)        return 3; // Companion・番犬
+            if (e is GuardDog)                     return 1; // 倒れて止まっている番犬
+            if (e is DiscusMark)                   return 0; // 円盤投げの印
             if (e is Gem)                          return 0; // 宝石はアイテム扱い（hit=1だが生物ではない）
             if (e is Altar)                        return 0; // 祭壇はアイテム扱い
-            if (e is InoVeil || e is MolyRoot || e is RaftPart || e is Ambrosia) return 0; // 持ち物（hit=1だが生物ではない）
+            if (e is InoVeil || e is MolyRoot || e is RaftPart || e is Ambrosia || e is Lyre) return 0; // 持ち物（hit=1だが生物ではない）
             if (e.hit > 0)                         return 2; // 生きている敵
             if (e.graph == '%')                    return 1; // 死体
             return 0;                                        // アイテム
@@ -57,7 +59,7 @@ namespace Maze
             if (m.isPit(x, y)) return "pit";
             if (m.isWall(x, y)) return "wall";
             if (m.isSea(x, y)) return m.isCalm(x, y) ? "calm" : "sea";
-            return m.isBeach(x, y) ? "beach" : "floor";
+            return m.isSand(x, y) ? "beach" : "floor";
         }
 
         // 海・川の口・砂浜の色と、海に描く波の文字の色（ブラウザ版は app.css と同じ色にすること）
@@ -85,7 +87,7 @@ namespace Maze
         {
             if (e is Gem gem) return gem.DisplayColor;
             if (e is Altar altar) return altar.embeddedGem != null ? altar.embeddedGem.DisplayColor : Color.Gray;
-            return e.isInvisible ? Color.Gray : e.isCompanion ? Color.Blue : e.mapColor;
+            return e.isInvisible ? Color.Gray : e.isCompanion && !(e is GuardDog) ? Color.Blue : e.mapColor;
         }
     }
 }

@@ -187,7 +187,7 @@ namespace Maze
 
     partial class Logic
     {
-        public const int LastFloor = 8;             // 今ある一番下の階
+        public const int LastFloor = 9;             // 今ある一番下の階
         const int IsleFloor = 8;
         const int SeaX = 13;                        // ここから東が海。1つ西の列が砂浜
         const int IsleArrivalX = 5;                 // 島に着く場所は、この列より西
@@ -478,7 +478,9 @@ namespace Maze
             if (invited)
             {
                 q.asked = true;
-                string word = "ここに残って、わたしと暮らしませんか。そうすれば、不死にしてあげましょう";
+                // ヘルメースが先に来ていたら、もう帰すよう命じられているので誘わない
+                string word = q.hermes ? "あなたが、ゼウスの言っていた人ね。不死にして、ずっとここに置いておきたかったのに"
+                                       : "ここに残って、わたしと暮らしませんか。そうすれば、不死にしてあげましょう";
                 Console.WriteLine("Calypso: 「{0}」", word);
                 CombatLog.AddTalk(c, hero, word);
                 if (!q.hermes)
@@ -494,7 +496,7 @@ namespace Maze
                 q.met = true;
                 string yield = string.Format("…神々は、なんて妬み深いのでしょう。いいわ、筏を作りなさい。木材を{0}本、東の浜へ運ぶのです", CalypsoQuest.TimberNeeded);
                 Console.WriteLine("Calypso: 「{0}」", yield);
-                if (!invited) CombatLog.AddTalk(c, hero, yield);
+                CombatLog.AddTalk(c, hero, yield);
                 SailCloth sail = new SailCloth(maze) { graph = ' ' };
                 Ambrosia food = new Ambrosia(maze) { graph = ' ' };
                 hero.itemlist.Add(new Item(sail));

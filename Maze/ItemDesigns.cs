@@ -44,12 +44,15 @@ namespace Maze
         public static Figure Create(Entity e)
         {
             Figure f = null;
+            if (e is Offer offer) e = offer.thing;           // 王の贈り物・市の品は、中の物の絵
             if (e is MolyRoot) f = new MolyFig();
             else if (e is LotusFruit) f = new LotusFig();
             else if (e is InoVeil) f = new VeilFig();
             else if (e is Timber) f = new TimberFig();
             else if (e is SailCloth) f = new SailClothFig();
             else if (e is Ambrosia) f = new AmbrosiaFig();
+            else if (e is Lyre) f = new LyreFig();
+            else if (e is GuardDog dog) f = new DogFig(dog.silver, 0.5f);     // 門の前の像
             else if (e is Potion p) f = new PotionFig(PotionColor(p.appearance));
             else if (e is Scroll s) f = new ScrollFig(s.label);
             else if (e is Gem gm) f = new GemFig(gm.DisplayColor, gm.isLarge);
@@ -65,13 +68,13 @@ namespace Maze
         // 床に落ちていて拾えるもの（死体・モーリュの根を含む）
         public static bool IsPickable(Entity e)
         {
-            return "$%!?)[*\"(".IndexOf(e.graph) >= 0;
+            return e is Offer || "$%!?)[*\"(".IndexOf(e.graph) >= 0;
         }
 
         // 生き物の死体（表示記号が % に変わった、HP 0 の生き物）
         public static bool IsCorpse(Entity e)
         {
-            return e.hit <= 0 && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is RaftPart) && !(e is Ambrosia) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
+            return e.hit <= 0 && !(e is GuardDog) && !(e is Lyre) && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is RaftPart) && !(e is Ambrosia) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
                 && !(e is Potion) && !(e is Scroll) && !(e is Gem) && !(e is Altar);
         }
 
@@ -79,6 +82,7 @@ namespace Maze
         public static string LabelFor(Entity e)
         {
             if (e is Gold) return "$" + e.hit;
+            if (e is Offer o) return o.isGift ? (o.thing is Lyre ? "竪琴" : o.name) : "$" + o.price;
             if (e is Altar) return "祭壇";
             if (IsCorpse(e)) return e.name + "の死体";
             return e.name;
@@ -316,6 +320,7 @@ namespace Maze
             Color baseC;
             if (kindName.Contains("Cloak")) baseC = Color.FromArgb(75, 85, 100);               // 透明のクローク
             else if (kindName.Contains("Crystal")) baseC = Color.FromArgb(165, 220, 240);      // 氷のクリスタルのチェインメール
+            else if (kindName.Contains("青銅")) baseC = Color.FromArgb(205, 140, 65);          // 9階の贈り物
             else if (kindName.Contains("Leather")) baseC = Color.FromArgb(139, 90, 43);
             else if (kindName.Contains("Ring")) baseC = Color.FromArgb(150, 150, 160);
             else if (kindName.Contains("Scale")) baseC = Color.FromArgb(125, 135, 145);
@@ -494,6 +499,87 @@ namespace Maze
             Poly(g, gold, new PointF(-11, -15), new PointF(11, -15), new PointF(6, -7), new PointF(-6, -7));
             Line(g, gold, 2.4f, new PointF(0, -8), new PointF(0, -2));
             Line(g, gold, 2.6f, new PointF(-6, -1), new PointF(6, -1));
+        }
+    }
+
+    // デーモドコスの竪琴: 亀の甲羅の胴に、曲がった2本の腕と横木、5本の弦
+    class LyreFig : Figure
+    {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Lyre(c, a); }
+        public LyreFig() { height = 0.35f; }
+        public override float Top { get { return -31f; } }
+        public override float CenterY { get { return -15f; } }
+        public override float HalfWidth { get { return 13f; } }
+        protected override void Draw(Graphics g, Anim a) { Paint(g, a); }
+
+        internal static void Paint(Graphics g, Anim a)
+        {
+            Color wood = Tone(Color.FromArgb(215, 170, 70), a), shell = Tone(Color.FromArgb(120, 80, 45), a), str = Tone(Color.FromArgb(250, 245, 225), a);
+            using (Pen p = MakePen(wood, 3f))
+                foreach (int d in new[] { -1, 1 }) g.DrawBezier(p, d * 6, -9, d * 14, -16, d * 12, -24, d * 7, -30);
+            Line(g, wood, 3f, new PointF(-11, -27), new PointF(11, -27));
+            using (Brush b = new SolidBrush(shell)) g.FillEllipse(b, -9, -13, 18, 13);
+            for (int i = -2; i <= 2; i++) Line(g, str, 0.9f, new PointF(i * 2.2f, -5), new PointF(i * 2.6f + (float)Math.Sin(a.time * 14 + i) * 0.3f, -27));
+        }
+    }
+
+    // パイエーケス人の船（9階の >）: 目を描いた黒い船、反り返った船尾、縞の帆、櫂。壺絵のときは色だけを変えて、同じ形を描く
+    class ShipFig : Figure
+    {
+        public ShipFig() { height = 1.2f; }
+        public override float Top { get { return -112f; } }
+        public override float CenterY { get { return -50f; } }
+        public override float HalfWidth { get { return 78f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            bool vz = VaseArt.Enabled;
+            Color hull = Tone(vz ? VaseArt.InkG : Color.FromArgb(66, 46, 38), a), line = Tone(vz ? VaseArt.ClayG : Color.FromArgb(190, 150, 90), a);
+            Color sail = Tone(vz ? VaseArt.WhiteG : Color.FromArgb(238, 230, 210), a), stripe = Tone(vz ? VaseArt.RedG : Color.FromArgb(150, 60, 120), a);
+            Color sea = Tone(vz ? VaseArt.InkG : Color.FromArgb(120, 175, 215), a);
+            float bob = (float)Math.Sin(a.time * 1.3f) * 1.6f, puff = (float)Math.Sin(a.time * 1.1f) * 2f;
+            GraphicsState st = g.Save();
+            g.TranslateTransform(0, bob);
+            // 帆柱と綱
+            Line(g, hull, 3.4f, new PointF(2, -20), new PointF(2, -108));
+            Line(g, hull, 2.6f, new PointF(-34, -98), new PointF(38, -98));
+            Line(g, hull, 1.1f, new PointF(2, -107), new PointF(-62, -36));
+            Line(g, hull, 1.1f, new PointF(2, -107), new PointF(64, -30));
+            // 帆（少しふくらむ）
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddLine(-32, -97, 36, -97);
+                p.AddBezier(36, -97, 44 + puff, -80, 44 + puff, -60, 34, -44);
+                p.AddBezier(34, -44, 10, -38 + puff, -14, -38 + puff, -30, -44);
+                p.AddBezier(-30, -44, -22 + puff, -60, -22 + puff, -80, -32, -97);
+                p.CloseFigure();
+                using (Brush b = new SolidBrush(sail)) g.FillPath(b, p);
+                using (Pen pen = MakePen(hull, 1.6f)) g.DrawPath(pen, p);
+            }
+            for (int i = 0; i < 3; i++) Line(g, stripe, 3f, new PointF(-14 + i * 18, -94), new PointF(-9 + i * 18 + puff * 0.5f, -46));
+            // 櫂
+            for (int i = 0; i < 6; i++) Line(g, hull, 2f, new PointF(-36 + i * 13, -14), new PointF(-46 + i * 13 + (float)Math.Sin(a.time * 1.3f) * 2, 6));
+            // 船体: 左が船尾（高く巻く）、右がへさき
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddBezier(-58, -58, -80, -52, -74, -22, -52, -4);
+                p.AddLine(-52, -4, 56, -4);
+                p.AddBezier(56, -4, 70, -10, 74, -24, 72, -44);
+                p.AddBezier(72, -44, 64, -28, 52, -22, 38, -22);
+                p.AddLine(38, -22, -42, -22);
+                p.AddBezier(-42, -22, -62, -26, -66, -44, -58, -58);
+                p.CloseFigure();
+                using (Pen pen = MakePen(vz ? VaseArt.ClayG : Darken(hull, 0.6f), 2f)) g.DrawPath(pen, p);
+                using (Brush b = new SolidBrush(hull)) g.FillPath(b, p);
+            }
+            Line(g, line, 1.4f, new PointF(-54, -14), new PointF(58, -14));
+            Circle(g, sail, new PointF(56, -19), 4.4f); Circle(g, hull, new PointF(57, -19), 2.1f);     // へさきの目
+            g.Restore(st);
+            // 足元の波
+            using (Pen p = MakePen(sea, vz ? 2.4f : 2f))
+                for (int i = -5; i < 6; i++) g.DrawArc(p, i * 15 - 7.5f + (float)Math.Sin(a.time + i) * 1.5f, 0, 15, 8, 190, 160);
         }
     }
 

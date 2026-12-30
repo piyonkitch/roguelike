@@ -61,6 +61,8 @@ namespace Maze
         public bool isPickaxe { get { return origName == "Pickaxe"; } }
         // つるはし: Hero か Companion が床に置いた。Companion はもう拾わない（拾っては置くのを繰り返さないため）。誰かが拾うと戻る
         [OptionalField] public bool putDown;
+        // 銀の柄の剣（9階の円盤投げの賞品）: ひと振りで、隣にいる敵すべてを斬る（Entity.tryMove()）
+        [OptionalField] public bool sweep;
 
         public Weapon(MazeAlgo maze, int floor)
             : base(maze)

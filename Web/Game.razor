@@ -226,7 +226,9 @@
          .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness())
          .Append("　経験 ").Append(logic.hero.experience).Append("　金貨 ").Append(logic.hero.gold).Append('\n');
         for (int i = 0; i < logic.companions.Count; i++)
-            if (logic.companions[i] is Companion c)
+            if (logic.companions[i] is GuardDog dog)
+                s.Append(dog.name).Append("　").Append(dog.isInactive ? "別の階にいる" : dog.isDown ? "倒れている（あと" + dog.downTurns + "）" : "HP " + dog.hit + "/" + dog.hitmax).Append(dog.onRaft ? "（筏）" : "").Append('\n');
+            else if (logic.companions[i] is Companion c)
                 s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + "/" + c.hitmax + "　MP " + c.mp + "/" + c.mpmax + "　経験 " + c.experience + "　金貨 " + c.gold + (c.onRaft ? "（筏）" : "")).Append('\n');
         GemQuest q = logic.gemQuest;
         s.Append("地下 ").Append(logic.floor).Append(" 階　宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
@@ -395,7 +397,7 @@
     }
 
 #if DEBUG
-    static readonly int[] Warps = { 5, 6, 7, 8 };
+    static readonly int[] Warps = { 5, 6, 7, 8, 9 };
 #else
     static readonly int[] Warps = { };
 #endif

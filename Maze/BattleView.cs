@@ -88,6 +88,7 @@ namespace Maze
             public float off, yoff, rot;
             public float scale = 1f, alpha = 1f;
             public bool hidden;
+            public float turn = 1f;     // 体の向き（横の縮み）。1 → -1 → 1 で、くるりと1回まわる
         }
 
         readonly PictureBox pic;
@@ -103,11 +104,13 @@ namespace Maze
         long titleStart = -100000;
         // 8階で海の上にいる間は、島とは別の背景にする（階の番号のかわり。嵐の海は StormScene）
         const int SeaScene = 80, StormScene = 81;
+        const int PalaceScene = 90;     // 9階の、王の宮殿の中
         int SceneFloor
         {
             get
             {
                 if (washed) return StormScene;
+                if (logic.isInPalace) return PalaceScene;
                 if (logic.floor != 8 || !logic.maze.isSea(logic.hero.xpos, logic.hero.ypos)) return logic.floor;
                 return logic.polyphemusQuest.poseidonWrath ? StormScene : SeaScene;
             }
@@ -173,6 +176,7 @@ namespace Maze
                             break;
                         }
                         case CombatKind.Use:
+                            if (ev.effect == UseEffect.Lyre) { if (ev.success) Cue(cues, Sfx.LyreCharm, t0 + 0.15f * D); break; }
                             Cue(cues, ev.item is Scroll ? Sfx.Scroll : ev.item is LotusFruit || ev.item is Ambrosia ? Sfx.Eat : Sfx.Drink, t0 + 0.1f * D);
                             // 効果の音は、絵に効果が出る頃（55%）に続ける。効かなかったときは鳴らさない
                             if (!ev.success || ev.effect == UseEffect.None || ev.effect == UseEffect.Lotus) break;
@@ -188,6 +192,8 @@ namespace Maze
                             // 笛は Satyr だけ。ほかの者の台詞は無音
                             if (ev.attacker is Satyr sa) Cue(cues, sa.isQuestGiver ? Sfx.SilenosPipe : Sfx.SatyrPipe, t0);
                             else if (ev.attacker is Hermes) Cue(cues, Sfx.Sage, t0);
+                            else if (ev.text != null && ev.text.StartsWith("♪") && s == lane.evs[0]) Cue(cues, Sfx.Song, t0);
+                            if (ev.damage > 0) Cue(cues, Sfx.Coin, t0 + 0.8f * D);
                             break;
                         case CombatKind.Give:
                             // 鍛冶屋の仕事は、金属を2回打つ音。ほかはクエストのお礼
@@ -207,6 +213,8 @@ namespace Maze
                         case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
                         case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); if (ev.rock) Cue(cues, Sfx.GiantSmash, t0 + 0.6f * D); break;
                         case CombatKind.Raft: Cue(cues, Sfx.HitBlunt, t0 + 0.4f * D); if (ev.success) Cue(cues, Sfx.Reward, t0 + 0.6f * D); break;
+                        case CombatKind.Feast: Cue(cues, Sfx.Reward, t0 + 0.5f * D); break;
+                        case CombatKind.Discus: Cue(cues, Sfx.SwingHeavy, t0 + 0.15f * D); if (ev.far >= 0) Cue(cues, Sfx.HitBlunt, t0 + 0.72f * D); break;
                         case CombatKind.Charm: Cue(cues, Sfx.SirenSong, t0 + 0.15f * D); break;
                         case CombatKind.Polymorph: Cue(cues, Sfx.CirceWarp, t0 + 0.3f * D); break;
                         case CombatKind.Magic:
@@ -253,6 +261,7 @@ namespace Maze
             if (e is Gem) return Sfx.PickGem;
             if (e is InoVeil || e is MolyRoot || e is SailCloth || e is Ambrosia) return Sfx.PickCloth;
             if (e is Timber) return Sfx.HitBlunt;
+            if (e is Lyre) return Sfx.GoodEffect;
             if (e is LotusFruit || char.IsLetter(e.graphOrig) || e.graphOrig == '@') return Sfx.Eat;    // 死体は食べる
             return null;
         }
@@ -269,7 +278,7 @@ namespace Maze
             Entity e = a.e;
             if (e is Cyclops) { swing = Sfx.SwingHeavy; hit = Sfx.GiantSmash; return; }   // Polyphemus も含む
             if (e is Shade) { hit = Sfx.ShadeWhisper; return; }
-            if (e is Bat || e is Dragon || e is Scylla || e is CirceBeast || e is Spider) { hit = Sfx.Bite; return; }
+            if (e is Bat || e is Dragon || e is Scylla || e is CirceBeast || e is Spider || e is GuardDog) { hit = Sfx.Bite; return; }
             if (e is Acid) { hit = Sfx.AcidSpit; return; }
             if (e is Ice) { hit = Sfx.IceFreeze; return; }
             Humanoid h = a.fig as Humanoid;
@@ -318,7 +327,7 @@ namespace Maze
             Actor a = new Actor { e = e, x = x, dir = dir, phase = index * 0.7f };
             a.fig = EnemyDesigns.Create(e, Math.Max(0, ci));
             if (e == logic.hero) a.label = "Hero";
-            else if (ci >= 0) a.label = "COM" + (ci + 1);
+            else if (ci >= 0 && !(e is GuardDog)) a.label = "COM" + (ci + 1);
             else a.label = e.name;
             if (e is Dragon) a.x -= 22;
             return a;
@@ -470,6 +479,8 @@ namespace Maze
                 case CombatKind.Wave: return 900f;
                 case CombatKind.Lightning: return 900f;
                 case CombatKind.Raft: return ev.success ? 1300f : 800f;
+                case CombatKind.Feast: return 2400f;
+                case CombatKind.Discus: return ev.far >= 0 ? 1400f : 800f;
                 default: return 1500f;   // GemsComplete
             }
         }
@@ -536,6 +547,21 @@ namespace Maze
                 }
                 case CombatKind.Raft:
                     s.atk = MakeActor(ev.attacker, 100, 1, 0);
+                    lane.actors.Add(s.atk);
+                    break;
+                case CombatKind.Feast:
+                {
+                    // 左にパーティー、右に王妃。間に宴の食卓（DrawSoloEffect）
+                    s.atk = MakeActor(ev.attacker, 300, -1, 3);
+                    List<Entity> guests = new List<Entity> { ev.defender };
+                    guests.AddRange(logic.companions.Where(c => c.hit > 0 && !(c is GuardDog) && !(c is Companion k && k.isInactive)).Take(2));
+                    for (int i = guests.Count - 1; i >= 0; i--) lane.actors.Add(MakeActor(guests[i], LeftX[i], 1, i));
+                    s.def = lane.actors.Last();
+                    lane.actors.Add(s.atk);
+                    break;
+                }
+                case CombatKind.Discus:
+                    s.atk = MakeActor(ev.attacker, ev.far >= 0 ? DiscusX : 165, 1, 0);
                     lane.actors.Add(s.atk);
                     break;
                 case CombatKind.Dig:
@@ -615,17 +641,19 @@ namespace Maze
             {
                 bool down = stair is Stair;
                 bool river = down && logic.floor == 8;      // 8階の > は、海の向こうの岸（川の口）
-                Actor st = MakeObject(river ? (Figure)new ShoreFig() : new StairFig(down), river ? 275 : 190, 1, river ? "川の口" : down ? "下り階段" : "上り階段", stair);
+                bool ship = down && logic.floor == Logic.PhaeaciaFloor;     // 9階の > は、故郷への船
+                Actor st = MakeObject(river ? (Figure)new ShoreFig() : ship ? (Figure)new ShipFig() : new StairFig(down), river ? 275 : ship ? 250 : 190, 1,
+                                      river ? "川の口" : ship ? "故郷への船" : down ? "下り階段" : "上り階段", stair);
                 st.backdrop = true;
                 st.labelTop = true;
                 lane.actors.Add(st);
             }
 
-            List<Entity> party = new List<Entity>();
+            List<Entity> party = new List<Entity>(), dogs = new List<Entity>();     // 番犬は、Hero の前の空いている所に描く
             if (hero.hit > 0) party.Add(hero);
             if (logic.companions != null)
                 foreach (Entity c in logic.companions)
-                    if (c.hit > 0 && !(c is Companion cc && cc.isInactive)) party.Add(c);
+                    if (c.hit > 0 && !(c is Companion cc && cc.isInactive)) (c is GuardDog ? dogs : party).Add(c);
             for (int i = Math.Min(party.Count, 3) - 1; i >= 0; i--) lane.actors.Add(MakeActor(party[i], LeftX[i], 1, i));
 
             // 向かい側: 視界内で一番近い生き物か、一番近い見えている穴
@@ -634,7 +662,8 @@ namespace Maze
             foreach (Entity e in logic.entitylist)
             {
                 if (e.isPartyMember || e.hit <= 0) continue;
-                if (!char.IsLetter(e.graph) && e.graph != '&') continue;     // & は Teiresias・Calypso
+                if (!char.IsLetter(e.graph) && e.graph != '&' && !(e is Phaeacian)) continue;     // & は Teiresias・Calypso
+                if (e is Offer) continue;       // 番犬の像は、手前の物と一緒に並べる
                 if (!logic.isEntitySeeable(e)) continue;
                 double d = Dist2(e.xpos, e.ypos);
                 if (d < best) { best = d; near = e; }
@@ -664,16 +693,20 @@ namespace Maze
                 opponent = true;
             }
 
+            // 番犬: 相手がいるときは Hero に近いほうだけ（相手との間に立つ）、いなければ2頭とも
+            dogs = dogs.OrderBy(d => Dist2(d.xpos, d.ypos)).Take(opponent ? 1 : 2).ToList();
+            for (int i = dogs.Count - 1; i >= 0; i--) lane.actors.Add(MakeActor(dogs[i], opponent ? 180 : 188 + i * 72, 1, 3 + i));
+
             // 手前の地面: 見えている拾えるものと祭壇を、Hero に近い順（足元を最優先）に並べる
             List<Entity> things = logic.entitylist
                 .Where(e => (ItemDesigns.IsPickable(e) || e is Altar) && logic.isEntitySeeable(e))
                 .OrderBy(e => Dist2(e.xpos, e.ypos))
-                .Take(opponent ? 3 : 4).ToList();
+                .Take(dogs.Count > 0 ? 2 : opponent ? 3 : 4).ToList();       // 番犬がいれば、番犬や相手と重ならないよう右の端に2つだけ
             for (int i = 0; i < things.Count; i++)
             {
                 Figure f = ItemDesigns.Create(things[i]);
                 if (f == null) continue;
-                Actor ia = MakeObject(f, 150 + i * 40, 1, ItemDesigns.LabelFor(things[i]), things[i]);
+                Actor ia = MakeObject(f, (dogs.Count > 0 ? 304 : 150) + i * 36 + (dogs.Count > 0 ? 0 : i * 4), 1, ItemDesigns.LabelFor(things[i]), things[i]);
                 ia.frontRow = true;
                 ia.labelRow = i % 2;
                 ia.phase = i * 0.9f;
@@ -805,6 +838,8 @@ namespace Maze
                     a.strike = Math.Max(a.strike, k);
                     if (IsMelee(kind) && lt >= 0 && lt < D) a.aimY = AimY(s);
                     if (IsMelee(kind)) m.off += actor.dir * k * LungeDist(s, lane);
+                    if (IsMelee(kind) && actor.fig is DogFig dog)       // 番犬は跳んで近づき、跳んで戻る
+                        m.yoff -= ((float)Math.Sin(Math.PI * k) * 9f + k * (dog.SnoutY - dog.StrikePoint(AimY(s)).Y)) * BaseScale * lane.scale;
                     if ((kind == CombatKind.Magic || kind == CombatKind.Polymorph || kind == CombatKind.Meet) && lt >= 0 && lt < D) a.cast = true;
                 }
                 if (s.def == actor)
@@ -850,6 +885,7 @@ namespace Maze
                 bool alive = e.hit > 0;
                 a.frozen = alive && ((e.frozen > 0 && !pendFreeze) || hitFreeze);
                 a.stone = a.frozen && (e.frozenBy is GorgonHead || hitStone);   // ゴルゴンの首に石にされた（氷のかわりに石で描く）
+                a.listen = a.frozen && e.frozenBy is Hero;                      // 竪琴に聞き入っている（氷のかわりに音符を描く）
                 a.web = a.frozen && !a.stone && (e.frozenBy is Spider || hitWeb);   // 蜘蛛の糸にからまれた（氷のかわりに糸で描く）
                 a.charmed = alive && ((e.charmed > 0 && !pendCharm) || hitCharm);
                 a.pig = (e.polymorphed > 0 && !pendPig) || hitPig;
@@ -984,6 +1020,35 @@ namespace Maze
                     else a.read = Math.Max(a.read, Hold(lt, 0.02f * D, 0.2f * D, 0.5f * D, 0.7f * D));
                     break;
 
+                case CombatKind.Feast:
+                    if (s.atk != actor && actor.e.isPartyMember)
+                    {
+                        a.hideWeapon = lt < D;
+                        a.drink = Math.Max(a.drink, Hold(lt, 0.5f * D, 0.58f * D, 0.7f * D, 0.78f * D));
+                        a.cheer = Math.Max(a.cheer, Hold(lt, 0.78f * D, 0.84f * D, D, D + 300));
+                    }
+                    break;
+
+                case CombatKind.Discus:
+                    if (s.atk != actor || lt < 0) break;
+                    if (lt < D) a.hideWeapon = true;
+                    if (ev.far < 0)
+                    {
+                        // 円盤を持って、くるりと1回まわる
+                        float u = Clamp01((lt - 0.1f * D) / (0.6f * D));
+                        m.turn = (float)Math.Cos(u * 2 * Math.PI);
+                        if (Math.Abs(m.turn) < 0.15f) m.turn = m.turn < 0 ? -0.15f : 0.15f;
+                        a.windup = Math.Max(a.windup, 0.5f * Hold(lt, 0, 0.2f * D, 0.7f * D, D));
+                        if (!ev.success) a.recoil = Math.Max(a.recoil, Hold(lt, 0.7f * D, 0.75f * D, D, D + 300));
+                    }
+                    else
+                    {
+                        a.windup = Math.Max(a.windup, Hold(lt, 0, 0.15f * D, 0.18f * D, 0.26f * D));
+                        a.strike = Math.Max(a.strike, Hold(lt, 0.18f * D, 0.24f * D, 0.4f * D, 0.55f * D));
+                        if (ev.far >= PhaeaciaQuest.WinDistance) a.cheer = Math.Max(a.cheer, Hold(lt, 0.75f * D, 0.82f * D, D, D + 500));
+                    }
+                    break;
+
                 case CombatKind.GemsComplete:
                     if (s.atk == actor) a.cheer = Math.Max(a.cheer, Hold(lt, 0.1f * D, 0.25f * D, 0.8f * D, D));
                     break;
@@ -1014,7 +1079,7 @@ namespace Maze
             g.ResetTransform();
             if (VaseArt.Enabled) g.DrawImageUnscaled(VaseArt.Gloss(pic.Width, pic.Height), 0, 0);   // 壺の丸みとつや
 
-            DrawOutlined(g, "地下" + (IsSeaScene(floorShown) ? 8 : floorShown) + "階  " + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
+            DrawOutlined(g, "地下" + (IsSeaScene(floorShown) ? 8 : floorShown == PalaceScene ? 9 : floorShown) + "階  " + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
             DrawFloorTitle(g, now - titleStart);
         }
 
@@ -1026,6 +1091,8 @@ namespace Maze
                 case 6: return "スキュラとカリュブディスの海峡";
                 case 7: return "キルケーの島と冥府";
                 case 8: return "カリュプソーの島";
+                case 9: return "パイエーケス人の国";
+                case PalaceScene: return "アルキノオスの宮殿";
                 case SeaScene: return "静かな海";
                 case StormScene: return "ポセイドンの嵐の海";
                 default: return "迷宮";
@@ -1137,7 +1204,7 @@ namespace Maze
             if (m.hidden || m.scale <= 0.01f) return;
             GraphicsState st = g.Save();
             g.TranslateTransform(a.x + m.off, GroundOf(lane, a) + m.yoff);
-            g.ScaleTransform(a.dir * S * m.scale, S * m.scale);
+            g.ScaleTransform(a.dir * S * m.scale * m.turn, S * m.scale);
             if (m.rot != 0)
             {
                 // 体の中心を軸に回す
@@ -1697,6 +1764,7 @@ namespace Maze
                     {
                     float at = ev.attacker is Hermes ? 0.35f : 0.05f;      // ヘルメースは降り立ってから話す
                     DrawBubble(g, ev.text, head, Hold(lt, at * D, (at + 0.1f) * D, D, D + BubbleTail(lane, s)), lane.scale);
+                    if (ev.damage > 0) DrawRising(g, "+" + ev.damage + " Gold", Color.Gold, HeadOf(s.def, lane, 0), lt - 0.8f * D, fs);      // 歌を聞いた王がくれた金貨
                     }
                     break;
 
@@ -1729,6 +1797,16 @@ namespace Maze
                     break;
                 }
 
+                case CombatKind.Feast:
+                    DrawTable(g, 206, lane.groundY, S, Clamp01((lt - 0.3f * D) / (0.12f * D)));
+                    DrawBubble(g, ev.text, head, Hold(lt, 0.03f * D, 0.08f * D, 0.42f * D, 0.48f * D), lane.scale);
+                    DrawRising(g, "HP・MP が満タンになった！", Color.LightGreen, HeadOf(s.def, lane, 0), lt - 0.78f * D, fs, 1500);
+                    break;
+
+                case CombatKind.Discus:
+                    DrawDiscus(g, lane, s, lt, head, fs);
+                    break;
+
                 case CombatKind.Embed:
                     DrawEmbed(g, lane, s, lt, time, head, fs);
                     break;
@@ -1753,6 +1831,65 @@ namespace Maze
                     break;
                 }
             }
+        }
+
+        // 宴の食卓: 肉・パン・葡萄酒の壺。al で現れる
+        static void DrawTable(Graphics g, float x, float gy, float S, float al)
+        {
+            if (al <= 0) return;
+            Color wood = Va(255 * al, Vz ? VInk : Color.FromArgb(120, 80, 48)), jar = Va(255 * al, Vz ? VInk : Color.FromArgb(186, 104, 58)), rim = Va(255 * al, Vz ? VClay : Color.FromArgb(90, 44, 26));
+            Color meat = Va(255 * al, Vz ? VRed : Color.FromArgb(150, 66, 40)), bread = Va(255 * al, Vz ? VOchre : Color.FromArgb(222, 176, 104)), bone = Va(255 * al, Vz ? VWhite : Color.FromArgb(240, 232, 214));
+            Func<float, float, PointF> P = (px, py) => new PointF(x + px * S, gy + py * S);
+            using (Brush b = new SolidBrush(wood)) g.FillRectangle(b, x - 42 * S, gy - 32 * S, 84 * S, 5 * S);
+            using (Pen p = new Pen(wood, 4 * S)) { g.DrawLine(p, P(-34, -28), P(-38, 0)); g.DrawLine(p, P(34, -28), P(38, 0)); }
+            // 骨つきの肉
+            using (Pen p = new Pen(bone, 3.4f * S)) g.DrawLine(p, P(-37, -40), P(-18, -36));
+            using (Brush b = new SolidBrush(meat)) g.FillEllipse(b, x - 32 * S, gy - 45 * S, 22 * S, 14 * S);
+            // パン
+            using (Brush b = new SolidBrush(bread)) { g.FillEllipse(b, x - 7 * S, gy - 41 * S, 15 * S, 9 * S); g.FillEllipse(b, x + 1 * S, gy - 45 * S, 14 * S, 9 * S); }
+            // 葡萄酒の壺（取っ手が2つ）
+            using (Pen p = new Pen(jar, 2.4f * S)) { g.DrawArc(p, x + 14 * S, gy - 60 * S, 10 * S, 14 * S, 90, 200); g.DrawArc(p, x + 30 * S, gy - 60 * S, 10 * S, 14 * S, 250, 200); }
+            using (Brush b = new SolidBrush(jar)) { g.FillEllipse(b, x + 17 * S, gy - 56 * S, 20 * S, 25 * S); g.FillRectangle(b, x + 22 * S, gy - 64 * S, 10 * S, 12 * S); g.FillRectangle(b, x + 19 * S, gy - 66 * S, 16 * S, 3.4f * S); }
+            using (Pen p = new Pen(rim, 1.3f * S)) { g.DrawLine(p, P(18.5f, -47), P(35.5f, -47)); g.DrawLine(p, P(18.5f, -43), P(35.5f, -43)); }
+        }
+
+        const float DiscusX = 56f, DiscusCell = 17f;    // 円盤を投げる場面: Hero の立つ所と、1マスの幅
+
+        static void DrawDisc(Graphics g, PointF p, float rx, float ry)
+        {
+            using (Brush b = new SolidBrush(Vz ? VClay : Color.FromArgb(90, 60, 32))) g.FillEllipse(b, p.X - rx - 1.3f, p.Y - ry - 1.3f, rx * 2 + 2.6f, ry * 2 + 2.6f);
+            using (Brush b = new SolidBrush(Vz ? VInk : Color.FromArgb(205, 155, 85))) g.FillEllipse(b, p.X - rx, p.Y - ry, rx * 2, ry * 2);
+            using (Pen q = new Pen(Vz ? VClay : Color.FromArgb(140, 95, 50), 1f)) g.DrawEllipse(q, p.X - rx * 0.6f, p.Y - ry * 0.6f, rx * 1.2f, ry * 1.2f);
+        }
+
+        // 円盤投げ: 回っている間は手に持ち、投げると弧を描いて落ちる。若者たちの記録の所に、しるしの旗
+        void DrawDiscus(Graphics g, Lane lane, Sched s, float lt, PointF head, float fs)
+        {
+            float D = s.dur, S = BaseScale * lane.scale;
+            CombatEvent ev = s.ev;
+            if (ev.far < 0)
+            {
+                float u = Clamp01((lt - 0.1f * D) / (0.6f * D)), side = (float)Math.Cos(u * 2 * Math.PI);
+                if (ev.success || lt < 0.7f * D) DrawDisc(g, new PointF(s.atk.x + side * 26 * S, lane.groundY - 62 * S), Math.Max(2.5f, 8 * S * Math.Abs(side)), 8 * S);
+                DrawRising(g, ev.success ? "ぐるり！ " + ev.damage + "回" : "足が円から出た！", ev.success ? Color.White : Color.FromArgb(255, 120, 90), head, lt - 0.55f * D, fs, 1100);
+                return;
+            }
+            // 記録の旗と、1マスごとの目盛り
+            float best = DiscusX + PhaeaciaQuest.WinDistance * DiscusCell, gy = lane.groundY;
+            using (Pen p = new Pen(Vz ? VInk : Color.FromArgb(200, 200, 190), 1.2f))
+                for (int i = 1; i <= 16; i++) g.DrawLine(p, DiscusX + i * DiscusCell, gy, DiscusX + i * DiscusCell, gy - (i % 5 == 0 ? 7 : 4));
+            using (Pen p = new Pen(Vz ? VInk : Color.FromArgb(120, 80, 48), 2.4f)) g.DrawLine(p, best, gy, best, gy - 44 * S);
+            using (Brush b = new SolidBrush(Vz ? VRed : Color.FromArgb(150, 60, 170))) g.FillPolygon(b, new[] { new PointF(best, gy - 44 * S), new PointF(best + 20 * S, gy - 37 * S), new PointF(best, gy - 29 * S) });
+            if (Vz) DrawInscribed(g, "記録", 8f, new PointF(best, gy + 4)); else DrawOutlined(g, "記録", 8f, Color.White, new PointF(best, gy + 3), true);
+            float land = DiscusX + ev.far * DiscusCell, v = Clamp01((lt - 0.24f * D) / (0.48f * D));
+            if (lt < 0.24f * D) DrawDisc(g, HandOf(s.atk, lane, -16, 74), 8 * S, 8 * S);
+            else
+            {
+                float x0 = DiscusX + 30 * S, y0 = gy - 70 * S;
+                PointF p = new PointF(x0 + (land - x0) * v, y0 + (gy - 3 - y0) * v - (float)Math.Sin(v * Math.PI) * 90 * S);
+                DrawDisc(g, p, 9 * S, (v < 1 ? 3.5f : 2.5f) * S);
+            }
+            DrawRising(g, ev.far + " マス！", ev.far >= PhaeaciaQuest.WinDistance ? Color.Gold : Color.White, new PointF(Math.Min(land, pic.Width - 40), gy - 46 * S), lt - 0.72f * D, fs + 1, 1300);
         }
 
         // 帆の縁（高さ 0→20→38→56 の3次曲線）の、上から 14 の高さでの横の位置
@@ -1925,6 +2062,9 @@ namespace Maze
                 case UseEffect.ProtectArmor:
                     DrawAura(g, body, 26 * S, Color.FromArgb(255, 210, 90), glowAl);
                     text = "鎧が金色に輝いた"; tc = Color.Gold; break;
+                case UseEffect.Lyre:
+                    Figure.DrawNotes(g, new Anim { time = time }, HandOf(who, lane, 24, 58).X, HandOf(who, lane, 24, 70).Y, 30 * S, glowAl);
+                    text = "竪琴の音が響きわたる"; tc = Color.Khaki; break;
                 case UseEffect.Sleep:
                     using (Font f = new Font("Meiryo UI", 7 + 4 * lane.scale, FontStyle.Bold))
                         for (int i = 0; i < 3; i++)
@@ -2376,6 +2516,8 @@ namespace Maze
                 else if (floor == 6) { top = Color.FromArgb(24, 44, 76); bottom = Color.FromArgb(10, 20, 38); ground = Color.FromArgb(46, 52, 62); }
                 else if (floor == 8) { top = Color.FromArgb(96, 140, 150); bottom = Color.FromArgb(40, 66, 52); ground = Color.FromArgb(92, 104, 58); }
                 else if (IsSeaScene(floor)) { top = floor == StormScene ? Color.FromArgb(44, 48, 62) : Color.FromArgb(110, 160, 190); bottom = Color.FromArgb(14, 30, 52); ground = Color.FromArgb(24, 50, 80); }
+                else if (floor == 9) { top = Color.FromArgb(120, 166, 200); bottom = Color.FromArgb(150, 128, 92); ground = Color.FromArgb(178, 152, 106); }
+                else if (floor == PalaceScene) { top = Color.FromArgb(104, 70, 48); bottom = Color.FromArgb(58, 36, 30); ground = Color.FromArgb(126, 92, 62); }
                 else if (floor == 7) { top = Color.FromArgb(40, 18, 52); bottom = Color.FromArgb(10, 5, 16); ground = Color.FromArgb(44, 32, 50); }
                 else { top = Color.FromArgb(62, 60, 70); bottom = Color.FromArgb(28, 27, 32); ground = Color.FromArgb(70, 62, 55); }
 
@@ -2423,6 +2565,41 @@ namespace Maze
                         using (Pen p = new Pen(Color.FromArgb(70, 56, 40), 6)) g.DrawLine(p, x, y, x, H);
                         using (Brush b = new SolidBrush(Color.FromArgb(120, 44, 92, 50))) g.FillEllipse(b, x - r, y - r, r * 2, r * 2);
                     }
+                }
+                else if (floor == 9)
+                {
+                    // 港町: 遠くの海と舟の帆柱、白い家
+                    float hz = H * 0.42f;
+                    using (Brush b = new SolidBrush(Color.FromArgb(74, 128, 172))) g.FillRectangle(b, 0, hz, W, H * 0.2f);
+                    using (Pen p = new Pen(Color.FromArgb(92, 66, 48), 3))
+                        foreach (int mx in new[] { W - 22, W - 58, W - 96 }) { g.DrawLine(p, mx, hz - 74, mx, hz + 40); g.DrawLine(p, mx - 15, hz - 60, mx + 15, hz - 60); }
+                    using (Brush b = new SolidBrush(Color.FromArgb(92, 66, 48)))       // つながれた舟の胴
+                        g.FillPolygon(b, new[] { new PointF(W - 128, hz + 34), new PointF(W - 112, hz + 40), new PointF(W + 4, hz + 40), new PointF(W + 4, hz + 60), new PointF(W - 104, hz + 60), new PointF(W - 120, hz + 50) });
+                    using (Brush b = new SolidBrush(Color.FromArgb(214, 200, 176)))
+                    using (Brush roof = new SolidBrush(Color.FromArgb(168, 90, 62)))
+                    using (Brush door = new SolidBrush(Color.FromArgb(96, 70, 52)))
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float x = -14 + i * 62, y = hz - 6 + i * 12, foot = hz + H * 0.24f + i * 6;
+                            g.FillRectangle(b, x, y, 54, foot - y);
+                            g.FillPolygon(roof, new[] { new PointF(x - 5, y), new PointF(x + 27, y - 20), new PointF(x + 59, y) });
+                            g.FillRectangle(door, x + 20, foot - 34, 14, 34);
+                            g.FillRectangle(door, x + 9, y + 14, 9, 10); g.FillRectangle(door, x + 36, y + 14, 9, 10);
+                        }
+                }
+                else if (floor == PalaceScene)
+                {
+                    // 宮殿: 柱と青い梁、松明
+                    float foot = lanes.Count <= 1 ? GroundY(1, 0) : H;
+                    using (Brush b = new SolidBrush(Color.FromArgb(52, 84, 128))) g.FillRectangle(b, 0, 26, W, 18);
+                    using (Brush b = new SolidBrush(Color.FromArgb(176, 142, 100)))
+                    using (Pen p = new Pen(Color.FromArgb(132, 100, 68), 1.5f))
+                        foreach (int px in new[] { 18, 122, W - 146, W - 42 })
+                        {
+                            g.FillRectangle(b, px, 52, 24, foot - 52); g.FillRectangle(b, px - 5, 44, 34, 9);
+                            for (int k = 1; k < 4; k++) g.DrawLine(p, px + k * 6, 54, px + k * 6, foot);
+                        }
+                    foreach (int tx in new[] { 82, W - 82 }) DrawTorch(g, tx, 78);
                 }
                 else if (IsSeaScene(floor))
                 {

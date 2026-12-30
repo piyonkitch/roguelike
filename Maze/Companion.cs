@@ -467,6 +467,7 @@ namespace Maze
                     e.graph != '!' && e.graph != '?' &&
                     e.graph != ')' && e.graph != '[' &&
                     e.graph != '*' && e.graph != '"' && e.graph != '(') continue;
+                if (e is Offer || e is Lyre) continue;           // 贈り物・市の品（床の物ではない）と、Hero だけが持つ竪琴
                 // % は HP が満タンなら不要（ただしモーリュの根は食料ではないので対象外）
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
@@ -722,7 +723,7 @@ namespace Maze
         // (tox, toy) までの一番短い道。大蜘蛛の危ない範囲（avoidCells）と、creatures なら攻撃しない相手、party なら仲間のいるマスをよける。
         // 行き先のマスそのものはよけない。道がなければ ""。
         // maze.walk() は壁しか見ないので、Companion がそれで歩くと、回り道があっても危ない範囲や相手の手前で止まり続けていた
-        private string safeRoute(MazeAlgo maze, List<Entity> entitylist, int tox, int toy, bool creatures, bool party)
+        protected string safeRoute(MazeAlgo maze, List<Entity> entitylist, int tox, int toy, bool creatures, bool party)
         {
             int N = Constant.NGRID, start = xpos * N + ypos, goal = tox * N + toy;
             if (start == goal) return "";
@@ -763,7 +764,7 @@ namespace Maze
 
         // Hero についていく道。安全な回り道がなければ、相手がどくのを待つ道や、大蜘蛛の範囲の手前まで行く道
         // （manualmove() が範囲の手前で止める）を返す
-        private string routeToFollow(MazeAlgo maze, List<Entity> entitylist, Entity hero)
+        protected string routeToFollow(MazeAlgo maze, List<Entity> entitylist, Entity hero)
         {
             string throughParty = safeRoute(maze, entitylist, hero.xpos, hero.ypos, true, false);
             string around = safeRoute(maze, entitylist, hero.xpos, hero.ypos, true, true);

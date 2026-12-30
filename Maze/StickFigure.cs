@@ -92,6 +92,7 @@ namespace Maze
         public bool charmed;        // 魅了中
         public bool frozen;         // 凍結中
         public bool stone;          // 凍結中のうち、ゴルゴンの首に石にされた（氷のかわりに石で描く）
+        public bool listen;         // 凍結中のうち、竪琴に聞き入っている（氷のかわりに音符を描く）
         public bool web;            // 凍結中のうち、大蜘蛛の糸にからまれた（氷のかわりに糸で描く）
         public float crouch;        // かがむ（物を拾う） 0..1
         public float drink;         // 瓶を口元へ傾ける 0..1
@@ -160,7 +161,7 @@ namespace Maze
                 g.Restore(st);
             }
 
-            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else DrawIceBlock(g); }
+            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else if (a.listen) DrawNotes(g, a, 0, Top - (VaseArt.Enabled ? 20f : 8f), 16f, 1f); else DrawIceBlock(g); }
             if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - (VaseArt.Enabled ? 27f : 12f)), 7f, a);   // 壺絵は兜の飾りの分だけ上
         }
 
@@ -278,6 +279,21 @@ namespace Maze
                 float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
                 g.DrawLines(p, new[] { new PointF(cx - 6, r.Y + 6), new PointF(cx - 1, cy - 10), new PointF(cx - 8, cy), new PointF(cx - 2, cy + 14) });
                 g.DrawLines(p, new[] { new PointF(cx + 10, cy - 18), new PointF(cx + 5, cy - 4), new PointF(cx + 12, cy + 8) });
+            }
+        }
+
+        // 立ちのぼる音符（竪琴の音）。x・y から上へ、横に spread ずつ広がる
+        internal static void DrawNotes(Graphics g, Anim a, float x, float y, float spread, float al)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float k = (a.time * 0.55f + i / 3f) % 1f;
+                float nx = x + (i - 1) * spread + (float)Math.Sin(a.time * 2 + i * 2) * 3, ny = y + 10 - k * 26;
+                int o = Clamp((int)(255 * al * a.alpha * Math.Min(1, 3 * (1 - k))));
+                Color c = Color.FromArgb(o, VaseArt.Enabled ? VaseArt.InkG : Color.FromArgb(255, 225, 130));
+                Circle(g, c, new PointF(nx, ny), 3.1f);
+                Line(g, c, 1.7f, new PointF(nx + 2.4f, ny), new PointF(nx + 2.4f, ny - 11));
+                Line(g, c, 2f, new PointF(nx + 2.4f, ny - 11), new PointF(nx + 6.5f, ny - 8));
             }
         }
 
@@ -511,6 +527,7 @@ namespace Maze
             Color plate = ar.name == "Leather Armor" ? Color.FromArgb(150, 100, 60)
                         : ar is Cloak ? Color.FromArgb(75, 85, 100)          // 透明のクローク: くすんだ灰青の布
                         : ar is CrystalMail ? Color.FromArgb(165, 220, 240)  // 氷のクリスタル: 淡い水色
+                        : ar.name.Contains("青銅") ? Color.FromArgb(205, 140, 65)
                         : ar.isRust ? Color.FromArgb(160, 95, 65)
                         : Color.FromArgb(170, 175, 185);
             Line(g, c, w * 2.0f, r.hip, r.neckTop);
@@ -595,6 +612,7 @@ namespace Maze
             if (n.Contains("Short Sword")) return WeaponKind.ShortSword;
             if (n.Contains("Long Sword")) return WeaponKind.LongSword;
             if (n.Contains("Vorpal")) return WeaponKind.Vorpal;
+            if (n.Contains("銀の柄")) return WeaponKind.LongSword;   // 9階の円盤投げの賞品
             if (n.Contains("櫂")) return WeaponKind.Staff;   // エルペーノールの櫂は棒として描く
             return WeaponKind.ShortSword;
         }

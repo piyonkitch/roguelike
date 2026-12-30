@@ -60,6 +60,9 @@ namespace Maze
         abstract public bool isSea(int x, int y);
         abstract public bool isBeach(int x, int y);
         abstract public bool isCalm(int x, int y);
+        // 9階の町の地形（1文字1マス、左上から右へ400文字）。'~' の海には入れない。',' は砂浜
+        abstract public void setTerrain(string map);
+        abstract public bool isSand(int x, int y);
         abstract public int mouthX { get; }
         abstract public int mouthY { get; }
         // 歩いて入れないか（壁と、筏のない海）。見通しをさえぎるかどうかは isWall() で見る

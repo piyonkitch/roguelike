@@ -130,6 +130,7 @@ namespace Maze
         public StraitQuest straitQuest;
         public UnderworldQuest underworldQuest;
         [OptionalField] public CalypsoQuest calypsoQuest;   // 8階。後から足した項目
+        [OptionalField] public PhaeaciaQuest phaeaciaQuest; // 9階。同上
         // Potion・Scroll のラベルと効果の対応・識別済みかどうか（static なので、ここに書き出す）。後から足した項目
         [OptionalField] public List<string[]> potionDefs;
         [OptionalField] public List<string[]> scrollDefs;
@@ -204,6 +205,7 @@ namespace Maze
             if (floor == 6 && !strait6Valid) return false;
             // 8階は、カリュプソー・木材・下り階段を置けていること（敵がいないので、武器はなくてよい）
             if (floor == IsleFloor) return isleValid;
+            if (floor == PhaeaciaFloor) return true;        // 9階はいつも同じ町
             // 大きな原石は Hero から到達可能でなければならない
             foreach (Entity e in entitylist)
             {
@@ -265,6 +267,7 @@ namespace Maze
             straitQuest = new StraitQuest();
             underworldQuest = new UnderworldQuest();
             calypsoQuest = new CalypsoQuest();
+            phaeaciaQuest = new PhaeaciaQuest();
             turnCounter = 0;
 
             do
@@ -332,11 +335,18 @@ namespace Maze
                 maze = new MazeDist();
                 maze.initmaze();
                 if (floor == IsleFloor) carveIsle();
+                if (floor == PhaeaciaFloor) carvePhaeacia();
                 entitylist = new List<Entity>();
 
                 entitylist.Add(hero);
                 // 指定座標が有効なら使用、そうでなければランダム配置
-                if (heroX >= 0 && heroY >= 0 && !maze.isBlocked(heroX, heroY))
+                if (floor == PhaeaciaFloor)
+                {
+                    int[] beach = townCell('<');        // 9階では、いつも西の浜に着く
+                    hero.xpos = beach[0];
+                    hero.ypos = beach[1];
+                }
+                else if (heroX >= 0 && heroY >= 0 && !maze.isBlocked(heroX, heroY))
                 {
                     hero.xpos = heroX;
                     hero.ypos = heroY;
@@ -542,6 +552,7 @@ namespace Maze
         private void initEnemyAndThings()
         {
             stairMissing = false;
+            if (floor == PhaeaciaFloor) { placePhaeacia(); return; }     // 9階の町は、決まった場所に置く
             // 6階は中央に壁の帯を作り、Scylla側かCharybdis側のどちらかを必ず通らないと
             // 反対側（下り階段）へ渡れないようにする。他の配置より先に地形を確定させる
             if (floor == 6)
@@ -1185,6 +1196,7 @@ namespace Maze
             {                    // hero.frozen が > 0、または hero.charmed が > 0 なら繰り返す
                 if (hero.polymorphed > 0) hero.polymorphed--;
                 prepareIsleTurn();                // 8階: 回復の速さと、筏の乗り降り
+                prepareGifts();                   // 9階の贈り物: 倒れた番犬を起こす、竪琴の音を聞かせる
                 hero.naturalRegen();              // 自然回復（ほかの者は Entity.move() で）
                 Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
                 DwarfSmith.gemsReturned = gemQuest.IsCompleted;   // 鍛冶屋がお礼のつるはしを渡すかの判断に使う
@@ -1255,6 +1267,7 @@ namespace Maze
                 updateUnderworldQuest();
                 updateGorgonGaze();
                 updateCalypsoQuest();
+                updatePhaeaciaQuest();
 
                 // 視界を更新
                 newvision();
@@ -1734,6 +1747,8 @@ namespace Maze
             int ox = hero.xpos, oy = hero.ypos;
             // Dwarf の鍛冶屋にぶつかったら、仕事を頼む（そのターンは動かない）
             int tx = ox + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ty = oy + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
+            // 9階の町: 人・贈り物・市の品にぶつかった、円盤投げの円の上にいる
+            if (phaeaciaStep(dir, tx, ty)) { tick(); return; }
             DwarfSmith smith = entitylist.OfType<DwarfSmith>().FirstOrDefault(d => d.xpos == tx && d.ypos == ty && d.hit > 0);
             if (smith != null && hero.charmed <= 0)
             {
@@ -1830,11 +1845,7 @@ namespace Maze
                 { onStair = true; break; }
             }
             if (!onStair) return;
-            if (floor >= LastFloor)
-            {
-                Console.WriteLine("川の口に筏を寄せた。この先はパイエーケス人の国だという…（続きの階は、まだ作っているところ）");
-                return;
-            }
+            if (floor >= LastFloor) { boardShip(); return; }        // 9階の > は、故郷への船
             CombatLog.AddSound(Sfx.StairsDown);
 
             // 3階: 助け出した Satyr が近くにいれば、ここで別れてお礼をくれる
@@ -1882,6 +1893,7 @@ namespace Maze
                 // 未訪問フロア：新規生成
                 generateNewFloor();
             }
+            syncRaft();         // 8階の海から9階へ着いたら、筏から降ろす
         }
 
         public void ctrlStairUp()
@@ -1940,6 +1952,7 @@ namespace Maze
                 if (c is Companion comp && comp.isInactive) continue; // 別フロアは触らない
                 placeCompanionNearHero(c);
             }
+            syncRaft();         // 8階へ戻ったときは海の上なので、すぐ同じ筏に乗せる
             newvision();
         }
 
@@ -2068,6 +2081,7 @@ namespace Maze
                 straitQuest     = straitQuest,
                 underworldQuest = underworldQuest,
                 calypsoQuest    = calypsoQuest,
+                phaeaciaQuest   = phaeaciaQuest,
                 potionDefs      = Potion.ExportDefs(),
                 scrollDefs      = Scroll.ExportDefs(),
             };
@@ -2093,6 +2107,7 @@ namespace Maze
             straitQuest     = sd.straitQuest;
             underworldQuest = sd.underworldQuest;
             calypsoQuest    = sd.calypsoQuest ?? new CalypsoQuest();     // 8階ができる前のセーブ
+            phaeaciaQuest   = sd.phaeaciaQuest ?? new PhaeaciaQuest();   // 9階ができる前のセーブ
         }
 
         // 読み込んだあとの後始末。sdata は、旧形式のセーブなら null
@@ -2239,6 +2254,7 @@ namespace Maze
         {
             maze = loadedMaze;
             calypsoQuest = new CalypsoQuest();
+            phaeaciaQuest = new PhaeaciaQuest();
             floor = (int)formatter.Deserialize(stream);
             entitylist = (List<Entity>)formatter.Deserialize(stream);
             hero = entitylist[0];

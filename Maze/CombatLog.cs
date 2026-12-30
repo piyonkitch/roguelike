@@ -64,11 +64,13 @@ namespace Maze
         Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）
         Lightning,  // 太陽神の牛を倒した者に落ちたゼウスの雷（damage はダメージ）
         Raft,       // 筏の材料を浜に置く（damage は木材の数、sail は帆布があるか、success なら完成）
+        Feast,      // 9階の宴（attacker は王妃。パーティーが全快する）
+        Discus,     // 9階の円盤投げ（damage は体を回した回数、far は飛んだ距離で -1 なら回しただけ、success が false なら足が円から出た）
         Sound,      // 絵がなく、音だけ鳴らす（階段・Hero の最大 HP が増えた）
     }
 
     // Potion・Scroll の効果（戦闘ビューの演出の種類）
-    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep, Lotus, Ambrosia }
+    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep, Lotus, Ambrosia, Lyre }
 
     // Dwarf の壁掘りの段階
     enum DigStage { Knock, Break, Gold }
@@ -92,6 +94,7 @@ namespace Maze
         public int hurt;            // Wave: 受けたダメージ（8階の筏）
         public bool rock;           // Wave: 岩に叩きつけられたか
         public bool sail;           // Raft: 帆布があるか
+        public int far;             // Discus: 飛んだ距離（-1 なら体を回しただけ）
     }
 
     //
@@ -165,9 +168,20 @@ namespace Maze
             Push(new CombatEvent { attacker = dwarf, kind = CombatKind.Dig, dig = stage });
         }
 
-        public static void AddTalk(Entity speaker, Entity listener, string text)
+        // gold は、話を聞いて手に入った金貨（9階の歌い手の歌）
+        public static void AddTalk(Entity speaker, Entity listener, string text, int gold = 0)
         {
-            Push(new CombatEvent { attacker = speaker, defender = listener, kind = CombatKind.Talk, text = text });
+            Push(new CombatEvent { attacker = speaker, defender = listener, kind = CombatKind.Talk, text = text, damage = gold });
+        }
+
+        public static void AddFeast(Entity host, Entity guest, string text)
+        {
+            Push(new CombatEvent { attacker = host, defender = guest, kind = CombatKind.Feast, text = text });
+        }
+
+        public static void AddDiscus(Entity who, int windups, int far, bool foul)
+        {
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Discus, damage = windups, far = far, success = !foul });
         }
 
         public static void AddGive(Entity giver, Entity receiver, Entity item, int gold, bool thanks = false)

@@ -127,6 +127,13 @@ namespace Maze
             realname = scrolldef[i].realname;
         }
 
+        // 本当の名前を指定して1つ作る（9階の市の品）
+        public static Scroll Create(MazeAlgo maze, string real)
+        {
+            ScrollDefine d = scrolldef.First(x => x.realname == real);
+            return new Scroll(maze, 1) { nickname = d.nickname, myuse = d.myuse, realname = d.realname };
+        }
+
         //
         // use メソッド群
         //

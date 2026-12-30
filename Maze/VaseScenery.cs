@@ -74,6 +74,8 @@ namespace Maze
                 case 6: Strait(c, W, top, gy, s, roomy); break;
                 case 7: Underworld(c, W, top, gy, s, roomy); break;
                 case 8: Isle(c, W, top, gy, s, roomy); break;
+                case 9: Harbour(c, W, top, gy, s, roomy); break;
+                case 90: Palace(c, W, top, gy, s, roomy); break;             // 9階の宮殿の中（BattleView の PalaceScene）
                 case 80: OpenSea(c, W, top, gy, s, roomy, false); break;     // 8階の海（静か・嵐）
                 case 81: OpenSea(c, W, top, gy, s, roomy, true); break;
                 default:
@@ -257,6 +259,71 @@ namespace Maze
                 float fh = (9 + r.Next(8)) * s;
                 Line(c, Thick, 1.3f, x, gy, x - 3 * s, gy - fh); Line(c, Thick, 1.3f, x, gy, x + 4 * s, gy - fh * 0.8f);
                 Disc(c, r.Next(3) == 0 ? Red : White.WithAlpha(190), x - 3 * s, gy - fh, 1.8f * s);
+            }
+        }
+
+        // 9階: 海の民の町。左に家、右に舟をつないだ港。上に、王の果樹園の実の飾り
+        static void Harbour(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            float h = Math.Min(gy - top - 4, 190 * s);
+            // 家: 三角の屋根と戸口
+            float hx = 34 * s, hw = 34 * s, wall = gy - h * 0.42f;
+            Rect(c, Thin, hx - hw, wall, hw * 2, gy - wall);
+            Poly(c, Thin, P(hx - hw - 7 * s, wall - 1), P(hx, wall - 20 * s), P(hx + hw + 7 * s, wall - 1));
+            Rect(c, Clay, hx - 7 * s, gy - 34 * s, 14 * s, 34 * s);
+            Line(c, Clay, 1.3f, hx - hw, wall + 7 * s, hx + hw, wall + 7 * s);
+            // 港の舟の帆柱と、反り返った船尾
+            for (int i = 0; i < 3; i++)
+            {
+                float x = W - (14 + i * 26) * s, t = gy - h * (0.95f - i * 0.17f);
+                Line(c, Thin, 3f * s, x, gy, x, t);
+                Line(c, Thin, 2.4f * s, x - 13 * s, t + 9 * s, x + 13 * s, t + 9 * s);
+                Line(c, Thin, 1.2f, x, t, x - 24 * s, gy - 14 * s);
+            }
+            using (SKPath p = new SKPath())
+            {
+                p.MoveTo(W - 96 * s, gy - 34 * s); p.CubicTo(W - 104 * s, gy - 12 * s, W - 88 * s, gy, W - 70 * s, gy); p.LineTo(W, gy); p.LineTo(W, gy - 13 * s); p.LineTo(W - 70 * s, gy - 13 * s);
+                p.CubicTo(W - 82 * s, gy - 13 * s, W - 90 * s, gy - 20 * s, W - 96 * s, gy - 34 * s); p.Close();
+                c.DrawPath(p, VaseArt.Fill(Thin));
+            }
+            if (roomy) Garland(c, W, top);
+        }
+
+        // 実と葉の飾り綱（アルキノオスの果樹園）
+        static void Garland(SKCanvas c, float W, float top)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                float x0 = 40 + k * (W - 80) / 3, x1 = 40 + (k + 1) * (W - 80) / 3, mid = (x0 + x1) / 2;
+                using (SKPath p = new SKPath()) { p.MoveTo(x0, top + 8); p.QuadTo(mid, top + 44, x1, top + 8); c.DrawPath(p, VaseArt.Stroke(Thick, 2.6f)); }
+                for (int i = 1; i < 8; i++)
+                {
+                    float t = i / 8f, x = x0 + (x1 - x0) * t, y = top + 8 + 2 * t * (1 - t) * 36;
+                    foreach (int d in new[] { -1, 1 }) Poly(c, Thick, P(x, y), P(x + d * 5, y + 3), P(x + d * 9, y + 10), P(x + d * 3, y + 8));
+                }
+                Disc(c, Red, mid, top + 38, 6); Poly(c, Red, P(mid - 3, top + 43), P(mid, top + 48), P(mid + 3, top + 43));      // ざくろ
+                Disc(c, White, x0 + (x1 - x0) * 0.28f, top + 30, 3.4f); Disc(c, White, x0 + (x1 - x0) * 0.72f, top + 30, 3.4f);
+            }
+        }
+
+        // 9階: アルキノオスの宮殿。柱と梁、松明を掲げる若者の像（原作では黄金の像）
+        static void Palace(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            Lintel(c, W, top, s);
+            Column(c, 24 * s, top + 15 * s, gy, 20 * s);
+            Column(c, W - 24 * s, top + 15 * s, gy, 20 * s);
+            if (!roomy) return;
+            Garland(c, W, top + 14);
+            foreach (float x in new[] { 74f, W - 74 })
+            {
+                float d = x < W / 2 ? 1 : -1, y = gy - 58;
+                Rect(c, Thin, x - 13, gy - 14, 26, 14);                                          // 台
+                Poly(c, Thin, P(x - 7, gy - 14), P(x + 7, gy - 14), P(x + 5, y), P(x - 5, y));
+                Poly(c, Thin, P(x - 8, y + 24), P(x + 8, y + 24), P(x + 6, y - 22), P(x - 6, y - 22));
+                Disc(c, Thin, x, y - 31, 8);
+                Line(c, Thin, 5f, x + d * 4, y - 17, x + d * 17, y - 30);
+                Line(c, Thick, 3f, x + d * 17, y - 24, x + d * 17, y - 50);                       // 松明
+                Poly(c, Red, P(x + d * 17 - 5, y - 50), P(x + d * 17 - 3, y - 61), P(x + d * 17, y - 70), P(x + d * 17 + 4, y - 60), P(x + d * 17 + 5, y - 50));
             }
         }
 

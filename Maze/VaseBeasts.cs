@@ -446,14 +446,16 @@ namespace Maze
         // 獅子は後ろ足で立ち上がり、爪を出した前足を上げて襲いかかる（壺絵の「獲物に襲いかかる獅子」）。
         // 頭は首で胴とつなぎ、胴と同じ向きに傾けるので、どの瞬間でも離れない
         //
-        internal static void Beast(SKCanvas c, Anim a, bool lion)
+        // coat・line は体と線の色（金銀の番犬。なければ黒と地の色）
+        internal static void Beast(SKCanvas c, Anim a, bool lion, SKColor? coat = null, SKColor? line = null)
         {
+            SKColor Ink = coat ?? VaseArt.Ink, Clay = line ?? VaseArt.Clay;
             float S = lion ? 1.0f : 0.85f;
             c.Save();
             c.Scale(S, S);
             c.Translate(0, 10f * a.fall);
             float breath = Sin(a.time * 3) * 1.2f;
-            float walk = Sin(a.time * 6) * 4 * (1 - a.fall);
+            float sway = Sin(a.time * 2.1f) * (1 - a.fall);         // しっぽ。立っている間、足は動かさない（その場で足踏みして見えるため）
             float L = a.fall > 0 ? 0 : a.strike, K = a.fall > 0 ? 0 : a.windup, rc = a.recoil;
 
             // 胴の傾き（後ろ足の付け根を軸に回し、前へずらす）。振りかぶりでは身を低くしてためる
@@ -466,10 +468,10 @@ namespace Maze
                 P(px + (x - px) * cs - (y - py) * sn + dx, py + (x - px) * sn + (y - py) * cs + dy);
 
             // 足先: 地面の位置から、飛びかかる・立ち上がる位置へ
-            SKPoint hindFar = P(-22 + walk * (1 - L) - (lion ? 0 : 10 * L), 0), hindNear = P(-18 - walk * (1 - L) - (lion ? 2 * L : 14 * L), 0);
+            SKPoint hindFar = P(-27 + (lion ? 5 * L : -5 * L), 0), hindNear = P(-18 - (lion ? 2 * L : 14 * L), 0);
             SKPoint hipFarF = T(16, -26), hipNearF = T(20, -26);
-            SKPoint foreFar = Mid(P(18 - walk, 0), Add(hipFarF, lion ? P(14, -8) : P(20, 14)), L);
-            SKPoint foreNear = Mid(P(22 + walk, 0), Add(hipNearF, lion ? P(22, -2) : P(24, 10)), L);
+            SKPoint foreFar = Mid(P(14, 0), Add(hipFarF, lion ? P(14, -8) : P(20, 14)), L);
+            SKPoint foreNear = Mid(P(22, 0), Add(hipNearF, lion ? P(22, -2) : P(24, 10)), L);
 
             // 奥の脚
             OLimb(c, Ink, Clay, hipFarF, foreFar, 6, 4.5f, 1f);
@@ -479,8 +481,8 @@ namespace Maze
             c.Save();
             c.Translate(dx, dy);
             c.RotateDegrees(ang, px, py);
-            if (lion) { OCurve(c, Ink, 3.5f, P(-34, -36), P(-50, -32 - 8 * L), P(-56 + 4 * L, -14 - 22 * L)); ODisc(c, Red, Clay, P(-56 + 4 * L, -12 - 22 * L), 4, 0.8f); }   // 立ち上がっても尾が地面にもぐらないよう持ち上げる
-            else OCurve(c, Ink, 7, P(-34, -36), P(-52, -40 - 4 * L), P(-60, -30 - 8 * L));
+            if (lion) { float tx = -56 + 4 * L + 4 * sway; OCurve(c, Ink, 3.5f, P(-34, -36), P(-50 + 1.5f * sway, -32 - 8 * L), P(tx, -14 - 22 * L)); ODisc(c, Red, Clay, P(tx, -12 - 22 * L), 4, 0.8f); }   // 立ち上がっても尾が地面にもぐらないよう持ち上げる
+            else OCurve(c, Ink, 7, P(-34, -36), P(-52, -40 - 4 * L + 2 * sway), P(-60, -30 - 8 * L + 5 * sway));
             SKRect body = R(-38, -46 + breath, 70, 26);
             OOval(c, Ink, body, 1.2f);
             if (lion) Arc(c, Red, 3.5f, R(-32, -45 + breath, 58, 24), 30, 120);
@@ -548,19 +550,19 @@ namespace Maze
             c.Save();
             c.Translate(0, 10f * a.fall);
             float breath = Sin(a.time * 2) * 1f;
-            float walk = Sin(a.time * 3) * 2 * (1 - a.fall);
-            OLimb(c, Ink, Clay, P(16, -26), P(17 - walk, 0), 6, 4.5f, 1f);
-            OLimb(c, Ink, Clay, P(-22, -26), P(-21 + walk, 0), 6, 4.5f, 1f);
-            OCurve(c, Ink, 2.6f, P(-36, -40), P(-44, -30), P(-42, -16));
-            ODisc(c, Ink, Clay, P(-42, -14), 2.6f, 0.6f);
+            float sway = Sin(a.time * 2.1f) * (1 - a.fall);         // しっぽ。足は動かさない
+            OLimb(c, Ink, Clay, P(16, -26), P(13, 0), 6, 4.5f, 1f);
+            OLimb(c, Ink, Clay, P(-22, -26), P(-25, 0), 6, 4.5f, 1f);
+            OCurve(c, Ink, 2.6f, P(-36, -40), P(-44 + sway, -30), P(-42 + 4 * sway, -16));
+            ODisc(c, Ink, Clay, P(-42 + 4 * sway, -14), 2.6f, 0.6f);
             SKRect body = R(-38, -50 + breath, 72, 30);
             OOval(c, Ink, body, 1.2f);
             Arc(c, Clay, 1f, R(10, -48 + breath, 22, 28), 120, 140);
             Arc(c, Clay, 1f, R(-38, -48 + breath, 22, 28), 290, 140);
             for (int i = 0; i < 6; i++) Disc(c, White, P(-24 + i * 9, -40 + breath + (i % 2) * 5), 1.3f);
             Ln(c, White, 1.4f, P(-30, -24 + breath), P(22, -24 + breath));
-            OLimb(c, Ink, Clay, P(20, -26), P(21 + walk, 0), 7, 5);
-            OLimb(c, Ink, Clay, P(-18, -26), P(-17 - walk, 0), 7, 5);
+            OLimb(c, Ink, Clay, P(20, -26), P(21, 0), 7, 5);
+            OLimb(c, Ink, Clay, P(-18, -26), P(-17, 0), 7, 5);
 
             float hx = Lerp(38 - a.recoil * 6, 44, a.fall), hy = Lerp(-44 + breath, -10, a.fall);
             OPoly(c, Red, Clay, 0.8f, P(hx - 10, hy + 4), P(hx - 2, hy + 6), P(hx - 8, hy + 18), P(hx - 16, hy + 12));   // 垂れ皮
