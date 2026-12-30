@@ -63,11 +63,12 @@ namespace Maze
         GemsComplete, // 4つの祭壇に宝石が揃った
         Wave,       // ポセイドンの怒りの大波に押し流された（damage は押されたマス数。正なら右へ）
         Lightning,  // 太陽神の牛を倒した者に落ちたゼウスの雷（damage はダメージ）
+        Raft,       // 筏の材料を浜に置く（damage は木材の数、sail は帆布があるか、success なら完成）
         Sound,      // 絵がなく、音だけ鳴らす（階段・Hero の最大 HP が増えた）
     }
 
     // Potion・Scroll の効果（戦闘ビューの演出の種類）
-    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep, Lotus }
+    enum UseEffect { None, Healing, Poison, GainStrength, LoseStrength, Amnesia, Identify, EnchantWeapon, EnchantArmor, ProtectWeapon, ProtectArmor, Sleep, Lotus, Ambrosia }
 
     // Dwarf の壁掘りの段階
     enum DigStage { Knock, Break, Gold }
@@ -87,6 +88,8 @@ namespace Maze
         public bool charybdis;      // Fall: カリュブディスの渦か
         public DigStage dig;        // Dig の段階
         public Sfx sound;           // Sound の音
+        public int hurt;            // Wave: 岩に叩きつけられたダメージ
+        public bool sail;           // Raft: 帆布があるか
     }
 
     //
@@ -140,9 +143,14 @@ namespace Maze
             Push(new CombatEvent { attacker = who, kind = CombatKind.Fall, floor = floor, charybdis = charybdis });
         }
 
-        public static void AddWave(Entity who, int dx)
+        public static void AddWave(Entity who, int dx, int hurt = 0)
         {
-            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx });
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Wave, damage = dx, hurt = hurt });
+        }
+
+        public static void AddRaft(Entity who, int timber, bool sail, bool done)
+        {
+            Push(new CombatEvent { attacker = who, kind = CombatKind.Raft, damage = timber, sail = sail, success = done });
         }
 
         public static void AddLightning(Entity who, int damage)

@@ -47,6 +47,9 @@ namespace Maze
             if (e is MolyRoot) f = new MolyFig();
             else if (e is LotusFruit) f = new LotusFig();
             else if (e is InoVeil) f = new VeilFig();
+            else if (e is Timber) f = new TimberFig();
+            else if (e is SailCloth) f = new SailClothFig();
+            else if (e is Ambrosia) f = new AmbrosiaFig();
             else if (e is Potion p) f = new PotionFig(PotionColor(p.appearance));
             else if (e is Scroll s) f = new ScrollFig(s.label);
             else if (e is Gem gm) f = new GemFig(gm.DisplayColor, gm.isLarge);
@@ -62,13 +65,13 @@ namespace Maze
         // 床に落ちていて拾えるもの（死体・モーリュの根を含む）
         public static bool IsPickable(Entity e)
         {
-            return "$%!?)[*\"".IndexOf(e.graph) >= 0;
+            return "$%!?)[*\"(".IndexOf(e.graph) >= 0;
         }
 
         // 生き物の死体（表示記号が % に変わった、HP 0 の生き物）
         public static bool IsCorpse(Entity e)
         {
-            return e.hit <= 0 && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
+            return e.hit <= 0 && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is RaftPart) && !(e is Ambrosia) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
                 && !(e is Potion) && !(e is Scroll) && !(e is Gem) && !(e is Altar);
         }
 
@@ -423,6 +426,103 @@ namespace Maze
             for (int i = 0; i < 6; i++) Line(g, edge, 1.2f, top[i], top[i + 1]);
             // 布のひだ
             for (int i = 1; i < 6; i += 2) Line(g, Tone(Color.FromArgb(200, 225, 245), a), 0.8f, top[i], bottom[i]);
+        }
+    }
+
+    // 木材（筏の材料）: 枝を払った丸太
+    class TimberFig : Figure
+    {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Timber(c, a); }
+        public TimberFig() { height = 0.2f; }
+        public override float Top { get { return -15f; } }
+        public override float CenterY { get { return -7f; } }
+        public override float HalfWidth { get { return 21f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            Color bark = Tone(Color.FromArgb(140, 95, 55), a), dark = Tone(Color.FromArgb(90, 58, 32), a), cut = Tone(Color.FromArgb(220, 185, 130), a);
+            Line(g, dark, 13f, new PointF(-13, -7), new PointF(13, -7));
+            Line(g, bark, 11f, new PointF(-13, -7), new PointF(13, -7));
+            Line(g, dark, 1f, new PointF(-12, -9), new PointF(6, -9));
+            Line(g, dark, 1f, new PointF(-6, -5), new PointF(9, -5));
+            Line(g, bark, 3f, new PointF(-5, -12), new PointF(-8, -16));
+            using (Brush b = new SolidBrush(cut)) g.FillEllipse(b, 11, -13, 8, 12);
+            using (Pen p = MakePen(dark, 0.9f)) { g.DrawEllipse(p, 11, -13, 8, 12); g.DrawEllipse(p, 13, -10, 4, 6); }
+        }
+    }
+
+    // 帆布（筏の材料）: たたんで縄をかけた白い布
+    class SailClothFig : Figure
+    {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.SailCloth(c, a); }
+        public SailClothFig() { height = 0.25f; }
+        public override float Top { get { return -20f; } }
+        public override float CenterY { get { return -9f; } }
+        public override float HalfWidth { get { return 17f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            Color cloth = Tone(Color.FromArgb(238, 233, 218), a), fold = Tone(Color.FromArgb(180, 172, 150), a), rope = Tone(Color.FromArgb(150, 110, 60), a);
+            Poly(g, cloth, new PointF(-15, 0), new PointF(-16, -13), new PointF(-9, -18), new PointF(10, -18), new PointF(16, -12), new PointF(15, 0));
+            for (int i = 1; i <= 3; i++) Line(g, fold, 1f, new PointF(-15, -i * 4), new PointF(15, -i * 4));
+            Line(g, rope, 2f, new PointF(-5, -18), new PointF(-5, 0));
+            Line(g, rope, 2f, new PointF(6, -18), new PointF(6, 0));
+        }
+    }
+
+    // アンブロシア（神々の食べ物）: 金の杯に盛った、光る実
+    class AmbrosiaFig : Figure
+    {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Ambrosia(c, a); }
+        public AmbrosiaFig() { height = 0.3f; }
+        public override float Top { get { return -26f; } }
+        public override float CenterY { get { return -13f; } }
+        public override float HalfWidth { get { return 12f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            Color gold = Tone(Color.FromArgb(230, 185, 70), a), food = Tone(Color.FromArgb(255, 240, 190), a);
+            float glow = (float)Math.Sin(a.time * 2.5f) * 0.6f;
+            for (int i = 0; i < 6; i++) { PointF d = Dir(i * 1.047f + a.time * 0.4f, 1); Line(g, Tone(Color.FromArgb(255, 245, 200), a), 1f, new PointF(d.X * 9, -17 + d.Y * 8), new PointF(d.X * (12 + glow), -17 + d.Y * (11 + glow))); }
+            Circle(g, food, new PointF(-4, -16), 3.8f); Circle(g, food, new PointF(4, -16), 3.8f); Circle(g, food, new PointF(0, -20), 3.8f);
+            Poly(g, gold, new PointF(-11, -15), new PointF(11, -15), new PointF(6, -7), new PointF(-6, -7));
+            Line(g, gold, 2.4f, new PointF(0, -8), new PointF(0, -2));
+            Line(g, gold, 2.6f, new PointF(-6, -1), new PointF(6, -1));
+        }
+    }
+
+    // 川の口の岸（8階の海の向こう）: なだらかな丘と、葦
+    class ShoreFig : Figure
+    {
+        // 壺絵（黒像式）: VaseItems で描く
+        internal override bool HasVase { get { return true; } }
+        internal override void PaintVase(SKCanvas c, Anim a) { VaseItems.Shore(c, a); }
+        public ShoreFig() { height = 0.8f; }
+        public override float Top { get { return -70f; } }
+        public override float CenterY { get { return -30f; } }
+        public override float HalfWidth { get { return 55f; } }
+
+        protected override void Draw(Graphics g, Anim a)
+        {
+            Color hill = Tone(Color.FromArgb(86, 128, 70), a), reed = Tone(Color.FromArgb(180, 180, 90), a);
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddBezier(-55, 4, -30, -10, -10, -46, 20, -48);
+                path.AddLine(55, -44, 55, 4);
+                path.CloseFigure();
+                using (Brush b = new SolidBrush(hill)) g.FillPath(b, path);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -42 + i * 8, sway = (float)Math.Sin(a.time * 1.5f + i) * 2;
+                Line(g, reed, 1.8f, new PointF(x, 4), new PointF(x + sway, -20 - i % 3 * 5));
+            }
         }
     }
 

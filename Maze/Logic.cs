@@ -129,6 +129,7 @@ namespace Maze
         public PolyphemusQuest polyphemusQuest;
         public StraitQuest straitQuest;
         public UnderworldQuest underworldQuest;
+        [OptionalField] public CalypsoQuest calypsoQuest;   // 8階。後から足した項目
         // Potion・Scroll のラベルと効果の対応・識別済みかどうか（static なので、ここに書き出す）。後から足した項目
         [OptionalField] public List<string[]> potionDefs;
         [OptionalField] public List<string[]> scrollDefs;
@@ -145,7 +146,7 @@ namespace Maze
         }
     }
 
-    class Logic
+    partial class Logic      // 8階（カリュプソーの島）だけの処理は CalypsoIsle.cs
     {
         public List<MagicEffect> magicEffects = new List<MagicEffect>();
         public MazeAlgo maze { get; set; }
@@ -181,7 +182,7 @@ namespace Maze
                 {
                     int nx = pos[0] + d[0], ny = pos[1] + d[1];
                     if (nx >= 0 && nx < Constant.NGRID && ny >= 0 && ny < Constant.NGRID
-                        && !visited[nx, ny] && !maze.isWall(nx, ny))
+                        && !visited[nx, ny] && !maze.isBlocked(nx, ny))
                     {
                         visited[nx, ny] = true;
                         queue.Enqueue(new int[] { nx, ny });
@@ -201,6 +202,8 @@ namespace Maze
             if (entitylist.Any(e => e is Spider) && !nestsLeaveWayOpen()) return false;
             // 6階は海峡の両ゲートが通れ、奥側に下り階段が置けていること
             if (floor == 6 && !strait6Valid) return false;
+            // 8階は、カリュプソー・木材・下り階段を置けていること（敵がいないので、武器はなくてよい）
+            if (floor == IsleFloor) return isleValid;
             // 大きな原石は Hero から到達可能でなければならない
             foreach (Entity e in entitylist)
             {
@@ -210,14 +213,21 @@ namespace Maze
                 }
             }
             // 7階のクエストに関わる者・物（テイレシアス・キルケー・モーリュの根・エルペーノール・櫂）は
-            // Hero から行けなければならない（行けないと最後のクエストを終えられない）
+            // Hero から行けなければならない（行けないとクエストを終えられず、8階へも進めない）。
+            // 動かない3人（倒せない・降参すると倒せなくなる）が通路をふさぐことがあるので、そのマスを通らずに隣まで行けるかを見る
             if (floor == 7)
             {
+                int[,] d = stepsFrom(hero.xpos, hero.ypos, e => e is Teiresias || e is Circe || e is Elpenor);
                 foreach (Entity e in entitylist)
                 {
-                    bool needed = e is Teiresias || e is Circe || e is MolyRoot || e is Elpenor ||
-                                  (e is Weapon w && w.engraveName == Elpenor.OarName);
-                    if (needed && maze.walk(hero.xpos, hero.ypos, e.xpos, e.ypos) == "") return false;
+                    if (e is Teiresias || e is Circe || e is Elpenor)
+                    {
+                        if (!cellsWhere((x, y) => d[x, y] >= 0 && Math.Abs(x - e.xpos) + Math.Abs(y - e.ypos) == 1).Any()) return false;
+                    }
+                    else if (e is MolyRoot || (e is Weapon w && w.engraveName == Elpenor.OarName))
+                    {
+                        if (d[e.xpos, e.ypos] < 0) return false;
+                    }
                 }
             }
             // Polyphemus はクエスト撃破対象のため Hero から到達可能でなければならない
@@ -254,6 +264,7 @@ namespace Maze
             polyphemusQuest = new PolyphemusQuest();
             straitQuest = new StraitQuest();
             underworldQuest = new UnderworldQuest();
+            calypsoQuest = new CalypsoQuest();
             turnCounter = 0;
 
             do
@@ -320,18 +331,20 @@ namespace Maze
             {
                 maze = new MazeDist();
                 maze.initmaze();
+                if (floor == IsleFloor) carveIsle();
                 entitylist = new List<Entity>();
 
                 entitylist.Add(hero);
                 // 指定座標が有効なら使用、そうでなければランダム配置
-                if (heroX >= 0 && heroY >= 0 && !maze.isWall(heroX, heroY))
+                if (heroX >= 0 && heroY >= 0 && !maze.isBlocked(heroX, heroY))
                 {
                     hero.xpos = heroX;
                     hero.ypos = heroY;
                 }
                 else
                 {
-                    hero.changePos(maze);
+                    // 8階では、海から遠い島の西側に着く
+                    do hero.changePos(maze); while (floor == IsleFloor && hero.xpos > IsleArrivalX);
                 }
 
                 // 上り階段を Hero の入口位置に配置（1階には上り階段なし）
@@ -556,6 +569,7 @@ namespace Maze
                                  "0000000000300031003000000000000200000000000000000000522341",
                                  "0040000000020000000000000000000000000000003000000000512340",   // 6・7階の鎧は1個（7階に着く前に固くなりすぎないよう）
                                  "0000000000000000000000000000000000000000000000000000512340",
+                                 "0000000000000000000000000000000000000000000000000000300210",   // 8階（敵はいない。ほかは placeIsle() で置く）
                              };
             // AcidBlob
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("A"), 1)); i++)
@@ -797,6 +811,8 @@ namespace Maze
 
             // 4階に祭壇を4つ配置（東南西北、季節との対応はプレイヤーには秘密）
             if (floor == 4) placeAltars();
+            // 8階のカリュプソー・木材・下り階段
+            if (floor == IsleFloor) placeIsle();
         }
 
         // 4階の四方向の端に祭壇を配置する
@@ -1013,7 +1029,7 @@ namespace Maze
         // avoidCreatures が true なら、生きている敵（パーティ以外の生き物）のいるマスも通れないものとする
         private bool isReachableAvoidingPits(int fromX, int fromY, int toX, int toY, bool avoidCreatures = false)
         {
-            if (maze.isWall(fromX, fromY) || maze.isPit(fromX, fromY)) return false;
+            if (maze.isBlocked(fromX, fromY) || maze.isPit(fromX, fromY)) return false;
             bool[,] visited = new bool[Constant.NGRID, Constant.NGRID];
             if (avoidCreatures && entitylist != null)
                 foreach (Entity e in entitylist)
@@ -1031,7 +1047,7 @@ namespace Maze
                 {
                     int nx = p[0] + d[0], ny = p[1] + d[1];
                     if (nx < 0 || nx >= Constant.NGRID || ny < 0 || ny >= Constant.NGRID) continue;
-                    if (visited[nx, ny] || maze.isWall(nx, ny) || maze.isPit(nx, ny)) continue;
+                    if (visited[nx, ny] || maze.isBlocked(nx, ny) || maze.isPit(nx, ny)) continue;
                     visited[nx, ny] = true;
                     queue.Enqueue(new[] { nx, ny });
                 }
@@ -1168,6 +1184,7 @@ namespace Maze
             do
             {                    // hero.frozen が > 0、または hero.charmed が > 0 なら繰り返す
                 if (hero.polymorphed > 0) hero.polymorphed--;
+                prepareIsleTurn();                // 8階: 回復の速さと、大波の予告を Companion へ
                 hero.naturalRegen();              // 自然回復（ほかの者は Entity.move() で）
                 Companion.currentFloor = floor;   // Companion が強化の Scroll を読む時期（5階から）の判断に使う
                 DwarfSmith.gemsReturned = gemQuest.IsCompleted;   // 鍛冶屋がお礼のつるはしを渡すかの判断に使う
@@ -1217,6 +1234,9 @@ namespace Maze
 
                 // ポセイドンの怒りの大波（6階）。Hero が渦に押し流されたら落ちて、このターンを終える
                 if (applyPoseidonWave()) return;
+                // 8階の海の嵐
+                applySeaStorm();
+                if (hero.hit <= 0) return;
 
                 // Hero以外の穴落下チェック
                 checkPitFalls();
@@ -1234,6 +1254,7 @@ namespace Maze
                 if (hero.hit <= 0) return;   // ゼウスの雷で倒れた
                 updateUnderworldQuest();
                 updateGorgonGaze();
+                updateCalypsoQuest();
 
                 // 視界を更新
                 newvision();
@@ -1567,12 +1588,12 @@ namespace Maze
             Console.WriteLine("冥府の奥から、ペルセポネがゴルゴンの首を送ってきた！ 見つめられると石になる。逃げろ…");
         }
 
-        // ゴルゴンの首を、Hero が上り階段（<）へ逃げる道の近くに出す（道から2マス以内、Hero から歩いて7歩以上、< から2歩より遠い所）。
+        // ゴルゴンの首を、Hero が下り階段（>。openWayHome() が出す）へ逃げる道の近くに出す（道から2マス以内、Hero から歩いて7歩以上、> から2歩より遠い所）。
         // 首の視線を避ける回り道を探すか、壁の陰を伝って抜けるかを考えさせるため。首の下はくぐり抜けられるので、道がふさがって詰むことはない。
         // 帰り道が短いなどで良い場所がなければ null（呼ぶ側が pickFarCell() を使う）
         private int[] pickCellNearWayBack()
         {
-            Entity up = entitylist.FirstOrDefault(e => e.graph == '<');
+            Entity up = entitylist.FirstOrDefault(e => e.graph == '>') ?? entitylist.FirstOrDefault(e => e.graph == '<');
             if (up == null) return null;
             string route = maze.walk(hero.xpos, hero.ypos, up.xpos, up.ypos);
             if (route.Length < 9) return null;
@@ -1657,8 +1678,8 @@ namespace Maze
 
         private void updateUnderworldQuest()
         {
-            if (underworldQuest.completed) return;
             if (floor != 7) return;
+            if (underworldQuest.completed) { openWayHome(); return; }   // 8階ができる前のセーブでは、ここで下り階段が現れる
 
             if (!underworldQuest.triggered)
             {
@@ -1689,6 +1710,7 @@ namespace Maze
                     Console.WriteLine("Teiresias: 「{0}」", word);
                     CombatLog.AddTalk(sage, visitor, word);
                 }
+                openWayHome();
                 spawnGorgonHead();
                 releaseShades();
             }
@@ -1747,7 +1769,7 @@ namespace Maze
         private readonly Random digRnd = Rng.Create();
         private void digWall(int x, int y)
         {
-            if (isStraitWall(x))
+            if (isStraitWall(x) || (floor == IsleFloor && x >= SeaX))      // 6階の海峡の壁と、8階の海の岩
             {
                 Console.WriteLine("この岩は硬くて歯が立たない");
                 return;
@@ -1808,6 +1830,11 @@ namespace Maze
                 { onStair = true; break; }
             }
             if (!onStair) return;
+            if (floor >= LastFloor)
+            {
+                Console.WriteLine("川の口に筏を寄せた。この先はパイエーケス人の国だという…（続きの階は、まだ作っているところ）");
+                return;
+            }
             CombatLog.AddSound(Sfx.StairsDown);
 
             // 3階: 助け出した Satyr が近くにいれば、ここで別れてお礼をくれる
@@ -2040,6 +2067,7 @@ namespace Maze
                 polyphemusQuest = polyphemusQuest,
                 straitQuest     = straitQuest,
                 underworldQuest = underworldQuest,
+                calypsoQuest    = calypsoQuest,
                 potionDefs      = Potion.ExportDefs(),
                 scrollDefs      = Scroll.ExportDefs(),
             };
@@ -2064,6 +2092,7 @@ namespace Maze
             polyphemusQuest = sd.polyphemusQuest;
             straitQuest     = sd.straitQuest;
             underworldQuest = sd.underworldQuest;
+            calypsoQuest    = sd.calypsoQuest ?? new CalypsoQuest();     // 8階ができる前のセーブ
         }
 
         // 読み込んだあとの後始末。sdata は、旧形式のセーブなら null
@@ -2209,6 +2238,7 @@ namespace Maze
         private void loadOldFormat(MazeDist loadedMaze, BinaryFormatter formatter, Stream stream)
         {
             maze = loadedMaze;
+            calypsoQuest = new CalypsoQuest();
             floor = (int)formatter.Deserialize(stream);
             entitylist = (List<Entity>)formatter.Deserialize(stream);
             hero = entitylist[0];

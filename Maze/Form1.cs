@@ -75,9 +75,9 @@ namespace Maze
             menuStrip1.Items.Add(viewMenu);
 
 #if DEBUG
-            // デバッグ用: 5〜7階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
+            // デバッグ用: 5〜8階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
             ToolStripMenuItem debugMenu = new ToolStripMenuItem("Debug");
-            foreach (int f in new[] { 5, 6, 7 })
+            foreach (int f in new[] { 5, 6, 7, 8 })
             {
                 int targetFloor = f;
                 debugMenu.DropDownItems.Add(targetFloor + "F へワープ", null, (s, ev) =>
@@ -204,22 +204,24 @@ namespace Maze
             {
                 for (int x = 0; x < Constant.NGRID; x++)
                 {
-                    if (logic.maze.isVisible(x, y)) // 見えるところだけ描画
+                    string terrain = MapCells.Terrain(logic, x, y);
+                    if (terrain == null) continue;      // 見えるところだけ描画
+                    if (terrain == "pit")
                     {
-
-                        if (logic.maze.isPit(x, y))
-                        {
-                            // 穴タイル：暗い灰色で塗りつぶし
-                            g.FillRectangle(Brushes.DarkSlateGray, Dots * x, Dots * y, Dots, Dots);
-                        }
-                        else if (logic.maze.isWall(x, y))
-                        {
-                            g.FillRectangle(Brushes.Black, Dots * x, Dots * y, Dots, Dots);
-                        }
-                        else
-                        {
-                            g.DrawRectangle(Pens.Black, Dots * x, Dots * y, Dots, Dots);
-                        }
+                        // 穴タイル：暗い灰色で塗りつぶし
+                        g.FillRectangle(Brushes.DarkSlateGray, Dots * x, Dots * y, Dots, Dots);
+                    }
+                    else if (terrain == "wall")
+                    {
+                        g.FillRectangle(Brushes.Black, Dots * x, Dots * y, Dots, Dots);
+                    }
+                    else
+                    {
+                        // 海・川の口・砂浜（8階）は塗ってから、床と同じ枠を描く。波の ~ は、上に何もいないマスにだけ描く（下のループ）
+                        if (terrain != "floor")
+                            using (Brush b = new SolidBrush(terrain == "sea" ? MapCells.Sea : terrain == "calm" ? MapCells.Calm : MapCells.Beach))
+                                g.FillRectangle(b, Dots * x, Dots * y, Dots, Dots);
+                        g.DrawRectangle(Pens.Black, Dots * x, Dots * y, Dots, Dots);
                     }
                 }
             }
@@ -232,7 +234,13 @@ namespace Maze
             Font fnt = new Font("Consolas", Dots * 0.9f, FontStyle.Bold, GraphicsUnit.Pixel);
             StringFormat cellFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             Func<int, int, RectangleF> cell = (cx, cy) => new RectangleF(Dots * cx, Dots * cy, Dots, Dots);
-            foreach (Entity e in MapCells.Top(logic))
+            List<Entity> top = MapCells.Top(logic).ToList();
+            using (Brush ripple = new SolidBrush(MapCells.Ripple))
+                for (int y = 0; y < Constant.NGRID; y++)
+                    for (int x = 0; x < Constant.NGRID; x++)
+                        if (MapCells.Terrain(logic, x, y) == "sea" && !top.Any(e => e.xpos == x && e.ypos == y))
+                            g.DrawString("~", fnt, ripple, cell(x, y), cellFormat);
+            foreach (Entity e in top)
             {
                 using (Brush brush = new SolidBrush(MapCells.ColorOf(e)))
                     g.DrawString(e.graph.ToString(), fnt, brush, cell(e.xpos, e.ypos), cellFormat);

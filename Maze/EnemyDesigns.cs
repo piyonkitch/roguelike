@@ -68,6 +68,7 @@ namespace Maze
             else if (e is Elpenor) f = new ElpenorFig();
             else if (e is Shade) f = new ShadeFig();
             else if (e is Teiresias) f = new TeiresiasFig();
+            else if (e is Calypso) f = new CalypsoFig();
             else if (e is GorgonHead) f = new GorgonHeadFig();
             else f = new GenericFig();
             f.entity = e;
@@ -1023,6 +1024,37 @@ namespace Maze
             using (Brush b = new SolidBrush(Tone(hair, a))) g.FillPie(b, h.X - R * 1.05f, h.Y - R * 1.1f, R * 2.1f, R * 1.9f, 170, 200);
             Circle(g, Tone(Color.FromArgb(120, 0, 160), a), new PointF(h.X + R * 0.5f, h.Y - R * 0.05f), R * 0.15f);
             Line(g, Tone(Color.FromArgb(200, 50, 90), a), 1.4f, new PointF(h.X + R * 0.5f, h.Y + R * 0.5f), new PointF(h.X + R * 0.85f, h.Y + R * 0.45f));
+        }
+    }
+
+    // カリュプソー: 編んだ長い金の髪に、緑の衣と花の冠。杖は持たない
+    class CalypsoFig : RobedFig
+    {
+        // 壺絵（黒像式）での見た目
+        internal override VaseLook Vase { get { return new VaseLook { head = VaseHead.Woman, white = true, robe = true, trim = 2, fall = VaseFall.Squash }; } }
+
+        public CalypsoFig()
+        {
+            color = Color.FromArgb(70, 160, 110); robe = Color.FromArgb(60, 140, 95); hair = Color.FromArgb(200, 160, 80);
+            defaultWeapon = WeaponKind.None;
+        }
+
+        protected override void DrawBehind(Graphics g, Rig r, Anim a)
+        {
+            PointF h = r.head;
+            using (Pen p = MakePen(Tone(hair, a), 3f))
+                for (int i = 0; i < 3; i++)
+                    g.DrawBezier(p, h.X, h.Y - r.headR, h.X - 13 - i * 2, h.Y - 4, h.X - 7 - i * 3, h.Y + 16, h.X - 11 - i * 3, h.Y + 40 + (float)Math.Sin(a.time * 1.5 + i) * 2);
+        }
+
+        protected override void DrawHead(Graphics g, Rig r, Anim a, Color c, float w)
+        {
+            PointF h = r.head; float R = r.headR;
+            Circle(g, Tone(skin, a), h, R);
+            using (Brush b = new SolidBrush(Tone(hair, a))) g.FillPie(b, h.X - R * 1.05f, h.Y - R * 1.1f, R * 2.1f, R * 1.9f, 170, 200);
+            for (int i = 0; i < 4; i++) Circle(g, Tone(Color.FromArgb(250, 235, 240), a), new PointF(h.X - R * 0.8f + i * R * 0.5f, h.Y - R * 0.75f - (i % 3 == 0 ? 0 : R * 0.2f)), R * 0.2f);
+            Circle(g, Tone(Color.FromArgb(40, 90, 70), a), new PointF(h.X + R * 0.5f, h.Y - R * 0.05f), R * 0.14f);
+            Line(g, Tone(Color.FromArgb(200, 80, 90), a), 1.3f, new PointF(h.X + R * 0.5f, h.Y + R * 0.5f), new PointF(h.X + R * 0.85f, h.Y + R * 0.45f));
         }
     }
 

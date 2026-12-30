@@ -235,6 +235,50 @@ namespace Maze
             for (int i = 1; i < 6; i += 2) Ln(c, Ink, 0.6f, top[i], Mid(top[i], bottom[i], 0.75f));
         }
 
+        // 木材: 黒い丸太に木目を刻み、切り口は黄土色
+        internal static void Timber(SKCanvas c, Anim a)
+        {
+            OPoly(c, Ink, Clay, 0.7f, P(-6, -11), P(-10, -17), P(-7, -17), P(-2, -11));
+            OPoly(c, Ink, Clay, 0.8f, P(-19, -12), P(15, -13), P(15, -1), P(-19, -2));
+            Ln(c, Clay, 0.8f, P(-16, -9), P(4, -9.5f)); Ln(c, Clay, 0.8f, P(-9, -5), P(9, -5));
+            OOval(c, Ochre, Ink, R(11, -13, 8, 12), 0.7f);
+            Ring(c, Ink, 0.8f, P(15, -7), 2.2f);
+        }
+
+        // 帆布: たたんだ白い布に、赤い縁取りと縄
+        internal static void SailCloth(SKCanvas c, Anim a)
+        {
+            OPoly(c, White, Ink, 0.9f, P(-15, 0), P(-16, -13), P(-9, -18), P(10, -18), P(16, -12), P(15, 0));
+            for (int i = 1; i <= 3; i++) Ln(c, i == 1 ? Red : Ink, i == 1 ? 1.6f : 0.8f, P(-15, -i * 4), P(15, -i * 4));
+            Ln(c, Ink, 1.8f, P(-5, -18), P(-5, 0)); Ln(c, Ink, 1.8f, P(6, -18), P(6, 0));
+        }
+
+        // アンブロシア: 黒い杯に盛った白い実。まわりに白い光
+        internal static void Ambrosia(SKCanvas c, Anim a)
+        {
+            float glow = Sin(a.time * 2.5f) * 0.6f;
+            for (int i = 0; i < 8; i++)
+            {
+                SKPoint d = Dir(i * 0.785f + a.time * 0.4f, 1);
+                Ln(c, White, 1f, Add(P(0, -17), Mul(d, 9.5f)), Add(P(0, -17), Mul(d, 12.5f + glow)));
+            }
+            ODisc(c, White, Ink, P(-4, -16), 3.6f, 0.6f); ODisc(c, White, Ink, P(4, -16), 3.6f, 0.6f); ODisc(c, White, Ink, P(0, -20), 3.6f, 0.6f);
+            OPoly(c, Ink, Clay, 0.7f, P(-11, -15), P(11, -15), P(6, -7), P(1.5f, -6), P(1.5f, -2), P(6, 0), P(-6, 0), P(-1.5f, -2), P(-1.5f, -6), P(-6, -7));
+            Ln(c, Ochre, 1.2f, P(-8.5f, -12.5f), P(8.5f, -12.5f));
+        }
+
+        // 川の口の岸: 黒い丘と葦
+        internal static void Shore(SKCanvas c, Anim a)
+        {
+            OPoly(c, Ink, Clay, 0.9f, P(-55, 4), P(-34, -7), P(-14, -28), P(4, -42), P(24, -48), P(55, -46), P(55, 4));
+            Ln(c, Clay, 1.1f, P(-24, -8), P(-6, -26), P(14, -37)); Ln(c, Clay, 1.1f, P(2, -8), P(16, -22), P(36, -30));
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -46 + i * 7, y = -18 - i % 3 * 6, sway = Sin(a.time * 1.5f + i) * 2;
+                Ln(c, Ink, 1.5f, P(x, 4), P(x + sway, y)); OOval(c, Red, Ink, R(x + sway - 1.6f, y - 7, 3.2f, 8), 0.4f);
+            }
+        }
+
         // モーリュの根: 黒い根と茎に、白い（乳白色の）花。花の芯は赤
         internal static void Moly(SKCanvas c, Anim a)
         {

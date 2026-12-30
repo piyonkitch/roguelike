@@ -206,8 +206,10 @@
     {
         for (int y = 0; y < Constant.NGRID; y++)
             for (int x = 0; x < Constant.NGRID; x++)
-                cells[x, y] = new Cell {
-                    kind = !logic.maze.isVisible(x, y) ? null : logic.maze.isPit(x, y) ? "pit" : logic.maze.isWall(x, y) ? "wall" : "floor" };
+            {
+                string kind = MapCells.Terrain(logic, x, y);
+                cells[x, y] = new Cell { kind = kind, text = kind == "sea" ? "~" : null };
+            }
 
         foreach (Entity e in MapCells.Top(logic)) Put(e.xpos, e.ypos, e.graph, MapCells.ColorOf(e));
 
@@ -393,7 +395,7 @@
     }
 
 #if DEBUG
-    static readonly int[] Warps = { 5, 6, 7 };
+    static readonly int[] Warps = { 5, 6, 7, 8 };
 #else
     static readonly int[] Warps = { };
 #endif

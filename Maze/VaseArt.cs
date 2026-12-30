@@ -215,7 +215,7 @@ namespace Maze
                         // 階ごとの模様（VaseScenery）。使えるのは、上の帯か、1つ上の段の名前と HP の札より下
                         float top = i == 0 ? 49 : grounds[i - 1] + 44 * Math.Max(0.6f, scale);
                         VaseScenery.Draw(c, floor, W, top, gy, scale);
-                        if (floor != 6)     // 6階の地面は動く波（VaseScenery.DrawWaves）
+                        if (floor != 6 && floor < 80)     // 6階と、8階の海（BattleView の SeaScene・StormScene）の地面は動く波（VaseScenery.DrawWaves）
                             c.DrawLine(0, gy + 1.5f, W, gy + 1.5f, Stroke(Ink, 3f * Math.Max(0.6f, scale)));
                     }
 

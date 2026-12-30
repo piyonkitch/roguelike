@@ -81,7 +81,7 @@ namespace Maze
             {
                 xpos = rnd.Next(Constant.NGRID);
                 ypos = rnd.Next(Constant.NGRID);
-            } while (maze.isWall(xpos, ypos));
+            } while (maze.isBlocked(xpos, ypos));
             hit = hitmax = 3;
             experience = 0;
             strength = strengthmax = 1;
@@ -102,7 +102,7 @@ namespace Maze
             {
                 xpos = rnd.Next(Constant.NGRID);
                 ypos = rnd.Next(Constant.NGRID);
-            } while (maze.isWall(xpos, ypos));
+            } while (maze.isBlocked(xpos, ypos));
         }
 
         public void changePosNear(MazeAlgo maze, int cx, int cy, int maxDist, int maxWalkDist = 10)  // 指定座標の近くに配置
@@ -114,7 +114,7 @@ namespace Maze
                 ypos = rnd.Next(Math.Max(0, cy - maxDist), Math.Min(Constant.NGRID, cy + maxDist + 1));
                 tries++;
                 if (tries > 200) { changePos(maze); return; }  // 見つからなければランダム配置
-                if (maze.isWall(xpos, ypos) || maze.isPit(xpos, ypos) || (xpos == cx && ypos == cy)) continue;
+                if (maze.isBlocked(xpos, ypos) || maze.isPit(xpos, ypos) || (xpos == cx && ypos == cy)) continue;
                 string wk = maze.walk(xpos, ypos, cx, cy);
                 if (wk != "" && wk.Length <= maxWalkDist) return;
             }
@@ -122,7 +122,7 @@ namespace Maze
 
         private bool tryMove(int x, int y, MazeAlgo maze, List<Entity> entitylist)
         {
-            if (maze.isWall(x, y)) return false;
+            if (maze.isBlocked(x, y)) return false;
 
             List<Entity> thigsOnGrid = new List<Entity>(); 
             foreach (Entity e in entitylist)
@@ -137,6 +137,7 @@ namespace Maze
                         e.graph == '!' ||           // ポーション
                         e.graph == '?' ||           // 巻物
                         e.graph == '*' ||           // 宝石
+                        e.graph == '(' ||           // 筏の材料（木材・帆布）
                         e.graph == '"')             // イーノーのヴェール
                     {
                         thigsOnGrid.Add(e);
@@ -296,6 +297,7 @@ namespace Maze
                     // すでに持っている物は拾わない（同じ物が2人の持ち物や、1人の持ち物に2回入ってしまうため）
                     if (e.graph == ' ' || itemlist.Any(it => ReferenceEquals(it.entity, e))) continue;
                     if (this.isCompanion && e is Weapon left && left.putDown) continue;   // 仲間が置いたつるはしは、Companion は拾わない
+                    if (e is RaftPart && !this.isPartyMember) continue;                   // 筏の材料を敵が持っていくと、島から出られなくなる
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
                     if (e.graph != ' ' && (this.isPartyMember || !this.suppressConsole)) CombatLog.AddPickup(this, e);
                     e.pickup(this);
@@ -613,11 +615,15 @@ namespace Maze
         // 透明のクロークを着ていて、敵から見えない（MagicArmor.cs の Cloak）
         public bool isInvisible { get { return armor is Cloak && hit > 0; } }
 
+        // パーティーの自然回復の確率（%）。カリュプソーの島（8階）にいる間だけ高くなる。Logic.tick() が毎ターン入れる
+        internal const int NormalRegen = 20;
+        internal static int partyRegen = NormalRegen;
+
         internal void naturalRegen()
         {
             if (hit <= 0 || hit >= hitmax) return;
             if (frozen > 0 && !(asleep && frozenBy == null)) return;
-            if (rnd.Next(100) < 20) hit++;
+            if (rnd.Next(100) < (isPartyMember ? partyRegen : NormalRegen)) hit++;
         }
 
         public virtual bool isUsable()

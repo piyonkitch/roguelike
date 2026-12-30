@@ -53,6 +53,17 @@ namespace Maze
         abstract public bool isPit(int x, int y);
         abstract public void addPit(int x, int y);
         abstract public List<int[]> takePendingPits();
+        // 海（8階）: 筏ができる（openSea()）までは入れない。物陰は isWall()、浜は海のすぐ西の列、川の口は下り階段のまわり
+        abstract public void makeSea(int seaX, int mouthY);
+        abstract public void openSea();
+        abstract public bool isSeaOpen { get; }
+        abstract public bool isSea(int x, int y);
+        abstract public bool isBeach(int x, int y);
+        abstract public bool isCalm(int x, int y);
+        abstract public int mouthX { get; }
+        abstract public int mouthY { get; }
+        // 歩いて入れないか（壁と、筏のない海）。見通しをさえぎるかどうかは isWall() で見る
+        public bool isBlocked(int x, int y) { return isWall(x, y) || (!isSeaOpen && isSea(x, y)); }
         // 見えるかどうか
         abstract public bool isVisible(int x, int y);
         abstract public bool Visible(int x, int y);

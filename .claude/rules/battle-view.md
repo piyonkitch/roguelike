@@ -27,12 +27,14 @@ paths:
   - `Fall`（穴・カリュブディスに落ちる）: `Logic.heroFall()`・`companionFall()`・`entityFall()`。Hero が落ちた場面は落ちる前の階の背景で描く
   - `Dig`（Dwarf の壁掘り）: `Dwarf` の「がんがんがん」（つるはし・破片・文字・音を3回ずつ、`BlowMs` の間隔でそろえる）・壁を砕く・金貨が出る（パーティが近いときのみ）
   - `Talk`・`Give`（Satyr の昔話・Silenos の依頼と宝石の話、Kerkis を渡す、乗組員・Shade のつぶやき、キルケーの降参）: `Satyr`・`CursedSailor`・`Shade`・`Circe`。手を振る動きは Satyr だけ
+  - `Raft`（8階で木材・帆布を浜に置く、筏ができる。`CombatLog.AddRaft()`）。大波で岩にぶつかった場面は `Wave` の `hurt`
   - `Embed`・`GemsComplete`（祭壇への嵌め込み、4つ揃った）: `Logic.tryEmbedGem()`・`Companion.doMove()`・`Logic.updateGemQuest()`
 - **待機画面**: パーティ、向かい側に「一番近い生き物」か「一番近い見えている穴（6階はカリュブディス）」、Hero が階段の上か隣なら背景に階段、手前の地面に見えている拾えるもの・祭壇を近い順に最大4個（名前付き）
+- **8階の海の上**は島と別の背景にする: `BattleView.SceneFloor` が `SeaScene`（80）・`StormScene`（81）を返す。海の場面ではパーティを筏（`DrawRaft()`）に乗せ、名前と HP は丸太の下に書く
 - **階名タイトル**: 表示中の階が変わったら（階段・落下・ロード）画面中央に階名を約1.6秒出す（ロジック側の変更は不要）
 - **物の絵**（`ItemDesigns.Create()`）: 見た目で区別できる情報は絵でも区別する。Potion は未識別名の色（`Potion.appearance`）で液体を塗り、Scroll は羊皮紙にラベル（`Scroll.label`）を書く。宝石は `DisplayColor` と大小、武器・防具は錆びを赤茶色、Kerkis は青白い縁取り、死体はその生き物の倒れた姿、モーリュの根は本来の姿（黒い根に乳白色の花）。**新しいアイテムを追加したら `ItemDesigns.Create()` にも絵を足すこと**（未登録は戦闘ビューに出ない）
 - 武器の絵は `WeaponArt.Draw()` に一本化しており、手に持つ武器と地面の武器で共用する（手に持つ武器の錆びも見える）
-- **背景のアニメーション**: 背景は階ごとに1枚の画像にキャッシュしているので、動かしたいものはキャッシュに含めず `BattleView.DrawAnimatedBackground()` で毎フレーム描く。今は6階の海の波のみ。ほかの階の動きもここに足す
+- **背景のアニメーション**: 背景は階ごとに1枚の画像にキャッシュしているので、動かしたいものはキャッシュに含めず `BattleView.DrawAnimatedBackground()` で毎フレーム描く。今は6階と8階の海の波のみ。ほかの階の動きもここに足す
 - 手前の地面の物の名前は 9pt（左上の階名タイトルと同じ）。`LayoutFrontLabels()` が名前の幅を測り、隣と重ならないよう上下2段に振り分け、必要なら右へずらす
 - キャラの名前は `LayoutNameLabels()` が隣と重ならないよう横にずらす
 - **近接攻撃の間合い**（人型の攻撃だけ）: `Humanoid.StrikePoint()` が腕と武器の長さから「武器が当たる所」を求め、`BattleView.LungeDist()` はその位置が相手の体に来るところまで踏み込む。当たったときの光の線も同じ所に出す（`ImpactPoint()`）。自分よりずっと小さい相手と Bat には、`AimY()` の高さに合わせて腕を振る（`Anim.aimY`）。人型でない敵は体の幅から決め、光は相手の体のまん中

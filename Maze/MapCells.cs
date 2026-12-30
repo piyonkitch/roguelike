@@ -43,11 +43,26 @@ namespace Maze
             if (e.graph == '@' && e.isCompanion)  return 3; // Companion
             if (e is Gem)                          return 0; // 宝石はアイテム扱い（hit=1だが生物ではない）
             if (e is Altar)                        return 0; // 祭壇はアイテム扱い
-            if (e is InoVeil || e is MolyRoot)     return 0; // 持ち物（hit=1だが生物ではない）
+            if (e is InoVeil || e is MolyRoot || e is RaftPart || e is Ambrosia) return 0; // 持ち物（hit=1だが生物ではない）
             if (e.hit > 0)                         return 2; // 生きている敵
             if (e.graph == '%')                    return 1; // 死体
             return 0;                                        // アイテム
         }
+
+        // マスの地形: null（まだ見えていない）・pit・wall・sea（海）・calm（波の来ない川の口）・beach（砂浜）・floor
+        public static string Terrain(Logic logic, int x, int y)
+        {
+            MazeAlgo m = logic.maze;
+            if (!m.isVisible(x, y)) return null;
+            if (m.isPit(x, y)) return "pit";
+            if (m.isWall(x, y)) return "wall";
+            if (m.isSea(x, y)) return m.isCalm(x, y) ? "calm" : "sea";
+            return m.isBeach(x, y) ? "beach" : "floor";
+        }
+
+        // 海・川の口・砂浜の色と、海に描く波の文字の色（ブラウザ版は app.css と同じ色にすること）
+        public static readonly Color Sea = Color.FromArgb(158, 200, 226), Calm = Color.FromArgb(214, 236, 244),
+                                     Beach = Color.FromArgb(238, 218, 168), Ripple = Color.FromArgb(74, 122, 164);
 
         // 今見えている生き物と物のうち、各マスで一番上に描くもの
         public static IEnumerable<Entity> Top(Logic logic)

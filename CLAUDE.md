@@ -35,6 +35,7 @@ roguelike/
     ├── MolyRoot.cs         # モーリュの根（graph='%'）。キルケーの豚化を無効化する所持品
     ├── CirceBeast.cs       # キルケーの館の狼（Wolf, graph='W'）と獅子（Lion, graph='L'）。7階。キルケーが降参するとおとなしくなる
     ├── GorgonHead.cs       # ゴルゴンの首（graph='M'）。7階でテイレシアスに会うと現れる。攻撃できず、見つめられると石になる
+    ├── CalypsoIsle.cs      # 8階カリュプソーの島: Calypso（graph='&'）・木材と帆布（graph='('）・アンブロシア・クエスト・嵐（Logic の partial）
     ├── [アイテム].cs       # Gold, Weapon, Armor, Potion, Scroll, Stair, StairUp, Item
     ├── StairUp.cs          # 上り階段エンティティ（graph='<'）
     ├── MagicArmor.cs       # 特別な鎧: 透明のクローク（Cloak。2階）と氷のクリスタルのチェインメール（CrystalMail。3階）
@@ -75,6 +76,7 @@ roguelike/
 | `.claude/rules/gear-and-packs.md` | 透明のクローク・氷の鎧、Scroll、敵の群れ・装備・受け渡し |
 | `.claude/rules/gems.md` | 宝石の力、4階の祭壇のクエスト（下り階段が現れる条件） |
 | `.claude/rules/floors-5-7.md` | ポリュペモス・海峡・キルケーと冥府の敵、クエスト、大波、ゴルゴンの首 |
+| `.claude/rules/floor-8.md` | カリュプソーの島: 海と浜、筏のクエスト、年月、嵐の大波、7階の下り階段 |
 | `.claude/rules/battle-view.md` | 戦闘ビューの場面と演出、壺絵、効果音（敵・武器・アイテムを足したときに直す所） |
 | `.claude/rules/web.md` | ブラウザ版の作り、起動のしかた、進み具合 |
 | `.claude/rules/save-load.md` | セーブの形、古いセーブの読み込み |
@@ -84,7 +86,7 @@ roguelike/
 ### マップ・視界
 - マップサイズ: 20×20
 - 視界: 半径4マス（壁による遮蔽判定あり）。**Heroの視界のみを表示**。Companion自身は常時表示されるが視界は合成しない
-- フロア数: 7階層（1〜4階は既存コンテンツ、5〜7階はオデュッセイア由来のクエスト・敵を追加。7階が最終フロアで下り階段はない）
+- フロア数: 8階層（1〜4階は既存コンテンツ、5〜8階はオデュッセイア由来のクエスト・敵を追加。今の最終フロアは8階＝`Logic.LastFloor`。9階・10階を足す予定で、8階の `>` は知らせだけ）
 - 下り階段（`>`）で次の階へ。上り階段（`<`）で前の階に戻れる
 - `<` は各フロアの Hero 入口位置に固定配置される（1階には存在しない）
 - `<` で戻ると Hero は元の `>` の位置に、Companion は Hero 近くに再配置される
@@ -124,7 +126,7 @@ roguelike/
 | `[`  | Armor |
 | `!`  | Potion |
 | `?`  | Scroll |
-| `%`  | 食べ物・死体（7階のモーリュの根・5階のロートスの実も同じ記号） |
+| `%`  | 食べ物・死体（7階のモーリュの根・5階のロートスの実・8階のアンブロシアも同じ記号） |
 | `>`  | 下り階段 |
 | `<`  | 上り階段 |
 | `*`  | 宝石（Gem）本物・偽物共通。色で種類を推測する |
@@ -140,7 +142,9 @@ roguelike/
 | `L`  | 獅子（7階。キルケーの館） |
 | `G`  | Shade（7階、赤）／Elpenor（7階、青白） |
 | `"`  | イーノーのヴェール（5階の報酬） |
-| `&`  | Teiresias（7階）。「唯一の高位存在」向けの記号として今後も共用予定 |
+| `(`  | 筏の材料: 木材（茶）・帆布（灰）（8階） |
+| `~`  | 海（8階。地形。砂浜は砂色の塗りつぶしで文字なし） |
+| `&`  | Teiresias（7階）・Calypso（8階）。「唯一の高位存在」向けの記号として今後も共用予定 |
 | `M`  | ゴルゴンの首（7階。テイレシアスに会ったあと） |
 | (穴) | DarkSlateGray塗りつぶし（文字なし）。6階のカリュブディスもこの仕組みを流用 |
 
@@ -164,5 +168,6 @@ roguelike/
 - **`charmed`（魅了）**: `Entity.charmed`（残りターン数）と `Entity.charmSource`（魅了元）。`Entity.move()` テンプレートが `frozen` の次にチェックし、`charmed > 0` の間は `doMove()` を呼ばず `charmSource` へ向かって強制的に1マス移動する（`maze.walk()` で経路を求め `manualmove()` を呼ぶ）。Hero は `move()` をバイパスするため、`Logic.tick()` の `applyHeroCharm()` が同じロジックを担当し、`while (hero.frozen-- > 0 || applyHeroCharm())` で、Heroが魅了により行動不能な間もワールドの1ターン分の処理（`tick()` 本体）を魅了が解けるまで繰り返す。プレイヤー操作側も `ctrlUp/Down/Left/Right` で `hero.charmed <= 0` のときのみ `manualmove()` を呼ぶようガードしている（魅了中は自分で操作できない）。**魅了中は攻撃できない**: `Entity.tryMove()` の攻撃分岐で `this.charmed > 0` なら `return false`（魅了元の隣で立ち止まるだけ。経路上の他の敵も攻撃しない）。このため `Entity.move()` と `applyHeroCharm()` はどちらも「移動してから `charmed--`」の順にしている
 - **`polymorphed`（豚化）**: `Entity.polymorphed`（残りターン数）。`frozen`・`charmed` と異なり移動そのものは妨げず、`Entity.move()` テンプレートでデクリメントした後 `doMove()` は通常どおり呼ぶ。攻撃・魔法の封じ込めは各所で個別にガードする方式: 近接攻撃は `Entity.tryMove()` の攻撃分岐で `this.polymorphed > 0` なら `return false`（通れないが攻撃もしない）、Companion の魔法発動・射線確保移動は `Companion.doMove()` 内で `polymorphed <= 0` を条件に追加している。Hero の `polymorphed` は `move()` をバイパスするため `Logic.tick()` の冒頭で毎ターンデクリメントする
 - **`RogueLike.csproj` は SDK スタイル**（`<Project Sdk="Microsoft.NET.Sdk">`、`TargetFramework` は `net48`、`UseWindowsForms`）。フォルダーにある `.cs`・`.resx`・`App.config` は自動でビルドに入るので、新しい `.cs` を足しても csproj は書き換えなくてよい（逆に、ビルドに入れたくない `.cs` を Maze フォルダーに置かないこと）。出力先は `bin\Debug`・`bin\Release` のまま（`AppendTargetFrameworkToOutputPath=false`）。バージョンなどは `Properties\AssemblyInfo.cs`（`GenerateAssemblyInfo=false`）。`Form1.resx` は `DependentUpon` で `Form1.cs` に結び付けている（ないとリソース名がクラス名の `Maze.RogueLike.resources` ではなく `Maze.Form1.resources` になり、起動時にアイコンを読めない）。ClickOnce の設定は外した。ビルドは MSBuild に `-restore` を付ける（Visual Studio は自動で行う）
+- **`MazeAlgo.isWall()` と `isBlocked()` は別物**: `isBlocked()` は「壁か、まだ入れない海（8階）」。歩く・置く・道を探す処理は `isBlocked()`、視線・魔法・壁掘りは `isWall()` を使う
 - **`MazeAlgo.setWall()` と `breakWall()` は別物**: `breakWall()` はDwarfの壁掘り専用で、呼ぶと `check5x5ForPit()` が走り、5x5エリアが全クリアになった際に「1階上に穴を開ける」という副作用（`pendingPits`）を発生させる。フロア生成時にマップ形状を意図的に編集したい場合（例: 6階の海峡=`Logic.carveStrait6()`で中央に壁の帯を作りゲートを開ける処理）はこの副作用のない `setWall(x, y, isWall)` を使うこと。生成時の地形編集に `breakWall()` を誤用すると、無関係なフロアに意図しない穴が発生する
 - **`clist`/`elist` によるフロア別配置数の指定**: `Logic.initEnemyAndThings()` の `clist` はA-Z・a-zの全52文字＋記号6種（58文字）を定義済みで、`elist` は各フロアにつき58桁の数字列（`clist` と同じ位置の文字に対応する出現数）。新しい敵を任意のフロアに配置可能にしたい場合は、`clist` 内の未使用文字（`initEnemyAndThings()` 内で `clist.IndexOf()` により実際に参照されている文字と重複しないもの）を選び、`elist` の該当桁を設定してパースループを追加する。**`clist` の文字は各敵の表示グラフ（`graph`）とは無関係な内部インデックス**であり、大文字・小文字も区別されるので、表示グラフと同じ文字を使いたい場合は大文字・小文字どちらかが既存の敵と衝突していないか確認すること（例: Dwarf の表示グラフは小文字 `d` で、大文字 `D` は既に Dragon が使用しているが、小文字 `d` は空いていたためそのまま `clist` 側の索引にも使っている）

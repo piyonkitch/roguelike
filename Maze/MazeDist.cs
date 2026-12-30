@@ -51,6 +51,10 @@ namespace Maze
         private List<int[]> pendingPits;
         // 重複トリガー防止（シリアライズ対応）
         private HashSet<string> triggeredPits = new HashSet<string>();
+        // 海（8階）。seaX 列から東が海（0 なら海のない階）。後から足した保存項目
+        [OptionalField] private int seaX;
+        [OptionalField] private int riverY;         // 川の口（東の端の下り階段）の行
+        [OptionalField] private bool seaOpen;       // 筏ができて、海に出られる
 
         // initialize a maze (dungeon) using random number generator.
         public override void initmaze()
@@ -110,7 +114,7 @@ namespace Maze
         // ただし、子が壁の場合か、距離が短い場合、なにもしない。
         private void linkchild(GridDist p, GridDist c)
         {
-            if (c.isWall) return;
+            if (isBlocked(c.xpos, c.ypos)) return;
             if (c.distance <= p.distance + 1) return;
             c.distance = p.distance + 1;
             c.parent = p;
@@ -212,7 +216,7 @@ namespace Maze
                     bool allClear = true;
                     for (int dx = 0; dx < 5 && allClear; dx++)
                         for (int dy = 0; dy < 5 && allClear; dy++)
-                            if (grid[bx + dx, by + dy].isWall) allClear = false;
+                            if (grid[bx + dx, by + dy].isWall || isSea(bx + dx, by + dy)) allClear = false;
                     if (allClear)
                     {
                         triggeredPits.Add(key);
@@ -221,6 +225,17 @@ namespace Maze
                 }
             }
         }
+
+        // 海（8階）
+        const int CalmRange = 2;        // 川の口からこの歩数までは波が来ない
+        public override void makeSea(int x, int mouth) { seaX = x; riverY = mouth; seaOpen = false; }
+        public override void openSea() { seaOpen = true; }
+        public override bool isSeaOpen { get { return seaOpen; } }
+        public override bool isSea(int x, int y) { return seaX > 0 && x >= seaX && !grid[x, y].isWall; }
+        public override bool isBeach(int x, int y) { return seaX > 0 && x == seaX - 1 && !grid[x, y].isWall; }
+        public override bool isCalm(int x, int y) { return seaX > 0 && x >= seaX && Math.Abs(x - mouthX) + Math.Abs(y - riverY) <= CalmRange; }
+        public override int mouthX { get { return Constant.NGRID - 1; } }
+        public override int mouthY { get { return riverY; } }
 
         // 穴タイル操作
         public override bool isPit(int x, int y)   => pits.Contains(x + "," + y);

@@ -206,6 +206,47 @@ namespace Maze
             // MP自然回復（20%）
             if (magicRnd.Next(100) < 20 && mp < mpmax) mp++;
 
+            // 海の上（8階）で大波の予告があったら、岩の陰に入って待つ
+            if (waveTurns > 0 && (maze.isSea(xpos, ypos) || maze.isBeach(xpos, ypos)))
+            {
+                string shelter = stepToShelter(maze, entitylist);
+                if (shelter != null)
+                {
+                    if (shelter != "") base.manualmove(shelter, maze, entitylist);
+                    autoEquip(entitylist);
+                    return;
+                }
+            }
+
+            // 筏の材料を拾ったら、Hero から離れていても浜まで運ぶ（この階に敵はいない）
+            string beach = routeToBeach(maze, entitylist, true);
+            if (beach == "")
+            {
+                // 狭い道をもう1人の Companion がふさいでいたら、場所を入れ替わる（2人とも動かなくなっていた）
+                beach = routeToBeach(maze, entitylist, false);
+                Entity ahead = null;
+                if (beach != "")
+                {
+                    int bx = xpos + (beach[0] == '→' ? 1 : beach[0] == '←' ? -1 : 0), by = ypos + (beach[0] == '↓' ? 1 : beach[0] == '↑' ? -1 : 0);
+                    ahead = entitylist.FirstOrDefault(o => o.xpos == bx && o.ypos == by && isOtherParty(o));
+                }
+                if (ahead is Companion)
+                {
+                    int ox = xpos, oy = ypos;
+                    xpos = ahead.xpos; ypos = ahead.ypos;
+                    ahead.xpos = ox; ahead.ypos = oy;
+                    autoEquip(entitylist);
+                    return;
+                }
+                if (ahead != null) beach = "";      // Hero がふさいでいる: どくのを待つ（ふだんの行動をする）
+            }
+            if (beach != "")
+            {
+                base.manualmove(beach.Substring(0, 1), maze, entitylist);
+                autoEquip(entitylist);
+                return;
+            }
+
             // Heroから離れすぎている場合は即座に追従
             int heroManhattan = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos);
             if (heroManhattan > MAX_HERO_DISTANCE)
@@ -329,7 +370,7 @@ namespace Maze
                         int nx = xpos + (mv == "→" ? 1 : mv == "←" ? -1 : 0);
                         int ny = ypos + (mv == "↓" ? 1 : mv == "↑" ? -1 : 0);
                         if (nx < 0 || nx >= Constant.NGRID || ny < 0 || ny >= Constant.NGRID) continue;
-                        if (maze.isWall(nx, ny)) continue;
+                        if (maze.isBlocked(nx, ny)) continue;
 
                         foreach (MagicDir dir in MAGIC_DIRS)
                         {
@@ -430,7 +471,7 @@ namespace Maze
                 if (e.graph != '$' && e.graph != '%' &&
                     e.graph != '!' && e.graph != '?' &&
                     e.graph != ')' && e.graph != '[' &&
-                    e.graph != '*' && e.graph != '"') continue;
+                    e.graph != '*' && e.graph != '"' && e.graph != '(') continue;
                 // % は HP が満タンなら不要（ただしモーリュの根は食料ではないので対象外）
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
@@ -536,6 +577,51 @@ namespace Maze
             return a.hardness;
         }
 
+        // 海の大波（8階）の予告: あと何ターンで来るか（1 か 2。来なければ 0）と、波の進む向き。Logic.tick() が毎ターン入れる
+        internal static int waveTurns, waveDx;
+
+        // 大波が来る前に行くところ: 今いる所が安全なら ""（動かない）、間に合う所に陰があればその方向、なければ null
+        private string stepToShelter(MazeAlgo maze, List<Entity> entitylist)
+        {
+            if (SeaStorm.IsSafe(maze, xpos, ypos, waveDx)) return "";
+            HashSet<int> blocked = blockedCells(entitylist, true, true);
+            int N = Constant.NGRID;
+            var from = new Dictionary<int, int>();      // マス → 最初の1歩の向き
+            var frontier = new List<int> { xpos * N + ypos };
+            from[xpos * N + ypos] = -1;
+            for (int step = 1; step <= waveTurns; step++)
+            {
+                var next = new List<int>();
+                foreach (int p in frontier)
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int x = p / N + (d == 0 ? -1 : d == 1 ? 1 : 0), y = p % N + (d == 2 ? -1 : d == 3 ? 1 : 0), n = x * N + y;
+                        if (x < 0 || y < 0 || x >= N || y >= N || maze.isBlocked(x, y) || blocked.Contains(n) || from.ContainsKey(n)) continue;
+                        from[n] = from[p] < 0 ? d : from[p];
+                        if (SeaStorm.IsSafe(maze, x, y, waveDx)) return "←→↑↓"[from[n]].ToString();
+                        next.Add(n);
+                    }
+                frontier = next;
+            }
+            return null;
+        }
+
+        // 筏の材料（8階）を持っていれば、一番近い浜のマスへの道。持っていなければ・行けなければ ""
+        // party が true なら仲間のいるマスをよける
+        private string routeToBeach(MazeAlgo maze, List<Entity> entitylist, bool party)
+        {
+            if (maze.isSeaOpen || !itemlist.Any(i => i.entity is RaftPart)) return "";
+            string best = "";
+            for (int y = 0; y < Constant.NGRID; y++)
+                for (int x = 0; x < Constant.NGRID; x++)
+                {
+                    if (!maze.isBeach(x, y) || entitylist.Any(o => o.xpos == x && o.ypos == y && (blocksWay(o) || isOtherParty(o)))) continue;
+                    string r = safeRoute(maze, entitylist, x, y, true, party);
+                    if (r != "" && (best == "" || r.Length < best.Length)) best = r;
+                }
+            return best;
+        }
+
         // 今の階。Logic.tick() が毎ターン入れる（強化の Scroll を読む時期の判断に使う）
         internal static int currentFloor;
         const int ENCHANT_FLOOR = 5;    // 強化・錆止めの Scroll は、この階から（良い武器・鎧が手に入ってから）読む
@@ -636,7 +722,7 @@ namespace Maze
                 foreach (var d in dirs)
                 {
                     int x = p / N + d[0], y = p % N + d[1];
-                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || maze.isPit(x, y) || prev.ContainsKey(x * N + y) || blocked.Contains(x * N + y)) continue;
+                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isBlocked(x, y) || maze.isPit(x, y) || prev.ContainsKey(x * N + y) || blocked.Contains(x * N + y)) continue;
                     prev[x * N + y] = p; q.Enqueue(x * N + y);
                 }
             }
@@ -696,7 +782,7 @@ namespace Maze
                 for (int d = 0; d < 4; d++)
                 {
                     int x = p / N + dx[d], y = p % N + dy[d], n = x * N + y;
-                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isWall(x, y) || blocked.Contains(n) || from.ContainsKey(n)) continue;
+                    if (x < 0 || y < 0 || x >= N || y >= N || maze.isBlocked(x, y) || blocked.Contains(n) || from.ContainsKey(n)) continue;
                     from[n] = d; q.Enqueue(n);
                 }
             }
@@ -729,7 +815,7 @@ namespace Maze
                 int nx = xpos + (mv == "→" ? 1 : mv == "←" ? -1 : 0);
                 int ny = ypos + (mv == "↓" ? 1 : mv == "↑" ? -1 : 0);
                 if (nx < 0 || nx >= Constant.NGRID || ny < 0 || ny >= Constant.NGRID) continue;
-                if (maze.isWall(nx, ny)) continue;
+                if (maze.isBlocked(nx, ny)) continue;
                 // Heroから遠くなりすぎる方向は除外
                 int heroDistAfter = Math.Abs(nx - hero.xpos) + Math.Abs(ny - hero.ypos);
                 if (heroDistAfter > MAX_DIST_FROM_HERO) continue;

@@ -18,6 +18,11 @@ button:focus-visible { outline: 3px solid var(--clay); outline-offset: 1px; }
 .map .floor { box-shadow: inset 1px 1px 0 #555, 1px 1px 0 #555; }
 .map .wall { background: #000; }
 .map .pit { background: darkslategray; }
+/* 8階の海・川の口・砂浜（MapCells の色と同じ） */
+.map .sea, .map .calm, .map .beach { box-shadow: inset 1px 1px 0 #555, 1px 1px 0 #555; }
+.map .sea { background: rgb(158,200,226); color: rgb(74,122,164); }
+.map .calm { background: rgb(214,236,244); }
+.map .beach { background: rgb(238,218,168); }
 /* 右の列は地図と同じ高さに収める: ステータス、残り全部をメッセージ、下にキー */
 .side { position: relative; flex: 1 1 392px; min-width: 392px; height: 401px; display: flex; flex-direction: column; gap: 8px; color: var(--white); }
 pre { margin: 0; font: inherit; white-space: pre-wrap; }

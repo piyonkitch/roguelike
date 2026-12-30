@@ -71,6 +71,9 @@ namespace Maze
                 case 5: Cave(c, W, top, gy, s, roomy); break;
                 case 6: Strait(c, W, top, gy, s, roomy); break;
                 case 7: Underworld(c, W, top, gy, s, roomy); break;
+                case 8: Isle(c, W, top, gy, s, roomy); break;
+                case 80: OpenSea(c, W, top, gy, s, roomy, false); break;     // 8階の海（静か・嵐）
+                case 81: OpenSea(c, W, top, gy, s, roomy, true); break;
                 default:
                     if (floor == 4) Lintel(c, W, top, s);
                     float capTop = floor == 4 ? top + 15 * s : top;
@@ -202,22 +205,97 @@ namespace Maze
                 }
             }
             if (!roomy) return;
-            foreach (float x in new[] { W * 0.3f, W * 0.7f })
+            foreach (float x in new[] { W * 0.3f, W * 0.7f }) Vine(c, x, top + 14);
+        }
+
+        // 下がったぶどうのつる
+        static void Vine(SKCanvas c, float x, float y0)
+        {
+            using (SKPath p = new SKPath())
             {
-                float y0 = top + 14;
+                p.MoveTo(x, y0); p.CubicTo(x + 16, y0 + 22, x - 16, y0 + 42, x + 4, y0 + 66);
+                c.DrawPath(p, VaseArt.Stroke(Thick, 2.4f));
+            }
+            foreach (int d in new[] { -1, 1 })
+            {
+                float ly = y0 + (d < 0 ? 26 : 46);
+                Poly(c, Thick, P(x, ly), P(x + d * 9, ly - 11), P(x + d * 14, ly - 4), P(x + d * 23, ly - 3), P(x + d * 16, ly + 4), P(x + d * 14, ly + 12));
+            }
+            for (int row = 0; row < 4; row++)       // ぶどうの房
+                for (int i = 0; i < 4 - row; i++) Disc(c, row % 2 == 0 ? Red : Thick, x + 4 + (i - (3 - row) / 2f) * 8, y0 + 70 + row * 7, 4.2f);
+        }
+
+        // 8階: カリュプソーの島。茂った木と、枝に渡したぶどうのつる、木にとまる海の鳥
+        static void Isle(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            float h = Math.Min(gy - top - 4, 225 * s);
+            LeafyTree(c, 26 * s, gy, 58 * s, h); LeafyTree(c, W - 26 * s, gy, 58 * s, h * 0.94f);
+            if (roomy)
+            {
                 using (SKPath p = new SKPath())
                 {
-                    p.MoveTo(x, y0); p.CubicTo(x + 16, y0 + 22, x - 16, y0 + 42, x + 4, y0 + 66);
-                    c.DrawPath(p, VaseArt.Stroke(Thick, 2.4f));
+                    p.MoveTo(40, top + 22); p.CubicTo(W * 0.3f, top + 6, W * 0.7f, top + 6, W - 40, top + 22);
+                    c.DrawPath(p, VaseArt.Stroke(Thick, 3f));
                 }
-                foreach (int d in new[] { -1, 1 })
+                Vine(c, W * 0.34f, top + 12); Vine(c, W * 0.66f, top + 12);
+                foreach (int d in new[] { -1, 1 })      // 飛ぶ鳥
                 {
-                    float ly = y0 + (d < 0 ? 26 : 46);
-                    Poly(c, Thick, P(x, ly), P(x + d * 9, ly - 11), P(x + d * 14, ly - 4), P(x + d * 23, ly - 3), P(x + d * 16, ly + 4), P(x + d * 14, ly + 12));
+                    float x = W / 2 + d * 16, y = top + 52 + d * 9;
+                    using (SKPath p = new SKPath())
+                    {
+                        p.MoveTo(x - 13, y - 6); p.QuadTo(x - 5, y - 9, x, y); p.QuadTo(x + 5, y - 9, x + 13, y - 6);
+                        c.DrawPath(p, VaseArt.Stroke(Thick, 2.2f));
+                    }
                 }
-                for (int row = 0; row < 4; row++)       // ぶどうの房
-                    for (int i = 0; i < 4 - row; i++) Disc(c, row % 2 == 0 ? Red : Thick, x + 4 + (i - (3 - row) / 2f) * 8, y0 + 70 + row * 7, 4.2f);
             }
+            // 足元の草（すみれとセロリの原）
+            Random r = new Random(8 * 7919 + (int)gy);
+            for (float x = 10 * s; x < W; x += (22 + r.Next(14)) * s)
+            {
+                float fh = (9 + r.Next(8)) * s;
+                Line(c, Thick, 1.3f, x, gy, x - 3 * s, gy - fh); Line(c, Thick, 1.3f, x, gy, x + 4 * s, gy - fh * 0.8f);
+                Disc(c, r.Next(3) == 0 ? Red : White.WithAlpha(190), x - 3 * s, gy - fh, 1.8f * s);
+            }
+        }
+
+        // 葉の茂った木（はんの木・ポプラ）
+        static void LeafyTree(SKCanvas c, float x, float gy, float w, float h)
+        {
+            Poly(c, Thin, P(x - w * 0.09f, gy), P(x - w * 0.05f, gy - h * 0.6f), P(x + w * 0.05f, gy - h * 0.6f), P(x + w * 0.09f, gy));
+            float[] ox = { 0, -0.32f, 0.32f, -0.2f, 0.22f, 0 }, oy = { 0.9f, 0.74f, 0.72f, 0.56f, 0.54f, 0.68f };
+            for (int i = 0; i < ox.Length; i++) Disc(c, Thin, x + ox[i] * w, gy - h * oy[i], w * 0.32f);
+            for (int i = 0; i < ox.Length; i++) c.DrawArc(new SKRect(x + ox[i] * w - w * 0.2f, gy - h * oy[i] - w * 0.2f, x + ox[i] * w + w * 0.2f, gy - h * oy[i] + w * 0.2f), 200, 120, false, VaseArt.Stroke(Clay, 1.2f));
+        }
+
+        // 8階の海: 静かなら太陽とイルカ、嵐なら渦巻く黒い雲（波は DrawWaves で毎フレーム描く）
+        static void OpenSea(SKCanvas c, float W, float top, float gy, float s, bool roomy, bool storm)
+        {
+            if (storm)
+            {
+                float cy = top + 14 * s;
+                for (float x = -10 * s; x < W + 20 * s; x += 46 * s)
+                {
+                    float y = cy + (float)Math.Sin(x * 0.05f) * 5 * s;
+                    Disc(c, Thick, x, y, 22 * s); Disc(c, Thick, x + 23 * s, y - 5 * s, 20 * s);
+                    c.DrawArc(new SKRect(x - 12 * s, y - 12 * s, x + 12 * s, y + 12 * s), 150, 260, false, VaseArt.Stroke(Clay, 1.5f));
+                    c.DrawArc(new SKRect(x - 6 * s, y - 6 * s, x + 6 * s, y + 6 * s), 20, 230, false, VaseArt.Stroke(Clay, 1.3f));
+                }
+                Random r = new Random(81 * 7919);
+                for (int i = 0; i < (roomy ? 26 : 12); i++)       // 横なぐりの雨
+                {
+                    float x = r.Next((int)W), y = top + 44 * s + (float)r.NextDouble() * (gy - top - 90 * s);
+                    Line(c, Thin, 1.4f, x, y, x - 7 * s, y + 15 * s);
+                }
+                return;
+            }
+            if (!roomy) return;
+            Disc(c, White, W / 2, top + 40, 17);
+            for (int i = 0; i < 12; i++)
+            {
+                double a = i * Math.PI / 6;
+                Line(c, White, 1.8f, W / 2 + (float)Math.Cos(a) * 21, top + 40 + (float)Math.Sin(a) * 21, W / 2 + (float)Math.Cos(a) * 29, top + 40 + (float)Math.Sin(a) * 29);
+            }
+            Dolphin(c, W * 0.2f, top + 70, 1); Dolphin(c, W * 0.82f, top + 56, 1);
         }
 
         // 6階: 両側の崖と、跳ねるイルカ（波は動かすので DrawWaves で毎フレーム描く）
