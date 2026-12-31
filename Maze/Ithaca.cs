@@ -407,6 +407,7 @@ namespace Maze
             generateNewFloor();
             if (wrath) Console.WriteLine("沖へ帰っていく船が、見る間に石に変わった。海神ポセイドンの怒りだ…");
             Console.WriteLine("目を覚ますと、浜にいた。");
+            arriveOnFloor();
         }
 
         private void carveIthaca()

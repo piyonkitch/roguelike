@@ -102,7 +102,14 @@ namespace Maze
         // Silenos は Kerkis を受け取るまで Kerkis を欲しがる（Companion が届けに来る）
         public override string wantedQuestItem { get { return isQuestGiver && !questCompleted && hit > 0 ? QUEST_ITEM_NAME : null; } }
 
-        protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            wasAdjacent = false;
+            Meet(entitylist, target);
+        }
+
+        // Kerkis を受け取る・隣に来た Hero と話す。このターンは動かないなら true
+        private bool Meet(List<Entity> entitylist, Entity target)
         {
             // クエストギバーのKerkis受け取りチェック（Heroの位置によらず毎ターン実行）
             if (isQuestGiver && !questCompleted)
@@ -111,7 +118,7 @@ namespace Maze
                 if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1)
                 {
                     Item kerkisItem = findKerkisOn(target);
-                    if (kerkisItem != null) { completeQuest(kerkisItem, target, target); return; }
+                    if (kerkisItem != null) { completeQuest(kerkisItem, target, target); return true; }
                 }
                 // 隣接Companion が Kerkis を持っているか
                 foreach (Entity e in entitylist)
@@ -119,7 +126,7 @@ namespace Maze
                     if (!e.isCompanion) continue;
                     if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) > 1) continue;
                     Item kerkisItem = findKerkisOn(e);
-                    if (kerkisItem != null) { completeQuest(kerkisItem, e, target); return; }
+                    if (kerkisItem != null) { completeQuest(kerkisItem, e, target); return true; }
                 }
             }
 
@@ -127,42 +134,45 @@ namespace Maze
             bool justArrived = adjacent && !wasAdjacent;   // Hero が隣に来た最初のターン
             wasAdjacent = adjacent;
 
-            if (adjacent && !angry)
+            if (!adjacent || angry) return false;
+            // 話すのは Hero が隣に来た最初のターンだけ（隣にいる間は黙ってその場にいる）
+            if (!justArrived) return true;
+
+            // Silenos: Kerkis を受け取ったあとは、宝石のありかを教える
+            if (isQuestGiver && questCompleted)
             {
-                // 話すのは Hero が隣に来た最初のターンだけ（隣にいる間は黙ってその場にいる）
-                if (!justArrived) return;
-
-                // Silenos: Kerkis を受け取ったあとは、宝石のありかを教える
-                if (isQuestGiver && questCompleted)
-                {
-                    Console.WriteLine("{0}：「{1}」", name, SilenosGemTalk);
-                    CombatLog.AddTalk(this, target, SilenosGemTalk);
-                    return;
-                }
-
-                // クエストギバー：依頼メッセージ（Kerkis未入手の場合）
-                if (isQuestGiver && !questCompleted)
-                {
-                    if (!questRequested)
-                    {
-                        questRequested = true;
-                        Console.WriteLine("{0}：「こんにちは！私は{0}です。「{1}」というダガーを探しているんだ。見つけたら持ってきてくれないか？金貨{2}枚でどうだ？」", name, QUEST_ITEM_NAME, QUEST_GOLD);
-                        CombatLog.AddTalk(this, target, string.Format("私は{0}。「{1}」というダガーを探しているんだ。持ってきてくれたら金貨{2}枚！", name, QUEST_ITEM_NAME, QUEST_GOLD));
-                    }
-                    else
-                    {
-                        Console.WriteLine("{0}：「まだ「{1}」を見つけていないのかい？」", name, QUEST_ITEM_NAME);
-                        CombatLog.AddTalk(this, target, string.Format("まだ「{0}」を見つけていないのかい？", QUEST_ITEM_NAME));
-                    }
-                    return;
-                }
-
-                // 名乗ってから、宝石クエストの昔話を1つ語る
-                string lore = string.Format("私は{0}。{1}", name, Lore[loreIndex % Lore.Length]);
-                Console.WriteLine("{0}：「{1}」", name, lore);
-                CombatLog.AddTalk(this, target, lore);
-                return;
+                Console.WriteLine("{0}：「{1}」", name, SilenosGemTalk);
+                CombatLog.AddTalk(this, target, SilenosGemTalk);
+                return true;
             }
+
+            // クエストギバー：依頼メッセージ（Kerkis未入手の場合）
+            if (isQuestGiver && !questCompleted)
+            {
+                if (!questRequested)
+                {
+                    questRequested = true;
+                    Console.WriteLine("{0}：「こんにちは！私は{0}です。「{1}」というダガーを探しているんだ。見つけたら持ってきてくれないか？金貨{2}枚でどうだ？」", name, QUEST_ITEM_NAME, QUEST_GOLD);
+                    CombatLog.AddTalk(this, target, string.Format("私は{0}。「{1}」というダガーを探しているんだ。持ってきてくれたら金貨{2}枚！", name, QUEST_ITEM_NAME, QUEST_GOLD));
+                }
+                else
+                {
+                    Console.WriteLine("{0}：「まだ「{1}」を見つけていないのかい？」", name, QUEST_ITEM_NAME);
+                    CombatLog.AddTalk(this, target, string.Format("まだ「{0}」を見つけていないのかい？", QUEST_ITEM_NAME));
+                }
+                return true;
+            }
+
+            // 名乗ってから、宝石クエストの昔話を1つ語る
+            string lore = string.Format("私は{0}。{1}", name, Lore[loreIndex % Lore.Length]);
+            Console.WriteLine("{0}：「{1}」", name, lore);
+            CombatLog.AddTalk(this, target, lore);
+            return true;
+        }
+
+        protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            if (Meet(entitylist, target)) return;
 
             string dir;
             if (angry && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 3)

@@ -399,12 +399,7 @@ namespace Maze
             }
             if (floor != IsleFloor) return;
 
-            if (!q.triggered)
-            {
-                q.triggered = true;
-                Console.WriteLine("ここはカリュプソーの島…泉が湧き、葡萄が実る。ここでは傷の治りが早い。");
-                Console.WriteLine("だが、この島に長くいると、年月が飛ぶように過ぎていくという。早く海へ出る手立てを探そう。");
-            }
+            tellAboutIsle();
             if (!meetCalypso()) sendHermes();       // カリュプソーと話したターンは待つ（場面が重ならないように）
             bringRaftParts();
             if (q.completed) return;
@@ -435,6 +430,14 @@ namespace Maze
                 passYears(1);
             }
             singCalypso();
+        }
+
+        private void tellAboutIsle()
+        {
+            if (calypsoQuest.triggered) return;
+            calypsoQuest.triggered = true;
+            Console.WriteLine("ここはカリュプソーの島…泉が湧き、葡萄が実る。ここでは傷の治りが早い。");
+            Console.WriteLine("だが、この島に長くいると、年月が飛ぶように過ぎていくという。早く海へ出る手立てを探そう。");
         }
 
         private void passYears(int n)

@@ -201,7 +201,15 @@ namespace Maze
         public override void use(Entity e)
         {
             myuse(e);
+            if (!isIdentified())
+            {
+                identify(e);        // 飲めば効果がわかる（Scroll と同じ。パーティーみんなに伝わる）
+                Console.WriteLine("（{0} だとわかった）", realname);
+            }
         }
+
+        // 回復の Potion だとわかっているか（Companion は、HP が減るまで取っておく）
+        internal bool isKnownHealing { get { return realname == "Healing Potion" && isIdentified(); } }
 
         public override void pickup(Entity user)
         {

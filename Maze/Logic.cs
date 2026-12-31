@@ -479,6 +479,29 @@ namespace Maze
                 // 未訪問フロア：新規生成（穴座標に着地）
                 generateNewFloor(pitX, pitY);
             }
+            arriveOnFloor();
+        }
+
+        // Hero が階に着いたとき（階段・穴・船）: その階の知らせを出し、隣にいる者が話しかける。
+        // 会話はふだん tick() の中で始まるが、階を移ってもターンは進まないので、1歩動くまで黙っていた。
+        // ここではワールドのターンを進めない（敵は動かず、島の年月や待ち時間も進まない）。
+        // 戻ってきたときも話すように、「前のターンも隣にいた」の印は消してから確かめる
+        private void arriveOnFloor()
+        {
+            DwarfSmith.gemsReturned = gemQuest.IsCompleted;
+            foreach (Entity e in entitylist.ToList())
+                if (e.hit > 0 && e.frozen <= 0 && e.charmed <= 0) e.greetArrival(maze, entitylist, targetFor(e));
+            updateStraitQuest();
+            updateUnderworldQuest();
+            if (floor == IsleFloor)
+            {
+                tellAboutIsle();
+                calypsoQuest.nextTo = false;
+                meetCalypso();
+            }
+            foreach (Phaeacian p in entitylist.OfType<Phaeacian>()) p.wasNextTo = false;
+            updatePhaeaciaQuest();
+            if (floor == IthacaFloor && !ithacaQuest.arrived) updateIthacaQuest();
         }
 
         // Companion が穴マスに落ちた場合の処理
@@ -1221,6 +1244,7 @@ namespace Maze
                         foreach (Item i in e.itemlist)
                         {
                             dropThings.Add(i.entity);
+                            for (int k = 1; k < i.num; k++) dropThings.Add(i.entity.Clone());     // まとめて持っていた分（以前は1個しか落ちなかった）
                         }
                         e.itemlist.Clear();
                         if (e.gold > 0)
@@ -1902,6 +1926,7 @@ namespace Maze
                 generateNewFloor();
             }
             syncRaft();         // 8階の海から9階へ着いたら、筏から降ろす
+            arriveOnFloor();
         }
 
         public void ctrlStairUp()
@@ -1943,6 +1968,7 @@ namespace Maze
                     placeCompanionNearHero(c);
                 }
                 newvision();
+                arriveOnFloor();
                 return;
             }
 
@@ -1962,6 +1988,7 @@ namespace Maze
             }
             syncRaft();         // 8階へ戻ったときは海の上なので、すぐ同じ筏に乗せる
             newvision();
+            arriveOnFloor();
         }
 
 #if DEBUG
@@ -1981,6 +2008,7 @@ namespace Maze
                 floor = targetFloor;
                 generateNewFloor();
             }
+            arriveOnFloor();
         }
 #endif
 

@@ -83,6 +83,12 @@ namespace Maze
             if (shades.Count > 0) Console.WriteLine("冥府の霊たちは静まり、消えていった…");
         }
 
+        internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            wasAdjacent = false;
+            doMove(maze, entitylist, target);       // 動かないので、ふだんの番と同じでよい
+        }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             if (!questCompleted)

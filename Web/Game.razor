@@ -175,6 +175,7 @@
     string status = "";
     bool bagOpen, menuOpen;
     int selected = -1;
+    bool showSelected;      // 次に描いたあと、選んだ物が見える所まで一覧を送る
     List<string> bag = new List<string>();
     Dialog dialog = Dialog.None;
     List<string[]> ending = new List<string[]>();     // 10階の結末の表（logic.endingRows()）
@@ -207,7 +208,9 @@
             await JS.InvokeVoidAsync("roguelike.listen", self);
             await JS.InvokeVoidAsync("roguelike.startBattle", self);
         }
-        await JS.InvokeVoidAsync("roguelike.scrollLog");
+        bool show = showSelected;
+        showSelected = false;
+        await JS.InvokeVoidAsync("roguelike.scrollLog", show);
     }
 
     public void Dispose() { magicTimer?.Dispose(); battle?.Dispose(); self?.Dispose(); }
@@ -272,6 +275,7 @@
         {
             if (bag.Count == 0 || dir > 1) return;
             selected = dir == 0 ? Math.Max(0, selected - 1) : Math.Min(bag.Count - 1, selected + 1);
+            showSelected = true;
             return;
         }
         if (dir == 0) logic.ctrlUp();

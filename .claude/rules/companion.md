@@ -41,13 +41,13 @@ paths:
 
 ### Companion のアイテム挙動
 - 地図の文字の色は `Entity.mapColor`（既定は赤。Companion は青）。同じ記号の者を見分けたいときに上書きする（ほかのキュクロプス＝橙、Elpenor＝青白）
-- `%`（死体）: 歩いた時に食べる（HP+1）
+- `%`（死体）: 歩いた時に食べる（HP+1）。HP が満タンなら食べずに残す（ロートスの実は満タンでも食べる）
 - `$`（ゴールド）: 歩いた時に拾う
-- `!`（ポーション）: 拾ったターンに即使用。識別済みで有害なら drop
+- `!`（ポーション）: わからない物は拾ったターンに飲んで確かめる（飲めば名前がわかる）。識別済みで有害なら drop、Gain Strength はすぐ飲む。**回復だとわかっている物（`Potion.isKnownHealing`）は取っておき、HP が半分以下になったら飲む**（`drinkHealing()`。自分の番の初めに確かめるので、逃げる前や筏の上でも飲む）。以前は HP が満タンでも飲んでいた
 - `?`（スクロール）: Hero と同じ考え方で使う（`Companion.manageScrolls()`。`autoEquip()` から毎ターン呼ぶ。1ターンに1枚）
-  - 未識別なら、視界に敵がいないときに読んで確かめる（効果が出れば識別される。`gear-and-packs.md` の「Scroll」の節）
+  - 未識別なら、視界に敵がいないときに読んで確かめる（効果が出れば識別される。`gear-and-packs.md` の「Scroll」の節）。4階までは、武器と鎧の両方を身につけてから読む（Enchant・Protect だったときに無駄にしないため）
   - Enchant Weapon・Enchant Armor・Protect は貯めておき、`ENCHANT_FLOOR`（5）階から今の武器・鎧に使う。階は `Logic.tick()` が `Companion.currentFloor` に入れる
-  - 自分ではもう役に立たない物（`scrollUseless()`: Sleep、Identify＝Potion はすぐ飲むので識別する物がない、錆びない装備への Protect）は床に置いていく（「X は Y を置いていった」）。Hero が拾える
+  - 自分ではもう役に立たない物（`scrollUseless()`: Sleep、Identify＝わからない Potion はすぐ飲むので識別する物がない、錆びない装備への Protect）は床に置いていく（「X は Y を置いていった」）。Hero が拾える
 - `)`（武器）・`[`（鎧）: 拾って自動装備。今より弱い or 同レベルなら drop
 - **つるはし**（`Weapon.isPickaxe`）: 構えず、壁も掘らない。Hero が持っていなければ拾いに行き、Hero の隣まで運んで足元に置く（`bringPickaxe()`。運んでいる間は2歩手前で止まらず隣まで行く）。仲間が一度置いた物（`Weapon.putDown`。Hero が `d` で落とした物も）は拾わない
 - **名前付き武器（`engraveName` あり）**: 装備・dropせずクエストアイテムとして保持

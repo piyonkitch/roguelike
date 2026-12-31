@@ -149,9 +149,15 @@ window.roguelike = {
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels.slice().buffer), w, h), 0, 0);
     },
-    scrollLog() {
+    // showSelected: 持ち物の一覧で、選んだ物が見える所まで一覧だけを送る（scrollIntoView はページまで動かすことがある）
+    scrollLog(showSelected) {
         const log = document.getElementById("log");
         if (log) log.scrollTop = log.scrollHeight;
+        const item = showSelected && document.querySelector(".bag .on");
+        if (!item) return;
+        const bag = item.parentElement, top = item.offsetTop, bottom = top + item.offsetHeight;
+        if (top < bag.scrollTop) bag.scrollTop = item.previousElementSibling ? top : 0;
+        else if (bottom > bag.scrollTop + bag.clientHeight) bag.scrollTop = bottom - bag.clientHeight;
     },
     reload() { location.reload(); }
 };

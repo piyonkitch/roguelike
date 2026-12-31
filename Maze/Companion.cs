@@ -179,6 +179,9 @@ namespace Maze
                 return;
             }
 
+            // 取っておいた回復の Potion を、HP が半分以下になったら飲む（筏の上でも、逃げる前でも）
+            drinkHealing();
+
             // 太陽神の牛の誘惑（6階。原作では、オデュッセウスが眠っている間に飢えた仲間が牛を食べた）:
             // HP が 1/3 以下で、Hero が離れている（4マスより遠い）と、隣の牛を狩ってしまう
             if (hit <= hitmax / 3 && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) > TemptDistance)
@@ -626,14 +629,15 @@ namespace Maze
             if (!s.isIdentified()) return false;            // 未識別なら読んで確かめる
             if (s.isHarmful()) return true;                 // Scroll of Sleep
             string n = s.name;
-            if (n.Contains("Identify")) return true;        // Potion は拾うとすぐ飲むので、識別する物がない
+            if (n.Contains("Identify")) return true;        // わからない Potion はすぐ飲んで確かめるので、識別する物がない
             if (n.Contains("Protect Weapon")) return weapon != null && !((Weapon)weapon).needsProtect;
             if (n.Contains("Protect Armor")) return armor != null && !((Armor)armor).needsProtect;
             return false;                                   // Enchant は貯めておく
         }
 
         // Scroll の使い方（Hero と同じ考え方）:
-        //   未識別なら、近くに敵がいないときに読んで確かめる（効果が出れば識別される）
+        //   未識別なら、近くに敵がいないときに読んで確かめる（効果が出れば識別される）。強化・錆止めだったとき無駄にしないよう、
+        //   ENCHANT_FLOOR 階より上では、武器と鎧の両方を身につけてから読む
         //   Enchant・Protect は貯めておき、ENCHANT_FLOOR 階から今の武器・鎧に使う
         //   自分ではもう役に立たない物（Sleep・Identify・錆びない装備への Protect）は床に置いていく
         private void manageScrolls(List<Entity> entitylist)
@@ -652,7 +656,7 @@ namespace Maze
                 }
                 bool use;
                 if (!s.isIdentified())
-                    use = getNearestEnemy(entitylist) == null;
+                    use = getNearestEnemy(entitylist) == null && (currentFloor >= ENCHANT_FLOOR || (weapon != null && armor != null));
                 else
                 {
                     string sn = s.name;
@@ -916,6 +920,19 @@ namespace Maze
             });
         }
 
+        // HP が半分以下か（回復の Potion を飲む目安）
+        private bool needsHealing { get { return hit * 2 <= hitmax; } }
+
+        // 回復の Potion だとわかっている物を持っていて、HP が半分以下なら1つ飲む
+        private void drinkHealing()
+        {
+            if (!needsHealing) return;
+            int i = itemlist.FindIndex(it => it.entity is Potion p && p.isKnownHealing);
+            if (i < 0) return;
+            itemlist[i].use(this);
+            if (itemlist[i].num == 0) itemlist.RemoveAt(i);
+        }
+
         private void autoEquip(List<Entity> entitylist)
         {
             // つるはしは構えず、Hero の隣に来たら足元に置く
@@ -1000,7 +1017,7 @@ namespace Maze
             // 宝石: 効いていない宝石を、それを持っていない仲間のために足元に置く（dropSpareGems()）
             dropSpareGems(entitylist);
 
-            // ポーション: 識別済みで害があればdrop、それ以外は使用
+            // ポーション: 識別済みで害があればdrop、回復だとわかっている物は HP が半分以下になるまで取っておく、それ以外は使用
             for (int i = itemlist.Count - 1; i >= 0; i--)
             {
                 if (!itemlist[i].entity.isUsable()) continue;
@@ -1008,11 +1025,11 @@ namespace Maze
                 string itemName = itemlist[i].name;
                 if (itemlist[i].entity.isHarmful())
                 {
-                    dropToFloor(itemlist[i].entity, entitylist);
+                    for (int k = 0; k < itemlist[i].num; k++) dropToFloor(itemlist[i].entity, entitylist);
                     itemlist.RemoveAt(i);
                     Console.WriteLine("{0} は害のある {1} を捨てた", name, itemName);
                 }
-                else
+                else if (!(itemlist[i].entity is Potion p && p.isKnownHealing) || needsHealing)
                 {
                     itemlist[i].use(this);
                     if (itemlist[i].num == 0) itemlist.RemoveAt(i);

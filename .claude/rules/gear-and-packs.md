@@ -11,7 +11,7 @@ paths:
   - "Maze/CursedSailor.cs"
 ---
 
-# 特別な鎧・Scroll・敵の群れと装備
+# 特別な鎧・Potion・Scroll・敵の群れと装備
 
 ### 特別な鎧（MagicArmor.cs）
 - **透明のクローク**（`Cloak`、name「Cloak of Invisibility」、固さ2・錆びない。2階に1個、Hero から行ける場所に置く）: 着ている者は敵に見えない（`Entity.isInvisible`）
@@ -24,6 +24,10 @@ paths:
 - 敵はどちらも拾いに行かず、着ない（`Entity.GearPower()` が -1。透明の敵になってしまうため）
 - Companion は鎧を `Companion.ArmorValue()` で比べる: クロークはいつも一番（100）、氷の鎧は固さ+2。固さだけで比べると「弱い鎧」として捨ててしまうため
 - ボットで測った遊び方（約200回ずつ）: 「クロークと氷の鎧を別々の Companion に渡す」と、5階に着く Companion が平均0.04→1.2体に増えた。「氷の鎧は Hero が4階まで着る」と4階の死亡が減るかわりに Companion が減る。クリア率はどちらも5%前後
+
+### Potion
+- 5種類: Healing（HP 満タン）・Gain Strength・Poison・Lose Strength・Amnesia（あとの3つは有害）
+- **飲めば名前がわかる**（`Potion.use()`。誰が飲んでも、パーティーみんなにわかる）。どの Potion も効果がはっきり出るので、Scroll と違って例外はない
 
 ### Scroll
 - 6種類: Identify・Enchant Weapon（構えている武器 +1）・Enchant Armor（着ている鎧 +1）・Protect Weapon・Protect Armor（錆びなくする）・Sleep（有害、4〜7ターン眠る）。強化に上限はない（読むたびに +1）。武器・鎧を替えると強化した分はなくなる

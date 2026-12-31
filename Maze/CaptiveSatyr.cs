@@ -53,24 +53,31 @@ namespace Maze
             CombatLog.AddTalk(this, to, line);
         }
 
+        internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            if (!rescued) CallForHelp(entitylist, target);
+        }
+
+        // パーティーの誰かが隣にいれば、助けを求める。見張りがいなければ、助け出される
+        void CallForHelp(List<Entity> entitylist, Entity target)
+        {
+            bool guarded = entitylist.Any(e => e is Orc && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= GuardRange);
+            Entity helper = entitylist.FirstOrDefault(e => e.isPartyMember && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= 1);
+            if (helper != null && !guarded)
+            {
+                rescued = true;
+                Say("助けてくれてありがとう！ 下の階への階段まで連れて行ってくれないか。オークたちが怖いんだ", target);
+            }
+            else if (helper != null && !spoke)
+            {
+                spoke = true;
+                Say("助けて！ 見張りのオークがまだいる…", target);
+            }
+        }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
-            if (!rescued)
-            {
-                bool guarded = entitylist.Any(e => e is Orc && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= GuardRange);
-                Entity helper = entitylist.FirstOrDefault(e => e.isPartyMember && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= 1);
-                if (helper != null && !guarded)
-                {
-                    rescued = true;
-                    Say("助けてくれてありがとう！ 下の階への階段まで連れて行ってくれないか。オークたちが怖いんだ", target);
-                }
-                else if (helper != null && !spoke)
-                {
-                    spoke = true;
-                    Say("助けて！ 見張りのオークがまだいる…", target);
-                }
-                return;
-            }
+            if (!rescued) { CallForHelp(entitylist, target); return; }
             // Hero について歩く（生き物のいるマスには入らない。Hero のすぐ後ろで止まる）
             string route = maze.walk(xpos, ypos, target.xpos, target.ypos);
             if (route.Length <= 1) return;

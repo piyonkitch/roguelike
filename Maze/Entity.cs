@@ -240,6 +240,7 @@ namespace Maze
                     if (this.isCompanion && e is Weapon left && left.putDown) continue;   // 仲間が置いたつるはしは、Companion は拾わない
                     if (e is RaftPart && !this.isPartyMember) continue;                   // 筏の材料を敵が持っていくと、島から出られなくなる
                     if ((e is Lyre || e is Bow) && !(this is Hero)) continue;             // 竪琴と弓を使うのは Hero だけ
+                    if (this.isCompanion && e.graphOrig != '%' && e.graph == '%' && hit >= hitmax) continue;   // HP が満タンの Companion は、死体を食べずに残す
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
                     if (e.graph != ' ' && (this.isPartyMember || !this.suppressConsole)) CombatLog.AddPickup(this, e);
                     e.pickup(this);
@@ -633,6 +634,10 @@ namespace Maze
         {
             ;           // 物やheroは、tick()では移動しない
         }
+
+        // Hero がこの階に着いた（Logic.arriveOnFloor()）。隣で会ったら話す者だけが実装する。
+        // 前に別れたときの「隣にいた」印は忘れて、動かずに話すところだけを行う
+        internal virtual void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target) { }
 
         // Companion が入らないマス（大蜘蛛の巣の危ない範囲）。Companion.doMove() が毎ターン入れる。空なら制限なし
         [NonSerialized] internal HashSet<int> avoidCells;

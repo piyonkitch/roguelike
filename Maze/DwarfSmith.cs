@@ -93,6 +93,12 @@ namespace Maze
             wasAdjacent = adjacent;
         }
 
+        internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
+        {
+            wasAdjacent = false;
+            doMove(maze, entitylist, target);       // 動かないので、ふだんの番と同じでよい
+        }
+
         void GivePickaxe(MazeAlgo maze, Entity hero)
         {
             pickaxeGiven = true;
