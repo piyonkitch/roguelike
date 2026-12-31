@@ -2204,6 +2204,9 @@ namespace Maze
             // 以前の不具合で、持ち物や床の一覧に同じ物が2回入っていることがある。1つにまとめる
             removeDuplicateThings();
 
+            // 以前の不具合で消えた大きな原石を置き直す（ないと4階の下り階段が現れない）
+            restoreLostGems();
+
             // Companion の非シリアライズフィールドを再初期化
             foreach (Entity c in companions)
             {
@@ -2289,6 +2292,60 @@ namespace Maze
                 var seen = new HashSet<Entity>();
                 holder.itemlist.RemoveAll(it => it.entity != null && !seen.Add(it.entity));
             }
+        }
+
+        // もう行った階にあったはずの大きな原石が、床にも、誰の持ち物にも、祭壇にもなければ、その階に置き直す。
+        // 以前は、助けた Satyr が持ったまま去る、食べられた死体ごと消える、ということがあった
+        private void restoreLostGems()
+        {
+            if (gemQuest == null || gemQuest.IsCompleted || floor == IthacaFloor) return;      // 10階からは戻れない
+            restoreLostGem(2, Gem.GemAbility.Heal,      gemQuest.roseQuartzEmbedded, Gem.CreateLargeRoseQuartz);
+            restoreLostGem(3, Gem.GemAbility.Barrier,   gemQuest.sapphireEmbedded,   Gem.CreateLargeSapphire);
+            restoreLostGem(4, Gem.GemAbility.TimeStop,  gemQuest.amberEmbedded,      Gem.CreateLargeAmber);
+            restoreLostGem(4, Gem.GemAbility.CritBoost, gemQuest.aquamarineEmbedded, Gem.CreateLargeAquamarine);
+        }
+
+        private void restoreLostGem(int home, Gem.GemAbility ability, bool embedded, Func<MazeAlgo, Gem> create)
+        {
+            if (embedded) return;
+            FloorState saved = null;
+            if (floor != home && (savedFloors == null || !savedFloors.TryGetValue(home, out saved))) return;    // まだ行っていない
+            if (allSavedThings().Any(e => (e is Gem g && g.isLarge && g.ability == ability) ||
+                                          (e is Altar a && a.embeddedGem != null && a.embeddedGem.ability == ability))) return;
+
+            MazeAlgo homeMaze = saved == null ? maze : saved.maze;
+            List<Entity> things = saved == null ? entitylist : saved.entitylist;
+            // 2・3階は下り階段の近く、4階は（下り階段がまだないので）上り階段の近く
+            Entity stair = things.FirstOrDefault(e => e.graph == (home == 4 ? '<' : '>')) ?? things.FirstOrDefault(e => e.graph == '<' || e.graph == '>');
+            if (stair == null) return;
+            int[] cell = freeCellNear(homeMaze, things, stair.xpos, stair.ypos);
+            Gem gem = create(homeMaze);
+            gem.xpos = cell[0];
+            gem.ypos = cell[1];
+            things.Add(gem);
+            Lang.WriteLine("なくなっていた{0}が、地下{1}階の階段の近くに戻ってきた", gem.name, home);
+        }
+
+        // (x, y) から歩いて一番近い、何もないマス（なければ (x, y)）
+        private static int[] freeCellNear(MazeAlgo m, List<Entity> things, int x, int y)
+        {
+            var seen = new bool[Constant.NGRID, Constant.NGRID];
+            var queue = new Queue<int[]>();
+            queue.Enqueue(new int[] { x, y });
+            seen[x, y] = true;
+            while (queue.Count > 0)
+            {
+                int[] p = queue.Dequeue();
+                if (!things.Any(e => e.xpos == p[0] && e.ypos == p[1])) return p;
+                foreach (int[] d in new[] { new[] { 1, 0 }, new[] { -1, 0 }, new[] { 0, 1 }, new[] { 0, -1 } })
+                {
+                    int nx = p[0] + d[0], ny = p[1] + d[1];
+                    if (nx < 0 || ny < 0 || nx >= Constant.NGRID || ny >= Constant.NGRID || seen[nx, ny] || m.isBlocked(nx, ny) || m.isPit(nx, ny)) continue;
+                    seen[nx, ny] = true;
+                    queue.Enqueue(new int[] { nx, ny });
+                }
+            }
+            return new int[] { x, y };
         }
 
         // 前の名前で保存された者・物を、今の名前にする（前の名前 → 今の名前）

@@ -442,6 +442,7 @@ namespace Maze
             { "{0} は岩の下敷きになった", "{0} was crushed under the rock" },
 
             // Logic.cs
+            { "なくなっていた{0}が、地下{1}階の階段の近くに戻ってきた", "The lost {0} has returned, near the stairs on floor {1}" },
             { "{0} はロートスの島に座り込んだまま、置いていかれた…（この階に戻れば合流できる）", "{0} stayed behind, sitting on the isle of the lotus... (Come back to this floor to meet again)" },
             { "置いていった {0} と再会した", "You found {0}, who had been left behind" },
             { "{0}階の崩落が{1}階に穴を開けた！ ({2},{3})", "The cave-in on floor {0} opened a hole in floor {1}! ({2},{3})" },

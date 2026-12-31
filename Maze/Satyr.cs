@@ -184,8 +184,12 @@ namespace Maze
             return true;
         }
 
+        // 友好的な Satyr を倒さないと取り戻せなくなるので、大きな原石は拾わない（捕らわれた Satyr は階段で去るので、なおさら）
+        protected override bool leavesLargeGems { get { return true; } }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            putDownLargeGems(maze, entitylist);
             if (Meet(entitylist, target)) return;
 
             string dir;

@@ -622,8 +622,8 @@ namespace Maze
             entitylist.Add(dropped);
         }
 
-        // 大きな原石（4階の祭壇にはめる物）を拾わない者。持って行かれると取り戻せない者（パーティーが攻撃できない Dwarf、
-        // 途中で去る捕らわれた Satyr）は true にする
+        // 大きな原石（4階の祭壇にはめる物）を拾わない者。持って行かれると取り戻しにくい者（パーティーが攻撃できない Dwarf、
+        // 友好的な Satyr。捕らわれた Satyr は途中で去る）は true にする
         protected virtual bool leavesLargeGems { get { return false; } }
 
         // 前の版のセーブで、大きな原石を持っていたら足元に置く（leavesLargeGems の者が、自分の番に呼ぶ）

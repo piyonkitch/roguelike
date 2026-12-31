@@ -80,9 +80,6 @@ namespace Maze
             }
         }
 
-        // 階段で去るので、大きな原石は拾わない（去るときは、ほかの持ち物も置いていく。Logic.ctrlStairDown()）
-        protected override bool leavesLargeGems { get { return true; } }
-
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             putDownLargeGems(maze, entitylist);
