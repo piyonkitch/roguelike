@@ -810,6 +810,13 @@ namespace Maze
             }
         }
 
+        // 透明のクロークを着た Hero にぶつかられて、そこにいると気づいている（Logic.touch()）。Hero が離れると忘れる
+        [NonSerialized] internal bool feltHero;
+
+        // Hero が透明のクロークを着ていても、そこにいるとわかるか（Logic.targetFor() が本物の Hero を渡す）。
+        // 霊や女神、ゴルゴンの首（ペルセポネが Hero のもとへ送るもの）など。ほかの話し相手は、ぶつかられると気づく（feltHero）
+        internal virtual bool noticesCloak { get { return false; } }
+
         // 戦わない相手か（Teiresias、降参したあとの Circe）。誰からも攻撃されず、Companion の AI も敵として扱わない
         public virtual bool isNonHostile { get { return false; } }
 

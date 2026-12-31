@@ -47,6 +47,9 @@ namespace Maze
 
         public CaptiveSatyr(MazeAlgo maze) : base(maze) { hit = hitmax = 8; }
 
+        // 助け出されたあとは、連れて歩いてくれる Hero が透明でもついていく
+        internal override bool noticesCloak { get { return rescued || feltHero; } }
+
         void Say(string line, Entity to)
         {
             Console.WriteLine("{0}：「{1}」", name, line);
@@ -55,6 +58,8 @@ namespace Maze
 
         internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            warned = false;
+            spoke = false;
             if (!rescued) CallForHelp(entitylist, target);
         }
 
@@ -62,7 +67,7 @@ namespace Maze
         void CallForHelp(List<Entity> entitylist, Entity target)
         {
             bool guarded = entitylist.Any(e => e is Orc && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= GuardRange);
-            Entity helper = entitylist.FirstOrDefault(e => e.isPartyMember && e.hit > 0 && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= 1);
+            Entity helper = entitylist.FirstOrDefault(e => e.isPartyMember && e.hit > 0 && (!e.isInvisible || (e is Hero && feltHero)) && Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) <= 1);
             if (helper != null && !guarded)
             {
                 rescued = true;

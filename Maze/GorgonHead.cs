@@ -53,6 +53,7 @@ namespace Maze
 
         // 攻撃できない（クエストの案内役と同じ扱い。仲間も狙わず、魔法も効かない）
         public override bool isNonHostile { get { return true; } }
+        internal override bool noticesCloak { get { return true; } }
 
         // 2ターンに1歩、Hero のほうへ漂う。生き物のいるマスには入らない（体当たりで攻撃しないため）
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)

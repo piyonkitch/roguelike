@@ -327,7 +327,7 @@ namespace Maze
             if (discusStep(dir)) return true;
             Entity at = entitylist.FirstOrDefault(e => (e is Offer || e is Phaeacian) && e.xpos == tx && e.ypos == ty);
             if (at is Offer o) { if (o.isGift) lookAtGift(o); else lookAtGoods(o); return true; }
-            if (at is Phaeacian p) { p.wasNextTo = false; return true; }       // もう一度話しかける（updatePhaeaciaQuest() が話す）
+            if (at is Phaeacian p) { touch(p); p.wasNextTo = false; return true; }       // もう一度話しかける（updatePhaeaciaQuest() が話す）
             if (tx >= 0 && ty >= 0 && tx < Constant.NGRID && ty < Constant.NGRID && maze.isWall(tx, ty) && hero.weapon is Weapon w && w.isPickaxe)
             {
                 Console.WriteLine("よその国の建物を壊すわけにはいかない");
@@ -520,7 +520,7 @@ namespace Maze
             }
             foreach (Phaeacian p in entitylist.OfType<Phaeacian>().ToList())
             {
-                bool next = Math.Abs(p.xpos - hero.xpos) + Math.Abs(p.ypos - hero.ypos) == 1;
+                bool next = noticesHero(p) && Math.Abs(p.xpos - hero.xpos) + Math.Abs(p.ypos - hero.ypos) == 1;
                 bool arrived = next && !p.wasNextTo;
                 p.wasNextTo = next;
                 if (arrived) { talkTo(p); return; }

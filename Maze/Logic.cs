@@ -482,6 +482,19 @@ namespace Maze
             arriveOnFloor();
         }
 
+        // p が Hero に気づいているか。透明のクロークを着た Hero には、ふつうの人は、ぶつかられるまで気づかない
+        private bool noticesHero(Entity p) { return !hero.isInvisible || p.noticesCloak || p.feltHero; }
+
+        // 透明のクロークを着た Hero が、話し相手 p にぶつかった: 驚いて、そこにいると気づく
+        private void touch(Entity p)
+        {
+            if (noticesHero(p)) return;
+            p.feltHero = true;
+            const string s = "おや、姿が見えないのに誰かいる！";
+            Console.WriteLine("{0}：「{1}」", p.name, s);
+            CombatLog.AddTalk(p, hero, s);
+        }
+
         // Hero が階に着いたとき（階段・穴・船）: その階の知らせを出し、隣にいる者が話しかける。
         // 会話はふだん tick() の中で始まるが、階を移ってもターンは進まないので、1歩動くまで黙っていた。
         // ここではワールドのターンを進めない（敵は動かず、島の年月や待ち時間も進まない）。
@@ -489,6 +502,7 @@ namespace Maze
         private void arriveOnFloor()
         {
             DwarfSmith.gemsReturned = gemQuest.IsCompleted;
+            foreach (Entity e in entitylist) e.feltHero = false;
             foreach (Entity e in entitylist.ToList())
                 if (e.hit > 0 && e.frozen <= 0 && e.charmed <= 0) e.greetArrival(maze, entitylist, targetFor(e));
             updateStraitQuest();
@@ -1038,10 +1052,10 @@ namespace Maze
 
         // 敵に渡す「追いかける相手」。Hero が透明のクロークを着ていれば、敵には見えないので、
         // かわりに適当な床のマスを渡す（敵はそちらへ向かったり、ふだんどおり歩き回ったりする）。
-        // パーティーとゴルゴンの首（ペルセポネが Hero のもとへ送るもの）には本物の Hero を渡す
+        // パーティーと、気づく者（Entity.noticesCloak。話しかけてくる者とゴルゴンの首）には本物の Hero を渡す
         private Entity targetFor(Entity e)
         {
-            if (!hero.isInvisible || e.isPartyMember || e is GorgonHead) return hero;
+            if (!hero.isInvisible || e.isPartyMember || e.noticesCloak) return hero;
             Entity blind = hero.Clone();
             for (int t = 0; t < 50; t++)
             {
@@ -1775,6 +1789,8 @@ namespace Maze
         private void heroStep(string dir)
         {
             int ox = hero.xpos, oy = hero.ypos;
+            foreach (Entity e in entitylist)
+                if (Math.Abs(e.xpos - ox) + Math.Abs(e.ypos - oy) > 1) e.feltHero = false;       // 離れたら、透明の Hero のことは忘れる
             // Dwarf の鍛冶屋にぶつかったら、仕事を頼む（そのターンは動かない）
             int tx = ox + (dir == "→" ? 1 : dir == "←" ? -1 : 0), ty = oy + (dir == "↓" ? 1 : dir == "↑" ? -1 : 0);
             // 9階の町: 人・贈り物・市の品にぶつかった、円盤投げの円の上にいる
@@ -1784,7 +1800,29 @@ namespace Maze
             DwarfSmith smith = entitylist.OfType<DwarfSmith>().FirstOrDefault(d => d.xpos == tx && d.ypos == ty && d.hit > 0);
             if (smith != null && hero.charmed <= 0)
             {
-                smith.Serve(hero);
+                // 透明の Hero に気づいていなければ、まず気づいて、ふだんの案内をする（仕事は次から）
+                if (noticesHero(smith)) smith.Serve(hero);
+                else touch(smith);
+                tick();
+                return;
+            }
+            // 怒っていない Satyr にぶつかったら、攻撃せずにもう一度話を聞く。続けてもう一度ぶつかると攻撃する
+            // （話しかけるつもりでぶつかって怒らせると、二度と話してくれなくなるため）
+            foreach (Satyr s in entitylist.OfType<Satyr>())
+                if (Math.Abs(s.xpos - ox) + Math.Abs(s.ypos - oy) > 1) s.warned = false;        // 離れたら、また話すところから
+            Satyr satyr = entitylist.OfType<Satyr>().FirstOrDefault(s => s.xpos == tx && s.ypos == ty && s.hit > 0 && !s.isAngry && !s.warned);
+            if (satyr != null && hero.charmed <= 0 && !(satyr is CaptiveSatyr led && led.rescued))
+            {
+                if (satyr.frozen <= 0)
+                {
+                    touch(satyr);
+                    satyr.greetArrival(maze, entitylist, hero);
+                }
+                if (!(satyr is CaptiveSatyr freed && freed.rescued))
+                {
+                    satyr.warned = true;
+                    Console.WriteLine("（もう一度 {0} にぶつかると攻撃する）", satyr.name);
+                }
                 tick();
                 return;
             }

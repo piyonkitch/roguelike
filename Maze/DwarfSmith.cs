@@ -76,7 +76,8 @@ namespace Maze
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             target = entitylist.OfType<Hero>().FirstOrDefault() ?? target;
-            bool adjacent = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
+            // 透明のクロークを着た Hero には、ぶつかられるまで気づかない
+            bool adjacent = (!target.isInvisible || feltHero) && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
             if (adjacent && gemsReturned && !pickaxeGiven)
             {
                 GivePickaxe(maze, target);

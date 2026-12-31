@@ -63,6 +63,7 @@ namespace Maze
         }
 
         public override bool isNonHostile { get { return true; } }
+        internal override bool noticesCloak { get { return role == Role.Athena || role == Role.Argos; } }     // 女神と、においでわかる老犬
         public override Color mapColor { get { return role == Role.Athena ? Color.DarkGoldenrod : role == Role.Argos ? Color.Gray : Color.Purple; } }
     }
 
@@ -472,7 +473,7 @@ namespace Maze
             Entity at = entitylist.FirstOrDefault(e => e.xpos == tx && e.ypos == ty && (e is Ithacan || e is ArmsRack || e is OliveBed || (e is Suitor s0 && s0.hit > 0)));
             if (at is ArmsRack rack) { hideArms(rack); return true; }
             if (at is OliveBed) { lookAtBed(); return true; }
-            if (at is Ithacan p) { p.wasNextTo = false; p.bumped = true; return true; }        // もう一度話しかける（updateIthacaQuest() が話す）
+            if (at is Ithacan p) { touch(p); p.wasNextTo = false; p.bumped = true; return true; }        // もう一度話しかける（updateIthacaQuest() が話す）
             if (at is Suitor s && !s.angry && !s.warned)
             {
                 s.warned = true;
@@ -701,7 +702,7 @@ namespace Maze
             }
             if (q.fighting) { updateFight(); if (q.fighting) return; }
             if (q.stool > 0) q.stool--;
-            if (q.disguised && q.stool == 0)
+            if (q.disguised && q.stool == 0 && !hero.isInvisible)
             {
                 Suitor a = entitylist.OfType<Suitor>().FirstOrDefault(s => s.leader == "Antinous" && s.hit > 0 && nextTo(s));
                 if (a != null)
@@ -715,7 +716,7 @@ namespace Maze
             }
             foreach (Ithacan p in entitylist.OfType<Ithacan>().ToList())
             {
-                bool next = nextTo(p), came = next && !p.wasNextTo;
+                bool next = noticesHero(p) && nextTo(p), came = next && !p.wasNextTo;
                 p.wasNextTo = next;
                 if (came) { talkTo(p); p.bumped = false; return; }
                 p.bumped = false;

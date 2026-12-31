@@ -52,6 +52,7 @@ namespace Maze
         }
 
         public override bool isNonHostile { get { return true; } }
+        internal override bool noticesCloak { get { return true; } }
         public override Color mapColor { get { return Color.LightSteelBlue; } }
         public override string wantedQuestItem { get { return questCompleted || hit <= 0 ? null : OarName; } }
 

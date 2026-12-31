@@ -65,6 +65,14 @@ namespace Maze
 
         // 前のターンに Hero の隣にいたか（隣に来た最初のターンだけ話し、隣にいる間は繰り返さないため）
         [OptionalField] private bool wasAdjacent;
+
+        // Hero がぶつかって、「もう一度ぶつかると攻撃する」と知らせた（Logic.heroStep()）。離れると消える
+        [NonSerialized] internal bool warned;
+
+        internal bool isAngry { get { return angry; } }
+
+        // 透明のクロークを着た Hero には、ぶつかられるまで気づかない。怒っているときは、ほかの敵と同じで見失う
+        internal override bool noticesCloak { get { return !angry && feltHero; } }
         private const int QUEST_GOLD = 30;
         private const string QUEST_ITEM_NAME = "Kerkis";
 
@@ -105,17 +113,23 @@ namespace Maze
         internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
             wasAdjacent = false;
+            warned = false;
             Meet(entitylist, target);
         }
 
         // Kerkis を受け取る・隣に来た Hero と話す。このターンは動かないなら true
         private bool Meet(List<Entity> entitylist, Entity target)
         {
+            // target は、透明の Hero に気づいていないと別の場所になる（Logic.targetFor()）。Companion が Kerkis を届けたときの
+            // 金貨が消えないよう、本物の Hero を見る
+            target = entitylist.OfType<Hero>().FirstOrDefault() ?? target;
+            bool unseen = target.isInvisible && !noticesCloak;
+
             // クエストギバーのKerkis受け取りチェック（Heroの位置によらず毎ターン実行）
             if (isQuestGiver && !questCompleted)
             {
                 // Hero が隣接してKerkis を持っているか
-                if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1)
+                if (!unseen && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1)
                 {
                     Item kerkisItem = findKerkisOn(target);
                     if (kerkisItem != null) { completeQuest(kerkisItem, target, target); return true; }
@@ -130,7 +144,7 @@ namespace Maze
                 }
             }
 
-            bool adjacent = Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
+            bool adjacent = !unseen && Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1;
             bool justArrived = adjacent && !wasAdjacent;   // Hero が隣に来た最初のターン
             wasAdjacent = adjacent;
 
@@ -218,6 +232,9 @@ namespace Maze
                     break;
             }
             base.manualmove(dir, maze, entitylist);
+            // 自分から歩いて Hero の隣に来たときも、その場で話す。
+            // 次の番まで待つと、先に Hero が離れて、隣に来たのに何も言わないままになっていた（隣どうしになった画面の約3分の1）
+            if (hit > 0) Meet(entitylist, target);
         }
 
         public override void beat(Entity attacker)
