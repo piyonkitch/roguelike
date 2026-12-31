@@ -75,7 +75,7 @@ namespace Maze
         {
             if (_identified) return;
             _identified = true;
-            Console.WriteLine("{0} は「{1}」だとわかった！", apparentName, realName);
+            Lang.WriteLine("{0} は「{1}」だとわかった！", apparentName, realName);
         }
 
         // 宝石の効果が発動したとき（効果でアイデンタファイ）
@@ -84,7 +84,7 @@ namespace Maze
             if (!_identified)
             {
                 _identified = true;
-                Console.WriteLine("→ {0} の正体は「{1}」だ！", apparentName, realName);
+                Lang.WriteLine("→ {0} の正体は「{1}」だ！", apparentName, realName);
             }
         }
 
@@ -92,7 +92,7 @@ namespace Maze
         {
             user.itemlist.Add(new Item(this));  // 宝石は同名でもスタックしない（各個体が別の宝石）
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
 
         // ─────────────────────────────────────────

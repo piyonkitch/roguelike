@@ -47,7 +47,7 @@ namespace Maze
         public override void pickup(Entity user)
         {
             user.itemlist.Add(new Item(this));
-            if (!user.suppressConsole) Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+            if (!user.suppressConsole) Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
     }
 }

@@ -70,14 +70,14 @@ namespace Maze
                 yielded = true;
                 foreach (Entity e in entitylist)
                     if (e.isPartyMember) e.polymorphed = 0;   // 豚にした者を元に戻す
-                Console.WriteLine("キルケー：「わたしの杖が効かない…！ モーリュの根を持つあなたは、ただの旅人ではないのね」");
-                Console.WriteLine("キルケー：「故郷へ帰る道を知りたいなら、冥府の奥にいる盲目の予言者テイレシアスに会いなさい。帰り道を知るのは彼だけよ」");
+                Lang.WriteLine("キルケー：「わたしの杖が効かない…！ モーリュの根を持つあなたは、ただの旅人ではないのね」");
+                Lang.WriteLine("キルケー：「故郷へ帰る道を知りたいなら、冥府の奥にいる盲目の予言者テイレシアスに会いなさい。帰り道を知るのは彼だけよ」");
                 CombatLog.AddTalk(this, bearer, "杖が効かない…！ 帰り道を知りたいなら、冥府の奥の盲目の予言者テイレシアスに会いなさい");
                 // 館を守っていた狼と獅子も、おとなしくなる（CirceBeast は自分の doMove() でも yielded を見る）
                 bool beasts = false;
                 foreach (Entity e in entitylist)
                     if (e is CirceBeast b && b.hit > 0) { b.tamed = true; beasts = true; }
-                if (beasts) Console.WriteLine("館の狼と獅子は尾を振り、おとなしくなった");
+                if (beasts) Lang.WriteLine("館の狼と獅子は尾を振り、おとなしくなった");
                 return;
             }
 
@@ -91,7 +91,7 @@ namespace Maze
                 if (rnd.Next(100) < 30)
                 {
                     e.polymorphed = rnd.Next(4) + 4; // 4〜7ターン
-                    Console.WriteLine("キルケーの杖が {0} を豚に変えてしまった！", e.name);
+                    Lang.WriteLine("キルケーの杖が {0} を豚に変えてしまった！", e.name);
                     CombatLog.Add(this, e, CombatKind.Polymorph, 0);
                 }
             }

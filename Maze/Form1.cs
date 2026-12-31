@@ -67,11 +67,36 @@ namespace Maze
 
             // 表示: 戦闘ビューの絵を壺絵（黒像式）と今までの棒人間で切り替える。
             // 選んだほうは ViewSettingsFile に書いておき、次に起動したときも同じ絵にする
-            VaseArt.Enabled = LoadVaseSetting();
-            ToolStripMenuItem viewMenu = new ToolStripMenuItem("表示");
-            ToolStripMenuItem vaseItem = new ToolStripMenuItem("壺絵（黒像式）") { CheckOnClick = true, Checked = VaseArt.Enabled };
-            vaseItem.CheckedChanged += (s, ev) => { VaseArt.Enabled = vaseItem.Checked; SaveVaseSetting(VaseArt.Enabled); battlePic.Invalidate(); };
+            VaseArt.Enabled = LoadViewSetting("vase") != "0";      // 設定がなければ壺絵
+            Lang.Set(LoadViewSetting("lang") ?? System.Globalization.CultureInfo.CurrentUICulture.Name);
+            ToolStripMenuItem viewMenu = new ToolStripMenuItem();
+            ToolStripMenuItem vaseItem = new ToolStripMenuItem() { CheckOnClick = true, Checked = VaseArt.Enabled };
+            vaseItem.CheckedChanged += (s, ev) => { VaseArt.Enabled = vaseItem.Checked; SaveViewSettings(); battlePic.Invalidate(); };
             viewMenu.DropDownItems.Add(vaseItem);
+            // 言語: 選ぶとすぐに変わる。もう出ているメッセージは、前の言語のまま残る
+            ToolStripMenuItem languageMenu = new ToolStripMenuItem("言語 / Language");
+            Action applyLanguage = () =>
+            {
+                this.Text = Lang.T("黒絵の迷宮");
+                viewMenu.Text = Lang.T("表示");
+                vaseItem.Text = Lang.T("壺絵（黒像式）");
+                foreach (ToolStripMenuItem item in languageMenu.DropDownItems) item.Checked = item.Tag == Lang.current;
+            };
+            foreach (Lang.Language language in Lang.All)
+            {
+                Lang.Language l = language;
+                languageMenu.DropDownItems.Add(new ToolStripMenuItem(l.title, null, (s, ev) =>
+                {
+                    Lang.current = l;
+                    SaveViewSettings();
+                    applyLanguage();
+                    listBoxItemlist.Hide();
+                    show();
+                    battlePic.Invalidate();
+                }) { Tag = l });
+            }
+            viewMenu.DropDownItems.Add(languageMenu);
+            applyLanguage();
             menuStrip1.Items.Add(viewMenu);
 
 #if DEBUG
@@ -80,7 +105,7 @@ namespace Maze
             foreach (int f in new[] { 5, 6, 7, 8, 9, 10 })
             {
                 int targetFloor = f;
-                debugMenu.DropDownItems.Add(targetFloor + "F へワープ", null, (s, ev) =>
+                debugMenu.DropDownItems.Add(Lang.F("{0}F へワープ", targetFloor), null, (s, ev) =>
                 {
                     logic.ctrlDebugWarp(targetFloor);
                     afterAction();
@@ -159,25 +184,25 @@ namespace Maze
             show();
         }
 
-        // 表示の設定（壺絵か棒人間か）。セーブ（roguelike.bin）と同じフォルダーに "vase=1" か "vase=0" の1行で書く
+        // 表示の設定。セーブ（roguelike.bin）と同じフォルダーに、1行に1つ、"vase=1"（壺絵。0 は棒人間）と "lang=ja"（言語）の形で書く
         const string ViewSettingsFile = "roguelike_view.txt";
 
-        static bool LoadVaseSetting()
+        static string LoadViewSetting(string key)
         {
             try
             {
                 if (File.Exists(ViewSettingsFile))
                     foreach (string line in File.ReadAllLines(ViewSettingsFile))
-                        if (line.Trim().StartsWith("vase=")) return line.Trim() != "vase=0";
+                        if (line.Trim().StartsWith(key + "=")) return line.Trim().Substring(key.Length + 1);
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            return true;    // 設定がなければ壺絵
+            return null;
         }
 
-        static void SaveVaseSetting(bool vase)
+        static void SaveViewSettings()
         {
-            try { File.WriteAllText(ViewSettingsFile, vase ? "vase=1" : "vase=0"); }
+            try { File.WriteAllLines(ViewSettingsFile, new[] { "vase=" + (VaseArt.Enabled ? "1" : "0"), "lang=" + Lang.current.code }); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -273,7 +298,7 @@ namespace Maze
             //
             labelStatus.Text =  "HP =     " + logic.hero.hit + "/" + logic.hero.hitmax + "\n";
             labelStatus.Text += "Str=     " + logic.hero.getStrength() + " Tough=" + logic.hero.getToughness() + "\n";
-            labelStatus.Text += "Exp=     " + logic.hero.experience + (logic.hero.weapon is Bow bow ? "  矢=" + bow.arrows : "") + "\n";
+            labelStatus.Text += "Exp=     " + logic.hero.experience + (logic.hero.weapon is Bow bow ? Lang.F("  矢={0}", bow.arrows) : "") + "\n";
             // 番犬・テーレマコスたちがいると行が増えるので、金貨と階を1行にまとめる（メッセージ欄に重ならないように、8行まで）
             List<string> helpers = logic.helperLines();
             labelStatus.Text += "$  =     " + logic.hero.gold + (helpers.Count > 0 ? "  " : "\n");
@@ -284,22 +309,22 @@ namespace Maze
                 if (c == null || c.isHelper) continue;
                 if (c.isInactive)
                 {
-                    labelStatus.Text += "COM" + (i + 1) + " (別フロア)\n";
+                    labelStatus.Text += "COM" + (i + 1) + Lang.T(" (別フロア)") + "\n";
                     continue;
                 }
                 labelStatus.Text += "COM" + (i + 1) + " HP= " + c.hit + "/" + c.hitmax
-                                  + " MP= " + c.mp + "/" + c.mpmax + (c.onRaft ? " (筏)" : "") + "\n";
+                                  + " MP= " + c.mp + "/" + c.mpmax + (c.onRaft ? Lang.T(" (筏)") : "") + "\n";
             }
 
             // 宝石クエスト状況（1行でコンパクト表示）
             foreach (string line in helpers) labelStatus.Text += line + "\n";     // 番犬・テーレマコスたち
             GemQuest q = logic.gemQuest;
-            if (logic.floor != Logic.IthacaFloor) labelStatus.Text += "宝石(春夏秋冬)："
+            if (logic.floor != Logic.IthacaFloor) labelStatus.Text += Lang.T("宝石(春夏秋冬)：")
                               + (q.roseQuartzEmbedded  ? "★" : "☆")
                               + (q.sapphireEmbedded    ? "★" : "☆")
                               + (q.amberEmbedded       ? "★" : "☆")
                               + (q.aquamarineEmbedded  ? "★" : "☆")
-                              + (q.IsCompleted ? " 完了！" : "") + "\n";
+                              + (q.IsCompleted ? Lang.T(" 完了！") : "") + "\n";
 
             // REVISIT 2015/09/06 Logic logic 中でゲームオーバー判定したほうが良いのだけど…
             if (logic.hero.hit <= 0)
@@ -521,12 +546,12 @@ namespace Maze
                 foreach (Item i in logic.hero.itemlist)
                 {
                     string text;
-                    text = i.name +  "(" + i.num + "個)";
+                    text = Lang.T(i.name) + Lang.F("({0}個)", i.num);
                     if (i.entity == logic.hero.weapon) {
-                        text += "(武器)";
+                        text += Lang.T("(武器)");
                     }
                     if (i.entity == logic.hero.armor) {
-                        text += "(鎧)";
+                        text += Lang.T("(鎧)");
                     }
                     listBoxItemlist.Items.Add(text);
                 }
@@ -575,7 +600,7 @@ namespace Maze
         {
             using (Form dlg = new Form())
             {
-                dlg.Text = title;
+                dlg.Text = Lang.T(title);
                 dlg.Font = UiFont;
                 dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dlg.MaximizeBox = dlg.MinimizeBox = false;
@@ -590,12 +615,12 @@ namespace Maze
                 Font keyFont = other != null ? UiFont : new Font("Consolas", 10, FontStyle.Bold);   // キーは地図と同じ Consolas（記号が崩れない）
                 for (int i = 0; i < rows.GetLength(0); i++)
                 {
-                    table.Controls.Add(new Label { Text = rows[i, 0], AutoSize = true, Font = rows[i, 1] == "" ? UiFont : keyFont, Margin = new Padding(3, 4, 12, 4) }, 0, i);
-                    table.Controls.Add(new Label { Text = rows[i, 1], AutoSize = true, Margin = new Padding(3, 4, 3, 4) }, 1, i);
+                    table.Controls.Add(new Label { Text = Lang.T(rows[i, 0]), AutoSize = true, Font = rows[i, 1] == "" ? UiFont : keyFont, Margin = new Padding(3, 4, 12, 4) }, 0, i);
+                    table.Controls.Add(new Label { Text = Lang.T(rows[i, 1]), AutoSize = true, Margin = new Padding(3, 4, 3, 4) }, 1, i);
                 }
-                Button ok = new Button { Text = okText, DialogResult = DialogResult.OK, Font = UiFont, Size = new Size(other != null ? 150 : 80, 28), Anchor = AnchorStyles.Right, Margin = new Padding(3, 8, 3, 8) };
+                Button ok = new Button { Text = Lang.T(okText), DialogResult = DialogResult.OK, Font = UiFont, AutoSize = true, MinimumSize = new Size(other != null ? 150 : 80, 28), Anchor = AnchorStyles.Right, Margin = new Padding(3, 8, 3, 8) };
                 table.Controls.Add(ok, 1, rows.GetLength(0));
-                if (other != null) table.Controls.Add(new Button { Text = other, DialogResult = DialogResult.Retry, Font = UiFont, Size = new Size(130, 28), Margin = new Padding(3, 8, 12, 8) }, 0, rows.GetLength(0));
+                if (other != null) table.Controls.Add(new Button { Text = Lang.T(other), DialogResult = DialogResult.Retry, Font = UiFont, AutoSize = true, MinimumSize = new Size(130, 28), Margin = new Padding(3, 8, 12, 8) }, 0, rows.GetLength(0));
                 dlg.Controls.Add(table);
                 dlg.AcceptButton = ok;
                 return dlg.ShowDialog(this) == DialogResult.Retry;

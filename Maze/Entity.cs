@@ -239,6 +239,7 @@ namespace Maze
                     if (e.graph == ' ' || itemlist.Any(it => ReferenceEquals(it.entity, e))) continue;
                     if (this.isCompanion && e is Weapon left && left.putDown) continue;   // 仲間が置いたつるはしは、Companion は拾わない
                     if (e is RaftPart && !this.isPartyMember) continue;                   // 筏の材料を敵が持っていくと、島から出られなくなる
+                    if (this.leavesLargeGems && e is Gem big && big.isLarge) continue;    // 大きな原石を取り戻せなくなると、4階から先へ進めない
                     if ((e is Lyre || e is Bow) && !(this is Hero)) continue;             // 竪琴と弓を使うのは Hero だけ
                     if (this.isCompanion && e.graphOrig != '%' && e.graph == '%' && hit >= hitmax) continue;   // HP が満タンの Companion は、死体を食べずに残す
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
@@ -264,7 +265,7 @@ namespace Maze
             // 攻撃をすり抜ける相手（Shade等）には、ダメージ処理を行わず通行不可のまま終える
             if (e.avoidsAttack(this))
             {
-                Console.WriteLine("{0} の攻撃は {1} をすり抜けた", this.name, e.name);
+                Lang.WriteLine("{0} の攻撃は {1} をすり抜けた", this.name, e.name);
                 CombatLog.Add(this, e, CombatKind.Pass, 0);
                 return;
             }
@@ -291,40 +292,40 @@ namespace Maze
                 CombatLog.Add(this, e, arrow ? CombatKind.Arrow : isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
                 if (isCrit)
                 {
-                    if (this.innateCrit > 0) Console.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
-                    else Console.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
+                    if (this.innateCrit > 0) Lang.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
+                    else Lang.WriteLine("クリティカルヒット！ {0} は {1} に {2} のダメージ", this.name, e.name, diff);
                     revealGemEffect(this, Gem.GemAbility.CritBoost);
                 }
                 else
                 {
-                    Console.WriteLine("{0} は {1} にヒット", this.name, e.name);
+                    Lang.WriteLine("{0} は {1} にヒット", this.name, e.name);
                 }
                 // アンバー時間停止（30%の確率）。倒した相手には発動しない
                 int freezeTime = this.getGemFreezeTime();
                 if (freezeTime > 0 && e.hit > 0 && rnd.Next(100) < 30)
                 {
                     if (freezeTime > e.frozen) { e.frozen = freezeTime; e.frozenBy = null; }   // 時間停止で上書きしたら凍傷は止まる
-                    Console.WriteLine("{0} は時間が止まった！（{1}ターン）", e.name, freezeTime);
+                    Lang.WriteLine("{0} は時間が止まった！（{1}ターン）", e.name, freezeTime);
                     revealGemEffect(this, Gem.GemAbility.TimeStop);
                 }
             }
             else if (barrier > 0 && naturalDiff > 0)
             {
-                if (e.innateBarrier > 0) Console.WriteLine("{0} のたてがみが {1} の攻撃を阻んだ", e.name, this.name);
-                else Console.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
+                if (e.innateBarrier > 0) Lang.WriteLine("{0} のたてがみが {1} の攻撃を阻んだ", e.name, this.name);
+                else Lang.WriteLine("{0} は {1} を攻撃したが、結界に阻まれた", this.name, e.name);
                 CombatLog.Add(this, e, CombatKind.Barrier, 0);
                 revealGemEffect(e, Gem.GemAbility.Barrier);
             }
             else
             {
-                Console.WriteLine("{0} は {1} を攻撃したが、はじき返された", this.name, e.name);
+                Lang.WriteLine("{0} は {1} を攻撃したが、はじき返された", this.name, e.name);
                 CombatLog.Add(this, e, arrow ? CombatKind.Arrow : CombatKind.Miss, 0);
             }
 
             if (e.hit <= 0)
             {
                 e.becomeCorpse();           // 死体に変え、持ち物を落とす準備をする
-                Console.WriteLine("{0} は {1} を倒した", this.name, e.name);
+                Lang.WriteLine("{0} は {1} を倒した", this.name, e.name);
 
                 if (gainsLevels) experience++;
                 if (experience >= 5)
@@ -566,8 +567,8 @@ namespace Maze
                 if (e is Weapon w && w.engraveName != null) continue;   // クエストアイテムは装備しない
                 if (e == weapon || e == armor) continue;
                 if (GearPower(e) <= EquippedPower(e)) continue;
-                if (e is Weapon) { e.wield(this); if (!suppressConsole) Console.WriteLine("{0} は {1} を構えた", name, e.name); }
-                else if (e is Armor) { e.wear(this); if (!suppressConsole) Console.WriteLine("{0} は {1} を着た", name, e.name); }
+                if (e is Weapon) { e.wield(this); if (!suppressConsole) Lang.WriteLine("{0} は {1} を構えた", name, e.name); }
+                else if (e is Armor) { e.wear(this); if (!suppressConsole) Lang.WriteLine("{0} は {1} を着た", name, e.name); }
             }
         }
 
@@ -583,7 +584,7 @@ namespace Maze
                 itemlist.Remove(spare);
                 ally.itemlist.Add(spare);
                 bool visible = maze.isVisible(xpos, ypos);
-                if (visible) Console.WriteLine("{0} は {1} を {2} に渡した", name, spare.name, ally.name);
+                if (visible) Lang.WriteLine("{0} は {1} を {2} に渡した", name, spare.name, ally.name);
                 ally.suppressConsole = !visible;
                 ally.equipBest();
                 ally.suppressConsole = false;
@@ -619,6 +620,38 @@ namespace Maze
             dropped.ypos = ypos;
             dropped.graph = dropped.graphOrig;
             entitylist.Add(dropped);
+        }
+
+        // 大きな原石（4階の祭壇にはめる物）を拾わない者。持って行かれると取り戻せない者（パーティーが攻撃できない Dwarf、
+        // 途中で去る捕らわれた Satyr）は true にする
+        protected virtual bool leavesLargeGems { get { return false; } }
+
+        // 前の版のセーブで、大きな原石を持っていたら足元に置く（leavesLargeGems の者が、自分の番に呼ぶ）
+        protected void putDownLargeGems(MazeAlgo maze, List<Entity> entitylist)
+        {
+            for (int i = itemlist.Count - 1; i >= 0; i--)
+            {
+                if (!(itemlist[i].entity is Gem g) || !g.isLarge) continue;
+                leaveItem(i, entitylist, maze.isVisible(xpos, ypos));
+            }
+        }
+
+        // 持ち物と金貨をすべて足元に置く
+        internal void leaveBelongings(MazeAlgo maze, int floor, List<Entity> entitylist)
+        {
+            weapon = null;
+            armor = null;
+            for (int i = itemlist.Count - 1; i >= 0; i--) leaveItem(i, entitylist, true);
+            if (gold > 0) entitylist.Add(new Gold(maze, floor, gold, xpos, ypos));
+            gold = 0;
+        }
+
+        void leaveItem(int index, List<Entity> entitylist, bool tell)
+        {
+            Item item = itemlist[index];
+            for (int k = 0; k < item.num; k++) dropToFloor(item.entity, entitylist);
+            itemlist.RemoveAt(index);
+            if (tell) Lang.WriteLine("{0} は {1} を置いていった", name, item.name);
         }
 
         // 魅了状態: 魅了元（charmSource）へ強制的に1マス近づく
@@ -709,11 +742,11 @@ namespace Maze
             if (weapon != null)
             {
                 weapon = null;
-                Console.WriteLine("{0} は武器を外した", name);
+                Lang.WriteLine("{0} は武器を外した", name);
             }
             else
             {
-                Console.WriteLine("{0} は外す武器がない", name);
+                Lang.WriteLine("{0} は外す武器がない", name);
             }
         }
 
@@ -747,11 +780,11 @@ namespace Maze
             if (armor != null)
             {
                 armor = null;
-                Console.WriteLine("{0} は鎧を脱いだ", name);
+                Lang.WriteLine("{0} は鎧を脱いだ", name);
             }
             else
             {
-                Console.WriteLine("{0} は脱ぐものがない", name);
+                Lang.WriteLine("{0} は脱ぐものがない", name);
             }
         }
 
@@ -773,7 +806,7 @@ namespace Maze
             {
                 if (user.hit < user.hitmax) user.hit++;    // 食べて hit を増やす
                 if (!user.suppressConsole)
-                    Console.WriteLine("{0} は {1} を食べた", user.name, name);
+                    Lang.WriteLine("{0} は {1} を食べた", user.name, name);
             }
         }
 
@@ -801,11 +834,11 @@ namespace Maze
             if (!(frozenBy is Ice) || hit <= 0) return;
             if (rnd.Next(100) >= 15) return;
             hit--;
-            Console.WriteLine("{0} は凍傷を負った！（HP-1）", name);
+            Lang.WriteLine("{0} は凍傷を負った！（HP-1）", name);
             if (frozenBy.hit > 0) CombatLog.Add(frozenBy, this, CombatKind.Frostbite, 1);
             if (hit <= 0)
             {
-                Console.WriteLine("{0} は凍えて倒れた", name);
+                Lang.WriteLine("{0} は凍えて倒れた", name);
                 becomeCorpse();
             }
         }

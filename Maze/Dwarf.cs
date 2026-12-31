@@ -99,8 +99,13 @@ namespace Maze
 
         public override bool canEquip { get { return true; } }       // 人型なので、拾った武器・鎧を装備できる
 
+        // パーティーは Dwarf を攻撃できないので、大きな原石を拾われると取り戻せない
+        protected override bool leavesLargeGems { get { return true; } }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            putDownLargeGems(maze, entitylist);
+
             // 2ターンに1回だけ行動
             skipTurn = !skipTurn;
             if (skipTurn) return;
@@ -139,7 +144,7 @@ namespace Maze
                 bool near = partyNearby(entitylist, 5);
                 if (near)
                 {
-                    Console.WriteLine("がんがんがん");
+                    Lang.WriteLine("がんがんがん");
                     CombatLog.AddDig(this, DigStage.Knock);
                 }
 
@@ -152,13 +157,13 @@ namespace Maze
                     // 壁を崩す
                     maze.breakWall(nx, ny);
                     digCounts.Remove(key);
-                    Console.WriteLine("Dwarf は壁を砕いた！");
+                    Lang.WriteLine("Dwarf は壁を砕いた！");
                     if (near) CombatLog.AddDig(this, DigStage.Break);
 
                     if (rnd.Next(100) < 20)
                     {
                         entitylist.Add(new Gold(maze, 0, rnd.Next(5) + 3, nx, ny));
-                        Console.WriteLine("壁から金貨が現れた！");
+                        Lang.WriteLine("壁から金貨が現れた！");
                         if (near) CombatLog.AddDig(this, DigStage.Gold);
                     }
                 }

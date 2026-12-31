@@ -101,7 +101,7 @@ namespace Maze
             hero.gold += QUEST_GOLD;
             questCompleted = true;
             wasAdjacent = false;   // お礼の次のターンに、続けて宝石のありかを話す
-            Console.WriteLine("{0}：「{1}を持ってきてくれたのか！ありがとう！約束の金貨{2}枚だ」", name, QUEST_ITEM_NAME, QUEST_GOLD);
+            Lang.WriteLine("{0}：「{1}を持ってきてくれたのか！ありがとう！約束の金貨{2}枚だ」", name, QUEST_ITEM_NAME, QUEST_GOLD);
             CombatLog.AddGive(carrier, this, kerkisItem.entity, QUEST_GOLD);
         }
 
@@ -155,7 +155,7 @@ namespace Maze
             // Silenos: Kerkis を受け取ったあとは、宝石のありかを教える
             if (isQuestGiver && questCompleted)
             {
-                Console.WriteLine("{0}：「{1}」", name, SilenosGemTalk);
+                Lang.WriteLine("{0}：「{1}」", name, SilenosGemTalk);
                 CombatLog.AddTalk(this, target, SilenosGemTalk);
                 return true;
             }
@@ -166,20 +166,20 @@ namespace Maze
                 if (!questRequested)
                 {
                     questRequested = true;
-                    Console.WriteLine("{0}：「こんにちは！私は{0}です。「{1}」というダガーを探しているんだ。見つけたら持ってきてくれないか？金貨{2}枚でどうだ？」", name, QUEST_ITEM_NAME, QUEST_GOLD);
-                    CombatLog.AddTalk(this, target, string.Format("私は{0}。「{1}」というダガーを探しているんだ。持ってきてくれたら金貨{2}枚！", name, QUEST_ITEM_NAME, QUEST_GOLD));
+                    Lang.WriteLine("{0}：「こんにちは！私は{0}です。「{1}」というダガーを探しているんだ。見つけたら持ってきてくれないか？金貨{2}枚でどうだ？」", name, QUEST_ITEM_NAME, QUEST_GOLD);
+                    CombatLog.AddTalk(this, target, Lang.F("私は{0}。「{1}」というダガーを探しているんだ。持ってきてくれたら金貨{2}枚！", name, QUEST_ITEM_NAME, QUEST_GOLD));
                 }
                 else
                 {
-                    Console.WriteLine("{0}：「まだ「{1}」を見つけていないのかい？」", name, QUEST_ITEM_NAME);
-                    CombatLog.AddTalk(this, target, string.Format("まだ「{0}」を見つけていないのかい？", QUEST_ITEM_NAME));
+                    Lang.WriteLine("{0}：「まだ「{1}」を見つけていないのかい？」", name, QUEST_ITEM_NAME);
+                    CombatLog.AddTalk(this, target, Lang.F("まだ「{0}」を見つけていないのかい？", QUEST_ITEM_NAME));
                 }
                 return true;
             }
 
             // 名乗ってから、宝石クエストの昔話を1つ語る
-            string lore = string.Format("私は{0}。{1}", name, Lore[loreIndex % Lore.Length]);
-            Console.WriteLine("{0}：「{1}」", name, lore);
+            string lore = Lang.F("私は{0}。{1}", name, Lore[loreIndex % Lore.Length]);
+            Lang.WriteLine("{0}：「{1}」", name, lore);
             CombatLog.AddTalk(this, target, lore);
             return true;
         }

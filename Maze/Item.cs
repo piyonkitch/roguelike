@@ -66,16 +66,16 @@ namespace Maze
             Debug.Assert(num > 0);
             if (user.weapon == this.entity)
             {
-                Console.WriteLine("使用中の武器なので捨てられない");
+                Lang.WriteLine("使用中の武器なので捨てられない");
                 return false;
             }
             if (user.armor == this.entity)
             {
-                Console.WriteLine("着用中の鎧なので捨てられない");
+                Lang.WriteLine("着用中の鎧なので捨てられない");
                 return false;
             }
             num--;
-            Console.WriteLine("{0} は {1} を捨てた", user.name, name);
+            Lang.WriteLine("{0} は {1} を捨てた", user.name, name);
             return true;
         }
 
@@ -84,10 +84,10 @@ namespace Maze
             Debug.Assert(num > 0);
             if (!entity.isUsable())
             {
-                Console.WriteLine("これは、使うものではないな");
+                Lang.WriteLine("これは、使うものではないな");
                 return;
             }
-            Console.WriteLine("{0} は {1} を使った", user.name, name);
+            Lang.WriteLine("{0} は {1} を使った", user.name, name);
             CombatLog.AddUse(user, entity);     // 効果の種類は各効果の関数が SetUseEffect で書き込む
             entity.use(user);
             if (!entity.isReusable) num--;
@@ -98,11 +98,11 @@ namespace Maze
             Debug.Assert(num > 0);
             if (!entity.isWieldable())
             {
-                Console.WriteLine("これは、武器ではないな");
+                Lang.WriteLine("これは、武器ではないな");
                 return;
             }
             entity.wield(user);
-            Console.WriteLine("{0} を構えた", name);
+            Lang.WriteLine("{0} を構えた", name);
         }
 
         public virtual void wear(Entity user)
@@ -110,11 +110,11 @@ namespace Maze
             Debug.Assert(num > 0);
             if (!entity.isWearable())
             {
-                Console.WriteLine("これは、鎧ではないな");
+                Lang.WriteLine("これは、鎧ではないな");
                 return;
             }
             entity.wear(user);
-            Console.WriteLine("{0} を着用した", name);
+            Lang.WriteLine("{0} を着用した", name);
         }
     }
 }

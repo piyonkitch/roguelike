@@ -113,6 +113,7 @@ namespace Maze
         static void Push(CombatEvent ev)
         {
             if (events.Count >= 64) events.RemoveAt(0);
+            ev.text = Lang.T(ev.text);
             events.Add(ev);
         }
 

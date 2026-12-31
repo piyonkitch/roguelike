@@ -54,8 +54,8 @@ namespace Maze
             user.itemlist.Add(new Item(this));
             if (!user.suppressConsole)
             {
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
-                Console.WriteLine("（不思議な香りがする…これは食べない方がよさそうだ）");
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("（不思議な香りがする…これは食べない方がよさそうだ）");
             }
         }
     }

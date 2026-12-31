@@ -65,7 +65,7 @@ namespace Maze
 
         void Say(string line, Entity listener)
         {
-            Console.WriteLine("{0}：「{1}」", name, line);
+            Lang.WriteLine("{0}：「{1}」", name, line);
             CombatLog.AddTalk(this, listener, line);
         }
 
@@ -76,12 +76,12 @@ namespace Maze
             hero.gold += RewardGold;
             questCompleted = true;
             wasAdjacent = true;
-            Console.WriteLine("{0}：「わたしの櫂だ…ありがとう。これを墓のしるしにして、やっと安らかに眠れる」（金貨{1}枚）", name, RewardGold);
+            Lang.WriteLine("{0}：「わたしの櫂だ…ありがとう。これを墓のしるしにして、やっと安らかに眠れる」（金貨{1}枚）", name, RewardGold);
             CombatLog.AddGive(carrier, this, oar.entity, RewardGold);
             // 弔われたエルペーノールの声で、ほかの冥府の霊たちは静まって消える
             List<Entity> shades = entitylist.Where(e => e is Shade && !(e is Elpenor) && e.hit > 0).ToList();
             foreach (Entity s in shades) entitylist.Remove(s);
-            if (shades.Count > 0) Console.WriteLine("冥府の霊たちは静まり、消えていった…");
+            if (shades.Count > 0) Lang.WriteLine("冥府の霊たちは静まり、消えていった…");
         }
 
         internal override void greetArrival(MazeAlgo maze, List<Entity> entitylist, Entity target)

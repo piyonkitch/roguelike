@@ -71,7 +71,7 @@ namespace Maze
             if (--murmurWait > 0) return;
             if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) > 4) return;
             string line = Lines[nextLine++ % Lines.Length];
-            Console.WriteLine("{0}：「{1}」", "冥府の霊", line);
+            Lang.WriteLine("{0}：「{1}」", "冥府の霊", line);
             CombatLog.AddTalk(this, target, line);
             murmurWait = 8 + rnd.Next(6);   // 8〜13ターンおき
         }
@@ -91,12 +91,12 @@ namespace Maze
                 if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) != 1) continue;
                 if (rnd.Next(100) >= ColdTouchChance) return true;   // 触れそこねても、そのターンはそこにとどまる
                 e.hit -= 1;
-                Console.WriteLine("冥府の霊の冷たい手が {0} に触れた！", e.name);
+                Lang.WriteLine("冥府の霊の冷たい手が {0} に触れた！", e.name);
                 CombatLog.Add(this, e, CombatKind.Hit, 1);
                 if (e.hit <= 0)
                 {
                     e.becomeCorpse();
-                    Console.WriteLine("{0} は {1} を倒した", name, e.name);
+                    Lang.WriteLine("{0} は {1} を倒した", name, e.name);
                 }
                 return true;
             }

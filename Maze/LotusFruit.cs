@@ -26,8 +26,8 @@ namespace Maze
             if (user is Companion c)
             {
                 c.lotusDazed = LotusTurns;
-                Console.WriteLine("{0} は {1} を食べた。甘い…もう、帰らなくてもいい気がする…", user.name, name);
-                Console.WriteLine("（{0} は座り込んでしまった。隣へ行けば連れ戻せる）", user.name);
+                Lang.WriteLine("{0} は {1} を食べた。甘い…もう、帰らなくてもいい気がする…", user.name, name);
+                Lang.WriteLine("（{0} は座り込んでしまった。隣へ行けば連れ戻せる）", user.name);
                 return;
             }
             if (user.isPartyMember)
@@ -35,12 +35,12 @@ namespace Maze
                 user.itemlist.Add(new Item(this));
                 if (!user.suppressConsole)
                 {
-                    Console.WriteLine("{0} は {1} を拾った", user.name, name);
-                    Console.WriteLine("（甘い香りがする…食べると、帰りたくなくなりそうだ）");
+                    Lang.WriteLine("{0} は {1} を拾った", user.name, name);
+                    Lang.WriteLine("（甘い香りがする…食べると、帰りたくなくなりそうだ）");
                 }
                 return;
             }
-            if (!user.suppressConsole) Console.WriteLine("{0} は {1} を食べた", user.name, name);
+            if (!user.suppressConsole) Lang.WriteLine("{0} は {1} を食べた", user.name, name);
         }
 
         public override bool isUsable() { return true; }
@@ -51,7 +51,7 @@ namespace Maze
             CombatLog.SetUseEffect(user, UseEffect.Lotus, true);
             user.hit = user.hitmax;
             user.amnesia = true;
-            Console.WriteLine("甘い…体の痛みが消えていく。…ここは、どこだったろう？");
+            Lang.WriteLine("甘い…体の痛みが消えていく。…ここは、どこだったろう？");
         }
     }
 }

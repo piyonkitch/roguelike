@@ -65,7 +65,7 @@ namespace Maze
         {
             user.gold += hit;
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, name);
         }
     }
 }

@@ -119,7 +119,7 @@ namespace Maze
 
         void Say(string line, Entity target)
         {
-            Console.WriteLine("{0}：「{1}」", name, line);
+            Lang.WriteLine("{0}：「{1}」", name, line);
             CombatLog.AddTalk(this, target, line);
         }
 

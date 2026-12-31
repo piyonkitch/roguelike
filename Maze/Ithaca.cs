@@ -400,14 +400,14 @@ namespace Maze
                 if (e is Companion c) c.mp = c.mpmax;
             }
             bool wrath = polyphemusQuest.poseidonWrath;
-            Console.WriteLine("船が港を出た。Hero は甲板に横になると、深く眠った…（HP と MP が満タンになった）");
+            Lang.WriteLine("船が港を出た。Hero は甲板に横になると、深く眠った…（HP と MP が満タンになった）");
             CombatLog.AddVoyage(hero, wrath);
             leaveDazedCompanions();
             saveCurrentFloor(hero.xpos, hero.ypos);
             floor = IthacaFloor;
             generateNewFloor();
-            if (wrath) Console.WriteLine("沖へ帰っていく船が、見る間に石に変わった。海神ポセイドンの怒りだ…");
-            Console.WriteLine("目を覚ますと、浜にいた。");
+            if (wrath) Lang.WriteLine("沖へ帰っていく船が、見る間に石に変わった。海神ポセイドンの怒りだ…");
+            Lang.WriteLine("目を覚ますと、浜にいた。");
             arriveOnFloor();
         }
 
@@ -477,13 +477,13 @@ namespace Maze
             if (at is Suitor s && !s.angry && !s.warned)
             {
                 s.warned = true;
-                Console.WriteLine("{0}：「じゃまだ、物乞いめ」（もう一度ぶつかると攻撃する。変装は解け、戦いになる）", s.name);
+                Lang.WriteLine("{0}：「じゃまだ、物乞いめ」（もう一度ぶつかると攻撃する。変装は解け、戦いになる）", s.name);
                 CombatLog.AddTalk(s, hero, "じゃまだ、物乞いめ");
                 return true;
             }
             if (tx >= 0 && ty >= 0 && tx < Constant.NGRID && ty < Constant.NGRID && maze.isWall(tx, ty) && hero.weapon is Weapon w && w.isPickaxe)
             {
-                Console.WriteLine("自分の屋敷を壊すわけにはいかない");
+                Lang.WriteLine("自分の屋敷を壊すわけにはいかない");
                 return true;
             }
             return false;
@@ -520,7 +520,7 @@ namespace Maze
         {
             bow.sharpness = 1;
             Weapon best = hero.itemlist.Select(i => i.entity).OfType<Weapon>().Where(w => w != bow && w.engraveName == null).OrderByDescending(w => w.sharpness).FirstOrDefault();
-            Console.WriteLine(best != null ? "矢がなくなった。{0} に持ち替えた" : "矢がなくなった", best != null ? best.name : "");
+            Lang.WriteLine(best != null ? "矢がなくなった。{0} に持ち替えた" : "矢がなくなった", best != null ? best.name : "");
             if (best != null) best.wield(hero);
         }
 
@@ -529,7 +529,7 @@ namespace Maze
             IthacaQuest q = ithacaQuest;
             if (q.fighting || q.won)
             {
-                Console.WriteLine("槍と鎧が掛けてある");
+                Lang.WriteLine("槍と鎧が掛けてある");
                 return;
             }
             Suitor eye = entitylist.OfType<Suitor>().FirstOrDefault(s => s.hit > 0 && Math.Abs(s.xpos - hero.xpos) + Math.Abs(s.ypos - hero.ypos) <= 2);
@@ -537,24 +537,24 @@ namespace Maze
             {
                 q.suspicion++;
                 string line = q.suspicion >= IthacaQuest.MaxSuspicion ? "こいつ、ただの物乞いではないぞ！" : "おい、壁の武具に何の用だ？";
-                Console.WriteLine("{0}：「{1}」", eye.name, line);
+                Lang.WriteLine("{0}：「{1}」", eye.name, line);
                 CombatLog.AddTalk(eye, hero, line);
                 if (q.suspicion >= IthacaQuest.MaxSuspicion) startFight(false);
-                else Console.WriteLine("（2マス以内の求婚者に見られた。怪しまれた回数 {0}/{1}）", q.suspicion, IthacaQuest.MaxSuspicion);
+                else Lang.WriteLine("（2マス以内の求婚者に見られた。怪しまれた回数 {0}/{1}）", q.suspicion, IthacaQuest.MaxSuspicion);
                 return;
             }
             entitylist.Remove(rack);
             q.hidden++;
-            Console.WriteLine("誰も見ていないすきに、壁の槍と鎧をはずしてかくした（{0}/{1}）", q.hidden, ithacaCells('r').Count);
+            Lang.WriteLine("誰も見ていないすきに、壁の槍と鎧をはずしてかくした（{0}/{1}）", q.hidden, ithacaCells('r').Count);
             CombatLog.AddSound(Sfx.PickArmor);
         }
 
         private void lookAtBed()
         {
             IthacaQuest q = ithacaQuest;
-            Console.WriteLine("寝台の柱は、地面に根を張った生きたオリーブの木だ。自分が作ったこの寝台は、誰にも動かせない。");
+            Lang.WriteLine("寝台の柱は、地面に根を張った生きたオリーブの木だ。自分が作ったこの寝台は、誰にも動かせない。");
             if (!q.bedAsked) return;
-            if (!q.bedSeen && !q.completed) Console.WriteLine("（ペーネロペーに伝えよう）");
+            if (!q.bedSeen && !q.completed) Lang.WriteLine("（ペーネロペーに伝えよう）");
             q.bedSeen = true;
         }
 
@@ -565,16 +565,16 @@ namespace Maze
             IthacaQuest q = ithacaQuest;
             q.contest = true;
             const string s = "夫の弓に弦を張り、12本の斧の穴を射通した方の妻になりましょう";
-            Console.WriteLine("{0}：「{1}」", queen.name, s);
+            Lang.WriteLine("{0}：「{1}」", queen.name, s);
             CombatLog.AddTalk(queen, hero, s);
-            Console.WriteLine("求婚者たちが次々に試したが、誰も弦を張れない。Eurymachus：「くっ…なんという固い弓だ」");
-            Console.WriteLine("物乞い姿の Hero が弓を手に取ると、やすやすと弦を張った。弦は、つばめの声のように鳴いた。");
+            Lang.WriteLine("求婚者たちが次々に試したが、誰も弦を張れない。Eurymachus：「くっ…なんという固い弓だ」");
+            Lang.WriteLine("物乞い姿の Hero が弓を手に取ると、やすやすと弦を張った。弦は、つばめの声のように鳴いた。");
             Bow bow = new Bow(maze) { graph = ' ' };
             hero.itemlist.Add(new Item(bow));
             bow.wield(hero);
             CombatLog.AddGive(queen, hero, bow, 0, true);
             CombatLog.AddSound(Sfx.BowSing);
-            Console.WriteLine("（弓を構えた。大広間の西の入口に立って → を押すと、斧の穴を射通す）");
+            Lang.WriteLine("（弓を構えた。大広間の西の入口に立って → を押すと、斧の穴を射通す）");
             // 求婚者たちは、斧の列から離れて見物する
             foreach (Suitor x in entitylist.OfType<Suitor>().Where(x => x.hit > 0 && x.leader == null && x.ypos == AxeRowY).ToList()) leaveAxeRow(x);
         }
@@ -593,9 +593,9 @@ namespace Maze
             foreach (Entity e in entitylist.Where(e => e != hero && e.ypos == AxeRowY && InHall(e.xpos, e.ypos) && e.hit > 0 && (e.isPartyMember || (e is Suitor s && s.leader == null))).ToList())
                 leaveAxeRow(e);
             ithacaQuest.axesShot = true;
-            Console.WriteLine("Hero の矢は、12本の斧の穴をすべて射通した！ 空に、ゼウスの雷がとどろいた。");
+            Lang.WriteLine("Hero の矢は、12本の斧の穴をすべて射通した！ 空に、ゼウスの雷がとどろいた。");
             CombatLog.AddAxeShot(hero);
-            Console.WriteLine("Hero：「競技は終わった。次は、誰も射たことのない的をねらおう」");
+            Lang.WriteLine("Hero：「競技は終わった。次は、誰も射たことのない的をねらおう」");
             startFight(true);
         }
 
@@ -608,7 +608,7 @@ namespace Maze
             if (q.fighting || q.won) return;
             q.fighting = true;
             q.disguised = false;
-            Console.WriteLine("変装が解けた！ 求婚者たち：「オデュッセウスだ…！ 帰ってきたのか！」");
+            Lang.WriteLine("変装が解けた！ 求婚者たち：「オデュッセウスだ…！ 帰ってきたのか！」");
             List<Suitor> men = entitylist.OfType<Suitor>().Where(s => s.hit > 0).ToList();
             foreach (Suitor s in men)
             {
@@ -620,14 +620,14 @@ namespace Maze
             int sets = racks.Count * ArmsRack.Sets;
             foreach (Suitor s in men.OrderBy(s => s.leader != null ? 0 : 1).Take(sets)) s.arm(maze);
             foreach (ArmsRack r in racks) entitylist.Remove(r);
-            Console.WriteLine(sets == 0 ? "求婚者たちは壁を見たが、槍も鎧もない！ 腰の剣を抜いた。"
+            Lang.WriteLine(sets == 0 ? "求婚者たちは壁を見たが、槍も鎧もない！ 腰の剣を抜いた。"
                                         : "求婚者の {0} 人が、壁の槍と鎧を取った！", Math.Min(sets, men.Count));
             Ithacan queen = queenOrNull();
             if (queen != null)
             {
                 int[] room = ithacaCells('z')[0];
                 queen.xpos = room[0]; queen.ypos = room[1];
-                Console.WriteLine("ペーネロペーは寝室へ下がった。");
+                Lang.WriteLine("ペーネロペーは寝室へ下がった。");
             }
         }
 
@@ -658,7 +658,7 @@ namespace Maze
                         s.arm(maze);
                         entitylist.Add(s);
                     }
-                    Console.WriteLine("裏口から、槍と鎧の求婚者が2人飛び出してきた！");
+                    Lang.WriteLine("裏口から、槍と鎧の求婚者が2人飛び出してきた！");
                     alive = true;
                 }
             }
@@ -669,16 +669,16 @@ namespace Maze
                 q.aegis = true;
                 Ithacan athena = entitylist.OfType<Ithacan>().FirstOrDefault(p => p.role == Ithacan.Role.Athena) ?? new Ithacan(maze, Ithacan.Role.Athena);
                 foreach (Suitor s in entitylist.OfType<Suitor>().Where(s => s.hit > 0)) { s.frozen = Math.Max(s.frozen, IthacaQuest.AegisTurns); s.frozenBy = athena; }
-                Console.WriteLine("天井近くで、女神アテーナーが盾をかざした！ 求婚者たちはおびえて立ちすくんだ（{0} ターン）", IthacaQuest.AegisTurns);
+                Lang.WriteLine("天井近くで、女神アテーナーが盾をかざした！ 求婚者たちはおびえて立ちすくんだ（{0} ターン）", IthacaQuest.AegisTurns);
                 CombatLog.AddTalk(athena, hero, "恐れるな、オデュッセウス！");
             }
             if (alive) return;
 
             q.fighting = false;
             q.won = true;
-            foreach (Ally a in companions.OfType<Ally>().Where(a => a.isDown)) { a.hit = 1; Console.WriteLine("{0} が目を覚ました", a.name); }
-            Console.WriteLine("★ 求婚者をみな倒した！ 屋敷を取り戻した！ ★");
-            Console.WriteLine("寝室のペーネロペーに会いに行こう。");
+            foreach (Ally a in companions.OfType<Ally>().Where(a => a.isDown)) { a.hit = 1; Lang.WriteLine("{0} が目を覚ました", a.name); }
+            Lang.WriteLine("★ 求婚者をみな倒した！ 屋敷を取り戻した！ ★");
+            Lang.WriteLine("寝室のペーネロペーに会いに行こう。");
             CombatLog.AddSound(Sfx.AllGems);
         }
 
@@ -693,9 +693,9 @@ namespace Maze
                 q.arrived = q.disguised = true;
                 Ithacan athena = entitylist.OfType<Ithacan>().First(p => p.role == Ithacan.Role.Athena);
                 const string s = "ここはイタケー。だが屋敷は求婚者でいっぱいです。物乞いの姿にしましょう";
-                Console.WriteLine("{0}：「{1}」", athena.name, s);
-                Console.WriteLine("女神が杖で触れると、Hero たちは物乞いの姿になった。（変装している間は襲われない。こちらから攻撃すると解ける）");
-                Console.WriteLine("（まずは、南の豚飼いの小屋へ）");
+                Lang.WriteLine("{0}：「{1}」", athena.name, s);
+                Lang.WriteLine("女神が杖で触れると、Hero たちは物乞いの姿になった。（変装している間は襲われない。こちらから攻撃すると解ける）");
+                Lang.WriteLine("（まずは、南の豚飼いの小屋へ）");
                 CombatLog.AddTalk(athena, hero, s);
                 athena.wasNextTo = true;
                 return;
@@ -708,7 +708,7 @@ namespace Maze
                 if (a != null)
                 {
                     q.stool = IthacaQuest.StoolWait;
-                    Console.WriteLine("Antinous：「物乞いは出ていけ！」 足台が飛んできた。Hero は黙ってこらえた。{0}", hero.hit > 1 ? "（HP-1）" : "");
+                    Lang.WriteLine("Antinous：「物乞いは出ていけ！」 足台が飛んできた。Hero は黙ってこらえた。{0}", hero.hit > 1 ? "（HP-1）" : "");
                     if (hero.hit > 1) { hero.hit--; CombatLog.AddStool(a, hero, "物乞いは出ていけ！"); }
                     else CombatLog.AddTalk(a, hero, "物乞いは出ていけ！");
                     return;
@@ -750,12 +750,12 @@ namespace Maze
                     {
                         q.scar = true;
                         s = "その足の傷あと…！ 旦那さまですね。誰にも言いません";
-                        Console.WriteLine("（もう一度ぶつかると、大広間の裏口を閉めてもらえる）");
+                        Lang.WriteLine("（もう一度ぶつかると、大広間の裏口を閉めてもらえる）");
                     }
                     else if (!q.doorShut && !p.bumped)
                     {
                         s = "裏口を閉めておきましょうか";
-                        Console.WriteLine("（もう一度ぶつかると、大広間の裏口を閉めてもらえる）");
+                        Lang.WriteLine("（もう一度ぶつかると、大広間の裏口を閉めてもらえる）");
                     }
                     else if (!q.doorShut)
                     {
@@ -772,9 +772,9 @@ namespace Maze
                     if (q.argos) return;
                     q.argos = true;
                     p.resting = true;
-                    Console.WriteLine("老いた犬のアルゴスだ。変装した主人に気づいて、しっぽを振った。");
-                    if (companions.Any(c => c is GuardDog)) Console.WriteLine("金と銀の番犬が、そばで静かに頭を下げた。");
-                    Console.WriteLine("二十年待った犬は、主人の顔を見ると、静かに目を閉じた…");
+                    Lang.WriteLine("老いた犬のアルゴスだ。変装した主人に気づいて、しっぽを振った。");
+                    if (companions.Any(c => c is GuardDog)) Lang.WriteLine("金と銀の番犬が、そばで静かに頭を下げた。");
+                    Lang.WriteLine("二十年待った犬は、主人の顔を見ると、静かに目を閉じた…");
                     CombatLog.AddTalk(p, hero, "…クゥン");
                     return;
 
@@ -786,18 +786,18 @@ namespace Maze
                         // そばを通っただけで競技が始まると、準備の途中で戦いになるので、1度目は話をするだけ
                         q.queenMet = true;
                         s = "旅の方、夫のうわさを聞きませんでしたか？ もう待てません。弓の競技で、次の夫を決めます";
-                        Console.WriteLine("（もう一度ぶつかると、弓の競技が始まる。準備は、その前に済ませよう）");
+                        Lang.WriteLine("（もう一度ぶつかると、弓の競技が始まる。準備は、その前に済ませよう）");
                     }
                     else if (!q.contest)
                     {
                         if (p.bumped) { startContest(p); return; }
                         s = "競技の用意はできています";
-                        Console.WriteLine("（もう一度ぶつかると、弓の競技が始まる）");
+                        Lang.WriteLine("（もう一度ぶつかると、弓の競技が始まる）");
                     }
                     else s = "大広間の入口に立って、斧の列へ矢を";
                     break;
             }
-            Console.WriteLine("{0}：「{1}」", p.name, s);
+            Lang.WriteLine("{0}：「{1}」", p.name, s);
             CombatLog.AddTalk(p, hero, s);
         }
 
@@ -814,12 +814,12 @@ namespace Maze
                 entitylist.Add(a);
                 companions.Add(a);
                 string s = a.son ? "父上…！ 本当に、父上なのですか" : "旅の人よ、火にあたりなされ。…なんと、旦那さま！";
-                Console.WriteLine("{0}：「{1}」", a.name, s);
+                Lang.WriteLine("{0}：「{1}」", a.name, s);
                 CombatLog.AddTalk(a, hero, s);
             }
-            Console.WriteLine("息子テーレマコスと、豚飼いエウマイオスが仲間になった！");
-            Console.WriteLine("Telemachus：「大広間の壁に槍と鎧があります。戦う前に、求婚者に見られないようにかくしましょう」");
-            Console.WriteLine("Eumaeus：「大広間には武器庫への裏口もあります。中庭の乳母に相談なされ」");
+            Lang.WriteLine("息子テーレマコスと、豚飼いエウマイオスが仲間になった！");
+            Lang.WriteLine("Telemachus：「大広間の壁に槍と鎧があります。戦う前に、求婚者に見られないようにかくしましょう」");
+            Lang.WriteLine("Eumaeus：「大広間には武器庫への裏口もあります。中庭の乳母に相談なされ」");
             CombatLog.AddSound(Sfx.Reward);
         }
 
@@ -831,18 +831,18 @@ namespace Maze
             if (!q.bedAsked || !q.bedSeen)
             {
                 s = "本当に夫なのかしら…。では、寝台を部屋の外へ運ばせましょう";
-                if (!q.bedAsked) Console.WriteLine("（あの寝台 _ は動かせるだろうか？ 調べてみよう）");
+                if (!q.bedAsked) Lang.WriteLine("（あの寝台 _ は動かせるだろうか？ 調べてみよう）");
                 q.bedAsked = true;
-                Console.WriteLine("{0}：「{1}」", queen.name, s);
+                Lang.WriteLine("{0}：「{1}」", queen.name, s);
                 CombatLog.AddTalk(queen, hero, s);
                 return;
             }
             q.completed = true;
             endingPending = true;
-            Console.WriteLine("Hero：「あの寝台は動かせない。生きたオリーブの木を柱にして、私が作ったのだから」");
+            Lang.WriteLine("Hero：「あの寝台は動かせない。生きたオリーブの木を柱にして、私が作ったのだから」");
             s = "それを知っているのは、夫だけ…。おかえりなさい、オデュッセウス！";
-            Console.WriteLine("{0}：「{1}」", queen.name, s);
-            Console.WriteLine("★★ 二十年の旅が終わった。オデュッセウスは故郷へ帰った！ ★★");
+            Lang.WriteLine("{0}：「{1}」", queen.name, s);
+            Lang.WriteLine("★★ 二十年の旅が終わった。オデュッセウスは故郷へ帰った！ ★★");
             CombatLog.AddReunion(queen, hero, s);
         }
 
@@ -855,23 +855,24 @@ namespace Maze
             List<string> deeds = heroDeeds().Select(d => d.Replace("渡った", "渡り")).ToList();
             if (phaeaciaQuest.sword) deeds.Add("円盤を、若者たちの記録より遠くへ投げ");
             deeds.Add("求婚者を倒し、妻と再会した");
-            rows.Add(new[] { "手柄", string.Join("\n", deeds) });
-            rows.Add(new[] { "カリュプソーの島", calypsoQuest.years + "年" });
+            rows.Add(new[] { "手柄", string.Join("\n", deeds.Select(Lang.T)) });
+            rows.Add(new[] { "カリュプソーの島", Lang.F("{0}年", calypsoQuest.years) });
             int alive = companions.Count(c => c.hit > 0 && !(c is Companion h && (h.isHelper || h.isInactive)));
-            rows.Add(new[] { "ともに帰った仲間", alive == 0 ? "なし" : alive + "人" });
+            rows.Add(new[] { "ともに帰った仲間", alive == 0 ? Lang.T("なし") : Lang.F("{0}人", alive) });
             string gift = companions.Any(c => c is GuardDog) ? "金銀の番犬" : hero.itemlist.Any(i => i.entity is Lyre) ? "デーモドコスの竪琴"
                         : hero.itemlist.Any(i => i.entity is Armor && i.entity.name.Contains("青銅の胸当て")) ? "青銅の胸当て" : "なし";
-            rows.Add(new[] { "パイエーケス人の贈り物", gift });
-            rows.Add(new[] { "金貨", hero.gold + "枚" });
+            rows.Add(new[] { "パイエーケス人の贈り物", Lang.T(gift) });
+            rows.Add(new[] { "金貨", Lang.F("{0}枚", hero.gold) });
             rows.Add(new[] { "ターン", turnCounter.ToString() });
+            foreach (string[] row in rows) row[0] = Lang.T(row[0]);
             return rows;
         }
 
         // 番犬・テーレマコスたち（魔法を使わない仲間）の、ステータス欄の行。1行に2人ずつ
         internal List<string> helperLines()
         {
-            List<string> each = companions.OfType<Companion>().Where(c => c.isHelper).Select(c => c.name + " " +
-                (c.isInactive ? "別の階" : c is GuardDog d && d.isDown ? "倒れている（あと" + d.downTurns + "）" : c.isDown ? "気絶" : c.hit + "/" + c.hitmax) + (c.onRaft ? "（筏）" : "")).ToList();
+            List<string> each = companions.OfType<Companion>().Where(c => c.isHelper).Select(c => Lang.T(c.name) + " " +
+                (c.isInactive ? Lang.T("別の階") : c is GuardDog d && d.isDown ? Lang.F("倒れている（あと{0}）", d.downTurns) : c.isDown ? Lang.T("気絶") : c.hit + "/" + c.hitmax) + (c.onRaft ? Lang.T("（筏）") : "")).ToList();
             var lines = new List<string>();
             for (int i = 0; i < each.Count; i += 2) lines.Add(string.Join("　", each.Skip(i).Take(2)));
             return lines;

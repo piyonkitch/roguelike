@@ -52,7 +52,7 @@ namespace Maze
 
         void Say(string line, Entity to)
         {
-            Console.WriteLine("{0}：「{1}」", name, line);
+            Lang.WriteLine("{0}：「{1}」", name, line);
             CombatLog.AddTalk(this, to, line);
         }
 
@@ -80,8 +80,12 @@ namespace Maze
             }
         }
 
+        // 階段で去るので、大きな原石は拾わない（去るときは、ほかの持ち物も置いていく。Logic.ctrlStairDown()）
+        protected override bool leavesLargeGems { get { return true; } }
+
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
+            putDownLargeGems(maze, entitylist);
             if (!rescued) { CallForHelp(entitylist, target); return; }
             // Hero について歩く（生き物のいるマスには入らない。Hero のすぐ後ろで止まる）
             string route = maze.walk(xpos, ypos, target.xpos, target.ypos);

@@ -122,7 +122,7 @@ namespace Maze
             {
                 isRust = true;
                 sharpness = (sharpness > 0) ? sharpness - 1 : 0;
-                Console.WriteLine("武器が錆びた");
+                Lang.WriteLine("武器が錆びた");
             }
         }
 
@@ -148,7 +148,7 @@ namespace Maze
             user.itemlist.Add(new Item(this));          // weapon はまとめない
             putDown = false;
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
     }
 }

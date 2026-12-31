@@ -10,9 +10,9 @@
 @* ブラウザ版の画面。ロジックは持たず、Windows 版の Form1 と同じく Logic の ctrl*() を呼ぶだけ *@
 
 <div class="screen">
-    <canvas class="battle" id="battle" role="img" aria-label="戦闘ビュー"></canvas>
+    <canvas class="battle" id="battle" role="img" aria-label="@Lang.T("戦闘ビュー")"></canvas>
 
-    <div class="map" role="img" aria-label="地図">
+    <div class="map" role="img" aria-label="@Lang.T("地図")">
         @for (int y = 0; y < Constant.NGRID; y++)
             for (int x = 0; x < Constant.NGRID; x++)
             {
@@ -23,21 +23,25 @@
 
     <div class="side">
         @* メニューは普段は隠し、右上の ☰ で開く。選ぶか、外側を押すか、キーを押すと閉じる *@
-        <button class="menu-open" title="メニュー" aria-label="メニュー" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">☰</button>
+        <button class="menu-open" title="@Lang.T("メニュー")" aria-label="@Lang.T("メニュー")" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">☰</button>
         @if (menuOpen)
         {
             <div class="menu-back" @onclick="() => menuOpen = false"></div>
             <div class="menu">
-                <button @onclick="() => Choose(Dialog.Help)">ヘルプ</button>
-                <button @onclick="SaveGame">セーブ</button>
-                <button @onclick="() => Choose(Dialog.Load)">ロード</button>
-                <button @onclick="ToggleSound">@(SoundFx.muted ? "音を出す" : "音を消す")</button>
-                <button @onclick="() => Choose(Dialog.NewGame)">新しく始める</button>
-                <button @onclick="() => Choose(Dialog.Licenses)">ライセンス</button>
+                <button @onclick="() => Choose(Dialog.Help)">@Lang.T("ヘルプ")</button>
+                <button @onclick="SaveGame">@Lang.T("セーブ")</button>
+                <button @onclick="() => Choose(Dialog.Load)">@Lang.T("ロード")</button>
+                <button @onclick="ToggleSound">@Lang.T(SoundFx.muted ? "音を出す" : "音を消す")</button>
+                <button @onclick="() => Choose(Dialog.NewGame)">@Lang.T("新しく始める")</button>
+                <button @onclick="() => Choose(Dialog.Licenses)">@Lang.T("ライセンス")</button>
+                @foreach (Lang.Language l in Lang.All)
+                {
+                    if (l != Lang.current) { <button lang="@l.code" @onclick="() => ChooseLanguage(l)">@l.title</button> }
+                }
                 @foreach (int f in Warps)   @* Debug ビルドのときだけ出る *@
                 {
                     int to = f;
-                    <button @onclick="() => Warp(to)">@(to)F へワープ</button>
+                    <button @onclick="() => Warp(to)">@Lang.F("{0}F へワープ", to)</button>
                 }
             </div>
         }
@@ -47,7 +51,7 @@
         <div class="keys">
             @foreach (KeyCap k in Keyboard)
             {
-                <button title="@k.title" aria-label="@k.title" class="@(k.arrow ? "arrow" : "")" data-alt="@k.alt" style="grid-area:@k.row / @k.col / span 1 / span 4" @onclick="() => Press(k.key)">@k.face@if (k.alt != null) {<span class="alt" aria-hidden="true">@k.alt</span>}</button>
+                <button title="@Lang.T(k.title)" aria-label="@Lang.T(k.title)" class="@(k.arrow ? "arrow" : "")" data-alt="@k.alt" style="grid-area:@k.row / @k.col / span 1 / span 4" @onclick="() => Press(k.key)">@k.face@if (k.alt != null) {<span class="alt" aria-hidden="true">@k.alt</span>}</button>
             }
         </div>
         @if (bagOpen)
@@ -58,7 +62,7 @@
                     int n = i;
                     <li class="@(n == selected ? "on" : "")" @onclick="() => selected = n" @ondblclick="@(() => Press("u"))">@bag[n]</li>
                 }
-                @if (bag.Count == 0) { <li>（何も持っていない）</li> }
+                @if (bag.Count == 0) { <li>@Lang.T("（何も持っていない）")</li> }
             </ul>
         }
     </div>
@@ -71,57 +75,57 @@
         <div class="dialog" role="dialog" aria-modal="true">
             @if (dialog == Dialog.Help)
             {
-                <h2>操作</h2>
+                <h2>@Lang.T("操作")</h2>
                 <table>
-                    @foreach (var h in Help) { <tr><th>@h.Item1</th><td>@h.Item2</td></tr> }
+                    @foreach (var h in Help) { <tr><th>@Lang.T(h.Item1)</th><td>@Lang.T(h.Item2)</td></tr> }
                 </table>
-                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("閉じる")</button>
             }
             else if (dialog == Dialog.Licenses)
             {
-                <h2>ライセンス</h2>
-                <p>このゲームと、使っている部品の著作権の表示です。</p>
+                <h2>@Lang.T("ライセンス")</h2>
+                <p>@Lang.T("このゲームと、使っている部品の著作権の表示です。")</p>
                 <ul>
-                    @foreach (var l in Licenses) { <li><a href="@l.Item2" target="_blank" rel="noopener">@l.Item1</a></li> }
+                    @foreach (var l in Licenses) { <li><a href="@l.Item2" target="_blank" rel="noopener">@Lang.T(l.Item1)</a></li> }
                 </ul>
-                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("閉じる")</button>
             }
             else if (dialog == Dialog.Dead)
             {
-                <h2>やられた</h2>
-                <p>地下 @logic.floor 階で力尽きた。</p>
-                <button @onclick="Restart">もう一度遊ぶ</button>
-                @if (savedAt != null) { <button @onclick="LoadGame">セーブから続ける（@savedAt）</button> }
+                <h2>@Lang.T("やられた")</h2>
+                <p>@Lang.F("地下 {0} 階で力尽きた。", logic.floor)</p>
+                <button @onclick="Restart">@Lang.T("もう一度遊ぶ")</button>
+                @if (savedAt != null) { <button @onclick="LoadGame">@Lang.F("セーブから続ける（{0}）", SaveTitle(savedAt))</button> }
             }
             else if (dialog == Dialog.Ending)
             {
-                <h2>二十年の旅が終わった</h2>
-                <p>オデュッセウスは故郷へ帰った。</p>
+                <h2>@Lang.T("二十年の旅が終わった")</h2>
+                <p>@Lang.T("オデュッセウスは故郷へ帰った。")</p>
                 <table>
                     @foreach (var r in ending) { <tr><th>@r[0]</th><td style="white-space:pre-line">@r[1]</td></tr> }
                 </table>
-                <button @onclick="() => dialog = Dialog.None">屋敷を歩き続ける</button>
-                <button @onclick="Restart">はじめから遊ぶ</button>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("屋敷を歩き続ける")</button>
+                <button @onclick="Restart">@Lang.T("はじめから遊ぶ")</button>
             }
             else if (dialog == Dialog.Load && savedAt == null)
             {
-                <h2>ロード</h2>
-                <p>セーブがありません。</p>
-                <button @onclick="() => dialog = Dialog.None">閉じる</button>
+                <h2>@Lang.T("ロード")</h2>
+                <p>@Lang.T("セーブがありません。")</p>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("閉じる")</button>
             }
             else if (dialog == Dialog.Load)
             {
-                <h2>ロード</h2>
-                <p>セーブ: @savedAt<br />今のゲームは消えます。セーブしたところに戻りますか？</p>
-                <button @onclick="LoadGame">ロードする</button>
-                <button @onclick="() => dialog = Dialog.None">やめる</button>
+                <h2>@Lang.T("ロード")</h2>
+                <p>@Lang.F("セーブ: {0}", SaveTitle(savedAt))<br />@Lang.T("今のゲームは消えます。セーブしたところに戻りますか？")</p>
+                <button @onclick="LoadGame">@Lang.T("ロードする")</button>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("やめる")</button>
             }
             else
             {
-                <h2>新しく始める</h2>
-                <p>今のゲームは消えます。最初からやり直しますか？</p>
-                <button @onclick="Restart">最初から始める</button>
-                <button @onclick="() => dialog = Dialog.None">やめる</button>
+                <h2>@Lang.T("新しく始める")</h2>
+                <p>@Lang.T("今のゲームは消えます。最初からやり直しますか？")</p>
+                <button @onclick="Restart">@Lang.T("最初から始める")</button>
+                <button @onclick="() => dialog = Dialog.None">@Lang.T("やめる")</button>
             }
         </div>
     </div>
@@ -187,6 +191,8 @@
     {
         Console.SetOut(log);
         SoundFx.muted = Read("mute") == "1";
+        Lang.Set(((IJSInProcessRuntime)JS).Invoke<string>("roguelike.language"));
+        ShowTitle();
         logic = new Logic();
         logic.init();
         battle = new BattleScreen(logic);
@@ -237,15 +243,15 @@
 
         var s = new System.Text.StringBuilder();
         s.Append("HP ").Append(logic.hero.hit).Append('/').Append(logic.hero.hitmax)
-         .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness())
-         .Append("　経験 ").Append(logic.hero.experience).Append(logic.hero.weapon is Bow bow ? "　矢 " + bow.arrows : "").Append("　金貨 ").Append(logic.hero.gold).Append('\n');
+         .Append(Lang.F("　強さ {0}　固さ {1}　経験 {2}", logic.hero.getStrength(), logic.hero.getToughness(), logic.hero.experience))
+         .Append(logic.hero.weapon is Bow bow ? Lang.F("　矢 {0}", bow.arrows) : "").Append(Lang.F("　金貨 {0}", logic.hero.gold)).Append('\n');
         for (int i = 0; i < logic.companions.Count; i++)
             if (logic.companions[i] is Companion c && !c.isHelper)
-                s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + "/" + c.hitmax + "　MP " + c.mp + "/" + c.mpmax + "　経験 " + c.experience + "　金貨 " + c.gold + (c.onRaft ? "（筏）" : "")).Append('\n');
+                s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? Lang.T("別の階にいる") : Lang.F("HP {0}/{1}　MP {2}/{3}　経験 {4}　金貨 {5}", c.hit, c.hitmax, c.mp, c.mpmax, c.experience, c.gold) + (c.onRaft ? Lang.T("（筏）") : "")).Append('\n');
         foreach (string line in logic.helperLines()) s.Append(line).Append('\n');      // 番犬・テーレマコスたち
         GemQuest q = logic.gemQuest;
-        s.Append("地下 ").Append(logic.floor).Append(" 階　宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
-         .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? " 完了！" : "");
+        s.Append(Lang.F("地下 {0} 階　宝石（春夏秋冬）", logic.floor)).Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
+         .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? Lang.T(" 完了！") : "");
         status = s.ToString();
 
         if (logic.hero.hit <= 0) { FindSave(); dialog = Dialog.Dead; }
@@ -290,7 +296,7 @@
         bagOpen = !bagOpen;
         selected = -1;
         if (!bagOpen) return;
-        bag = logic.hero.itemlist.Select(i => i.name + "（" + i.num + "個）" + (i.entity == logic.hero.weapon ? "（武器）" : "") + (i.entity == logic.hero.armor ? "（鎧）" : "")).ToList();
+        bag = logic.hero.itemlist.Select(i => Lang.T(i.name) + Lang.F("（{0}個）", i.num) + (i.entity == logic.hero.weapon ? Lang.T("（武器）") : "") + (i.entity == logic.hero.armor ? Lang.T("（鎧）") : "")).ToList();
         if (bag.Count > 0) selected = 0;
     }
 
@@ -361,12 +367,21 @@
         savedAt = nl < 0 ? null : s.Substring(0, nl);
     }
 
+    // セーブの見出し。中には日本語の形（12月31日 14:05、地下3階）で書いておき、見せるときに今の言語にする
+    static string SaveTitle(string head)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(head, @"^(\d+)月(\d+)日 (\d+:\d+)、地下(\d+)階$");
+        if (!m.Success || Lang.current.table == null) return head;
+        string month = Lang.T("1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月").Split(' ')[int.Parse(m.Groups[1].Value) - 1];
+        return Lang.F("{0}月{1}日 {2}、地下{3}階", month, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value);
+    }
+
     void SaveGame()
     {
         menuOpen = false;
         string head = DateTime.Now.ToString("M月d日 H:mm") + "、地下" + logic.floor + "階";
         bool ok = Write("save", head + "\n" + SaveCodec.Encode(logic.toSaveData()));
-        Console.WriteLine(ok ? "セーブした（" + head + "）" : "セーブできなかった（ブラウザの保存場所が使えないか、いっぱい）");
+        Lang.WriteLine(ok ? "セーブした（{0}）" : "セーブできなかった（ブラウザの保存場所が使えないか、いっぱい）", SaveTitle(head));
     }
 
     void LoadGame()
@@ -380,7 +395,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine("セーブを読み込めなかった（壊れているか、形が違う）");
+            Lang.WriteLine("セーブを読み込めなかった（壊れているか、形が違う）");
             Console.Error.WriteLine(ex);    // ブラウザの開発者ツールに出る
             Show();     // 倒れたあとなら、もう一度「やられた」の窓を出す
             return;
@@ -389,9 +404,20 @@
         bagOpen = false;
         selected = -1;
         CombatLog.Drain();
-        Console.WriteLine("ロードした");
+        Lang.WriteLine("ロードした");
         AfterAction();
     }
+
+    // 選ぶとすぐに変わる。もう出ているメッセージは、前の言語のまま残る
+    void ChooseLanguage(Lang.Language l)
+    {
+        menuOpen = bagOpen = false;
+        Lang.current = l;
+        Write("lang", l.code);
+        ShowTitle();
+        Show();
+    }
+    void ShowTitle() { ((IJSInProcessRuntime)JS).InvokeVoid("roguelike.setTitle", Lang.current.code, Lang.T("黒絵の迷宮")); }
 
     void ToggleSound()
     {

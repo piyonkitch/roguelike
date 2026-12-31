@@ -388,7 +388,7 @@ namespace Maze
                 comp.isInactive = true;
                 comp.lotusDazed = 0;
                 comp.leftOnFloor = floor;
-                Console.WriteLine("{0} はロートスの島に座り込んだまま、置いていかれた…（この階に戻れば合流できる）", comp.name);
+                Lang.WriteLine("{0} はロートスの島に座り込んだまま、置いていかれた…（この階に戻れば合流できる）", comp.name);
             }
         }
 
@@ -400,7 +400,7 @@ namespace Maze
             {
                 if (c is Companion comp && comp.isInactive)
                 {
-                    if (comp.leftOnFloor != 0) Console.WriteLine("置いていった {0} と再会した", comp.name);
+                    if (comp.leftOnFloor != 0) Lang.WriteLine("置いていった {0} と再会した", comp.name);
                     comp.isInactive = false;
                     comp.leftOnFloor = 0;
                 }
@@ -435,7 +435,7 @@ namespace Maze
             {
                 int cx = pit[0], cy = pit[1];
                 savedFloors[upperFloor].maze.addPit(cx, cy);
-                Console.WriteLine("{0}階の崩落が{1}階に穴を開けた！ ({2},{3})", floor, upperFloor, cx, cy);
+                Lang.WriteLine("{0}階の崩落が{1}階に穴を開けた！ ({2},{3})", floor, upperFloor, cx, cy);
             }
         }
 
@@ -455,7 +455,7 @@ namespace Maze
             saveCurrentFloor(returnX, returnY);
 
             floor++;
-            Console.WriteLine("ズドーン！ Hero は穴に落ちた！ ({0},{1}) → 地下{2}階", pitX, pitY, floor);
+            Lang.WriteLine("ズドーン！ Hero は穴に落ちた！ ({0},{1}) → 地下{2}階", pitX, pitY, floor);
 
             if (savedFloors.ContainsKey(floor))
             {
@@ -491,7 +491,7 @@ namespace Maze
             if (noticesHero(p)) return;
             p.feltHero = true;
             const string s = "おや、姿が見えないのに誰かいる！";
-            Console.WriteLine("{0}：「{1}」", p.name, s);
+            Lang.WriteLine("{0}：「{1}」", p.name, s);
             CombatLog.AddTalk(p, hero, s);
         }
 
@@ -522,7 +522,7 @@ namespace Maze
         private void companionFall(Companion comp)
         {
             int pitX = comp.xpos, pitY = comp.ypos;
-            Console.WriteLine("{0} は穴に落ちた！ 地下{1}階へ…", comp.name, floor + 1);
+            Lang.WriteLine("{0} は穴に落ちた！ 地下{1}階へ…", comp.name, floor + 1);
             CombatLog.AddFall(comp, floor, floor == 6);
 
             // 現フロアの entitylist から除外
@@ -1370,7 +1370,7 @@ namespace Maze
                 if (turnCounter % interval == 0)
                 {
                     pm.hit++;
-                    Console.WriteLine("{0} の体が温まった（{1}の加護）", pm.name, bestHeal.name);
+                    Lang.WriteLine("{0} の体が温まった（{1}の加護）", pm.name, bestHeal.name);
                     bestHeal.revealByEffect();
                 }
             }
@@ -1404,7 +1404,7 @@ namespace Maze
 
             if (!wasCompleted && gemQuest.IsCompleted)
             {
-                Console.WriteLine("★★ 伝説の宝石４種を全て祭壇に嵌め込んだ！ 大クエスト完了！ ★★");
+                Lang.WriteLine("★★ 伝説の宝石４種を全て祭壇に嵌め込んだ！ 大クエスト完了！ ★★");
                 CombatLog.AddGemsComplete(hero);
                 hero.gold += 200;
                 // 隠していた下り階段を出す（すでに階段がある古いセーブでは出さない）
@@ -1414,10 +1414,10 @@ namespace Maze
                     stair.xpos = gemQuest.stairX;
                     stair.ypos = gemQuest.stairY;
                     entitylist.Add(stair);
-                    Console.WriteLine("玉座の間が震え、床に下り階段が現れた！");
+                    Lang.WriteLine("玉座の間が震え、床に下り階段が現れた！");
                 }
                 gemQuest.hiddenStair = false;
-                Console.WriteLine("地下2階の鍛冶屋に知らせよう。");
+                Lang.WriteLine("地下2階の鍛冶屋に知らせよう。");
                 return;
             }
 
@@ -1447,7 +1447,7 @@ namespace Maze
                 if (seen * 10 >= reachable * 8)
                 {
                     gemQuest.noStairHinted = true;
-                    Console.WriteLine("下り階段が見当たらない…。祭壇に宝石を戻せば、道が開けるかもしれない");
+                    Lang.WriteLine("下り階段が見当たらない…。祭壇に宝石を戻せば、道が開けるかもしれない");
                 }
             }
         }
@@ -1464,7 +1464,7 @@ namespace Maze
             if (!polyphemusQuest.triggered && isEntitySeeable(poly))
             {
                 polyphemusQuest.triggered = true;
-                Console.WriteLine("一つ目の巨人ポリュペモスが目の前に現れた！");
+                Lang.WriteLine("一つ目の巨人ポリュペモスが目の前に現れた！");
             }
 
             // HP が半分以下になると、仲間のキュクロプスを呼んで叫ぶ（原作第9歌）
@@ -1472,8 +1472,8 @@ namespace Maze
             {
                 polyphemusQuest.cyclopsCalled = true;
                 string shout = "ウーティス（誰でもない）にやられた！ 仲間たち、来てくれ！";
-                Console.WriteLine("ポリュペモスが仲間を呼んで叫んだ！");
-                Console.WriteLine("Polyphemus：「{0}」", shout);
+                Lang.WriteLine("ポリュペモスが仲間を呼んで叫んだ！");
+                Lang.WriteLine("Polyphemus：「{0}」", shout);
                 CombatLog.AddTalk(poly, hero, shout);
                 int called = 0;
                 for (int i = 0; i < 2; i++)
@@ -1483,21 +1483,21 @@ namespace Maze
                     entitylist.Add(new Cyclops(maze) { xpos = pos[0], ypos = pos[1] });
                     called++;
                 }
-                if (called > 0) Console.WriteLine("遠くから、ほかのキュクロプスたちの足音が近づいてくる…");
+                if (called > 0) Lang.WriteLine("遠くから、ほかのキュクロプスたちの足音が近づいてくる…");
             }
 
             if (polyphemusQuest.triggered && poly.hit <= 0)
             {
                 polyphemusQuest.completed = true;
-                Console.WriteLine("★ ポリュペモスを打ち倒した！ クエスト達成！ ★");
+                Lang.WriteLine("★ ポリュペモスを打ち倒した！ クエスト達成！ ★");
                 polyphemusQuest.poseidonWrath = true;
-                Console.WriteLine("ポリュペモスの父、海神ポセイドンの怒りを買ってしまった…");
+                Lang.WriteLine("ポリュペモスの父、海神ポセイドンの怒りを買ってしまった…");
                 // 報酬: イーノーのヴェール（原作第5歌。ポセイドンの嵐の中で海の女神イーノーが授けた）。大波に流されなくなる
                 if (!polyphemusQuest.veilGiven)
                 {
                     polyphemusQuest.veilGiven = true;
                     hero.itemlist.Add(new Item(new InoVeil(maze) { graph = ' ' }));
-                    Console.WriteLine("海の女神イーノーが現れ、波から身を守るヴェールを授けてくれた（イーノーのヴェール）");
+                    Lang.WriteLine("海の女神イーノーが現れ、波から身を守るヴェールを授けてくれた（イーノーのヴェール）");
                 }
             }
         }
@@ -1514,7 +1514,7 @@ namespace Maze
             if (cow.killer == null || !cow.killer.isPartyMember) return;
             if (straitQuest.bolts == null) straitQuest.bolts = new List<HeliosBolt>();
             straitQuest.bolts.Add(new HeliosBolt { target = cow.killer, turns = BoltDelay });
-            Console.WriteLine("空が急に暗くなった…太陽神ヘリオスが、牛を殺した {0} のことをゼウスに訴えている…", cow.killer.name);
+            Lang.WriteLine("空が急に暗くなった…太陽神ヘリオスが、牛を殺した {0} のことをゼウスに訴えている…", cow.killer.name);
         }
 
         // 太陽神の牛を倒した者に、数ターン後ゼウスの雷を落とす（原作第12歌）。倒した者がこの階にいないときは、戻ってくるまで待つ
@@ -1530,11 +1530,11 @@ namespace Maze
                 if (--bolt.turns > 0) continue;
                 straitQuest.bolts.Remove(bolt);
                 t.hit -= BoltDamage;
-                Console.WriteLine("ゼウスの雷が {0} を打った！（{1} のダメージ）", t.name, BoltDamage);
+                Lang.WriteLine("ゼウスの雷が {0} を打った！（{1} のダメージ）", t.name, BoltDamage);
                 CombatLog.AddLightning(t, BoltDamage);
                 if (t.hit <= 0)
                 {
-                    Console.WriteLine("{0} は雷に打たれて倒れた", t.name);
+                    Lang.WriteLine("{0} は雷に打たれて倒れた", t.name);
                     t.becomeCorpse();
                 }
             }
@@ -1549,7 +1549,7 @@ namespace Maze
                 if (!straitQuest.triggered)
                 {
                     straitQuest.triggered = true;
-                    Console.WriteLine("危険な海峡だ…！ スキュラかカリュブディスか、慎重に選ばねば。");
+                    Lang.WriteLine("危険な海峡だ…！ スキュラかカリュブディスか、慎重に選ばねば。");
                 }
                 return;
             }
@@ -1557,7 +1557,7 @@ namespace Maze
             if (floor == 7 && straitQuest.triggered)
             {
                 straitQuest.completed = true;
-                Console.WriteLine("★ 危険な海峡を渡り切った！ クエスト達成！ ★");
+                Lang.WriteLine("★ 危険な海峡を渡り切った！ クエスト達成！ ★");
                 // 報酬は未定（後日検討）
             }
         }
@@ -1575,13 +1575,13 @@ namespace Maze
             if (q.waveCountdown == 1)
             {
                 q.waveFromWest = waveRnd.Next(2) == 0;
-                Console.WriteLine("{0}の沖から、大きな波の音が近づいてくる…", q.waveFromWest ? "西" : "東");
+                Lang.WriteLine("{0}の沖から、大きな波の音が近づいてくる…", q.waveFromWest ? "西" : "東");
                 return false;
             }
             if (q.waveCountdown > 0) return false;
 
             int dx = q.waveFromWest ? 1 : -1;
-            Console.WriteLine("ポセイドンの怒りの大波が押し寄せた！");
+            Lang.WriteLine("ポセイドンの怒りの大波が押し寄せた！");
             // 波の先頭側から順に押す（前の者に押し返されて止まらないように）。スキュラは岩場に根を張っていて動かない
             List<Entity> movers = entitylist.Where(e => e.hit > 0 && (char.IsLetter(e.graph) || e.graph == '@') &&
                                                         !(e is Scylla) && !(e is Companion c && c.isInactive))
@@ -1590,7 +1590,7 @@ namespace Maze
             {
                 if (e.itemlist.Any(i => i.entity is InoVeil))
                 {
-                    if (e.isPartyMember || isEntitySeeable(e)) Console.WriteLine("{0} はイーノーのヴェールに守られ、波に流されなかった", e.name);
+                    if (e.isPartyMember || isEntitySeeable(e)) Lang.WriteLine("{0} はイーノーのヴェールに守られ、波に流されなかった", e.name);
                     continue;
                 }
                 int moved = 0;
@@ -1642,7 +1642,7 @@ namespace Maze
             if (pos == null) return;
             GorgonHead head = new GorgonHead(maze) { xpos = pos[0], ypos = pos[1] };
             entitylist.Add(head);
-            Console.WriteLine("冥府の奥から、ペルセポネがゴルゴンの首を送ってきた！ 見つめられると石になる。逃げろ…");
+            Lang.WriteLine("冥府の奥から、ペルセポネがゴルゴンの首を送ってきた！ 見つめられると石になる。逃げろ…");
         }
 
         // ゴルゴンの首を、Hero が下り階段（>。openWayHome() が出す）へ逃げる道の近くに出す（道から2マス以内、Hero から歩いて7歩以上、> から2歩より遠い所）。
@@ -1686,7 +1686,7 @@ namespace Maze
             Elpenor el = entitylist.OfType<Elpenor>().FirstOrDefault();
             if (el != null && el.questCompleted)
             {
-                Console.WriteLine("エルペーノールを弔ったので、冥府の霊たちは静かなままだ…");
+                Lang.WriteLine("エルペーノールを弔ったので、冥府の霊たちは静かなままだ…");
                 return;
             }
             foreach (Shade s in entitylist.OfType<Shade>().Where(s => !(s is Elpenor) && s.hit > 0)) s.swarming = true;
@@ -1696,7 +1696,7 @@ namespace Maze
                 if (pos == null) break;
                 entitylist.Add(new Shade(maze) { xpos = pos[0], ypos = pos[1], swarming = true });
             }
-            Console.WriteLine("死者の霊たちが、血を求めて群がってきた…！ 冷たい手は鎧も通り抜ける");
+            Lang.WriteLine("死者の霊たちが、血を求めて群がってきた…！ 冷たい手は鎧も通り抜ける");
         }
 
         // ゴルゴンの首の視線: 首から見えている（6マス以内・壁にさえぎられない）パーティーメンバーは、
@@ -1719,7 +1719,7 @@ namespace Maze
                 p.stoneGaze++;
                 if (p.stoneGaze < GorgonGazeTurns)
                 {
-                    Console.WriteLine("{0} の体が石になりかけている…（{1}/{2}）", p.name, p.stoneGaze, GorgonGazeTurns);
+                    Lang.WriteLine("{0} の体が石になりかけている…（{1}/{2}）", p.name, p.stoneGaze, GorgonGazeTurns);
                     CombatLog.Add(head, p, CombatKind.Petrify, p.stoneGaze);
                 }
                 else
@@ -1727,7 +1727,7 @@ namespace Maze
                     p.frozen = GorgonStoneTurns;
                     p.frozenBy = head;
                     p.stoneGaze = 0;
-                    Console.WriteLine("{0} は石になった！", p.name);
+                    Lang.WriteLine("{0} は石になった！", p.name);
                     CombatLog.Add(head, p, CombatKind.Petrify, 3);   // 戦闘ビューは damage 3 を「石になった」として描く
                 }
             }
@@ -1741,8 +1741,8 @@ namespace Maze
             if (!underworldQuest.triggered)
             {
                 underworldQuest.triggered = true;
-                Console.WriteLine("ここがキルケーの島…この先に冥府へ続く道があるという。");
-                Console.WriteLine("島のどこかに、白い花をつけた黒い根の草が生えているらしい。魔女の魔法から身を守るお守りになるという…");
+                Lang.WriteLine("ここがキルケーの島…この先に冥府へ続く道があるという。");
+                Lang.WriteLine("島のどこかに、白い花をつけた黒い根の草が生えているらしい。魔女の魔法から身を守るお守りになるという…");
             }
 
             Teiresias sage = entitylist.OfType<Teiresias>().FirstOrDefault();
@@ -1755,7 +1755,7 @@ namespace Maze
             if (heroAdjacent || companionAdjacent)
             {
                 underworldQuest.completed = true;
-                Console.WriteLine("★ 盲目の予言者テイレシアスと出会った！ クエスト達成！ ★");
+                Lang.WriteLine("★ 盲目の予言者テイレシアスと出会った！ クエスト達成！ ★");
                 Entity visitor = heroAdjacent ? hero : companions.First(c => c.hit > 0 &&
                     Math.Abs(c.xpos - sage.xpos) + Math.Abs(c.ypos - sage.ypos) <= 1);
                 CombatLog.Add(sage, visitor, CombatKind.Meet, 0);
@@ -1764,7 +1764,7 @@ namespace Maze
                 {
                     // 原作でテイレシアスは、ポセイドンが息子の目をつぶされた恨みを忘れていないと告げる
                     string word = "海神ポセイドンは、息子ポリュペモスを傷つけられた恨みを忘れていない。海の上では気をつけよ";
-                    Console.WriteLine("Teiresias: 「{0}」", word);
+                    Lang.WriteLine("Teiresias: 「{0}」", word);
                     CombatLog.AddTalk(sage, visitor, word);
                 }
                 openWayHome();
@@ -1821,7 +1821,7 @@ namespace Maze
                 if (!(satyr is CaptiveSatyr freed && freed.rescued))
                 {
                     satyr.warned = true;
-                    Console.WriteLine("（もう一度 {0} にぶつかると攻撃する）", satyr.name);
+                    Lang.WriteLine("（もう一度 {0} にぶつかると攻撃する）", satyr.name);
                 }
                 tick();
                 return;
@@ -1831,7 +1831,7 @@ namespace Maze
             if (cow != null && !cow.warned && hero.charmed <= 0)
             {
                 cow.warned = true;
-                Console.WriteLine("金色に輝く牛だ…太陽神ヘリオスの牛に手を出せば、神々の怒りを買うだろう。（もう一度ぶつかると攻撃する）");
+                Lang.WriteLine("金色に輝く牛だ…太陽神ヘリオスの牛に手を出せば、神々の怒りを買うだろう。（もう一度ぶつかると攻撃する）");
                 tick();
                 return;
             }
@@ -1856,14 +1856,14 @@ namespace Maze
         {
             if (isStraitWall(x) || (floor == IsleFloor && x >= SeaX))      // 6階の海峡の壁と、8階の海の岩
             {
-                Console.WriteLine("この岩は硬くて歯が立たない");
+                Lang.WriteLine("この岩は硬くて歯が立たない");
                 return;
             }
-            Console.WriteLine("がんがんがん");
+            Lang.WriteLine("がんがんがん");
             CombatLog.AddDig(hero, DigStage.Knock);
             if (digRnd.Next(100) >= Math.Max(10, Math.Min(50, 10 + hero.strength * 10))) return;
             maze.breakWall(x, y);
-            Console.WriteLine("{0} は壁を砕いた！", hero.name);
+            Lang.WriteLine("{0} は壁を砕いた！", hero.name);
             CombatLog.AddDig(hero, DigStage.Break);
         }
 
@@ -1882,7 +1882,7 @@ namespace Maze
         {
             Altar altar = entitylist.OfType<Altar>().FirstOrDefault(a => a.xpos == hero.xpos && a.ypos == hero.ypos);
             if (altar == null || altar.embeddedGem != null) return;
-            Console.WriteLine("台座には宝石をはめるくぼみがある。（持ち物の一覧で宝石を選び、u ではめ込む）");
+            Lang.WriteLine("台座には宝石をはめるくぼみがある。（持ち物の一覧で宝石を選び、u ではめ込む）");
         }
 
         public void ctrlUp()
@@ -1928,8 +1928,9 @@ namespace Maze
                 Potion potion = Potion.CreateHealing(maze);
                 potion.graph = ' ';
                 hero.itemlist.Add(new Item(potion));
-                Console.WriteLine("{0}：「ここまで来れば大丈夫。ありがとう！ これはお礼だよ」（金貨{1}枚と Healing Potion をもらった）", captive.name, CaptiveSatyr.RewardGold);
+                Lang.WriteLine("{0}：「ここまで来れば大丈夫。ありがとう！ これはお礼だよ」（金貨{1}枚と Healing Potion をもらった）", captive.name, CaptiveSatyr.RewardGold);
                 CombatLog.AddGive(captive, hero, potion, CaptiveSatyr.RewardGold);
+                captive.leaveBelongings(maze, floor, entitylist);       // 持ち物ごと消えないように
                 entitylist.Remove(captive);
             }
 
@@ -2075,20 +2076,20 @@ namespace Maze
         {
             if (altar.embeddedGem != null)
             {
-                Console.WriteLine("この祭壇にはすでに宝石が嵌まっている");
+                Lang.WriteLine("この祭壇にはすでに宝石が嵌まっている");
                 CombatLog.AddEmbed(user, gem, altar, false);
                 return;
             }
             if (!gem.isLarge || gem.ability == Gem.GemAbility.None || gem.ability != altar.season)
             {
-                Console.WriteLine("…何も起きなかった");
+                Lang.WriteLine("…何も起きなかった");
                 CombatLog.AddEmbed(user, gem, altar, false);
                 return;
             }
             altar.embeddedGem = gem;
             user.itemlist.RemoveAt(itemIndex);
             gem.revealByEffect();
-            Console.WriteLine("{0} を祭壇に嵌め込んだ！", gem.name);
+            Lang.WriteLine("{0} を祭壇に嵌め込んだ！", gem.name);
             CombatLog.AddEmbed(user, gem, altar, true);
         }
 
@@ -2228,12 +2229,12 @@ namespace Maze
             }
             catch (System.IO.IOException ex)
             {
-                Console.WriteLine("ファイルを開けませんでした");
+                Lang.WriteLine("ファイルを開けませんでした");
                 Console.WriteLine(ex.Message);
             }
             catch (System.UnauthorizedAccessException ex)
             {
-                Console.WriteLine("ファイルの書き込み権限がありません");
+                Lang.WriteLine("ファイルの書き込み権限がありません");
                 Console.WriteLine(ex.Message);
             }
         }
@@ -2257,17 +2258,17 @@ namespace Maze
             }
             catch (System.IO.IOException ex)
             {
-                Console.WriteLine("ファイルを開けませんでした");
+                Lang.WriteLine("ファイルを開けませんでした");
                 Console.WriteLine(ex.Message);
             }
             catch (System.UnauthorizedAccessException ex)
             {
-                Console.WriteLine("ファイルの読み込み権限がありません");
+                Lang.WriteLine("ファイルの読み込み権限がありません");
                 Console.WriteLine(ex.Message);
             }
             catch (System.Runtime.Serialization.SerializationException ex)
             {
-                Console.WriteLine("セーブデータの形式が古いため読み込めません（新規ゲームを開始してください）");
+                Lang.WriteLine("セーブデータの形式が古いため読み込めません（新規ゲームを開始してください）");
                 Console.WriteLine(ex.Message);
             }
         }

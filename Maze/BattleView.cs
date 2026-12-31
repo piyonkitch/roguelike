@@ -358,7 +358,7 @@ namespace Maze
             a.fig = EnemyDesigns.Create(e, Math.Max(0, ci));
             if (e == logic.hero) a.label = "Hero";
             else if (ci >= 0 && !IsHelper(e)) a.label = "COM" + (ci + 1);
-            else a.label = e.name;
+            else a.label = Lang.T(e.name);
             if (e is Dragon) a.x -= 22;
             return a;
         }
@@ -369,7 +369,7 @@ namespace Maze
         // 物・穴・壁・階段など、HP バーのない登場物
         static Actor MakeObject(Figure fig, float x, int dir, string label, Entity e)
         {
-            return new Actor { e = e, fig = fig, x = x, dir = dir, label = label, hpBar = false };
+            return new Actor { e = e, fig = fig, x = x, dir = dir, label = Lang.T(label), hpBar = false };
         }
 
         // 各段の地面の高さ（高さ 340 の画面での値。実際の画面の高さに比例させて使う → GroundY()）
@@ -1182,7 +1182,7 @@ namespace Maze
             g.ResetTransform();
             if (VaseArt.Enabled) g.DrawImageUnscaled(VaseArt.Gloss(pic.Width, pic.Height), 0, 0);   // 壺の丸みとつや
 
-            DrawOutlined(g, (floorShown == VoyageScene ? "" : "地下" + (IsSeaScene(floorShown) ? 8 : floorShown == PalaceScene ? 9 : floorShown >= HallScene ? 10 : floorShown) + "階  ") + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
+            DrawOutlined(g, (floorShown == VoyageScene ? "" : Lang.F("地下{0}階", IsSeaScene(floorShown) ? 8 : floorShown == PalaceScene ? 9 : floorShown >= HallScene ? 10 : floorShown) + "  ") + Lang.T(FloorTitle(floorShown)), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
             DrawFloorTitle(g, now - titleStart);
         }
 
@@ -1218,7 +1218,7 @@ namespace Maze
                 g.DrawLine(p, 20, 74, W - 20, 74);
                 g.DrawLine(p, 20, 136, W - 20, 136);
             }
-            DrawOutlined(g, "地下" + logic.floor + "階", 18f, Color.FromArgb((int)(255 * al), 255, 240, 200), new PointF(W / 2, 80), true);
+            DrawOutlined(g, Lang.F("地下{0}階", logic.floor), 18f, Color.FromArgb((int)(255 * al), 255, 240, 200), new PointF(W / 2, 80), true);
             DrawOutlined(g, FloorTitle(logic.floor), 11f, Color.FromArgb((int)(255 * al), 230, 210, 170), new PointF(W / 2, 112), true);
         }
 
@@ -1917,7 +1917,7 @@ namespace Maze
 
                 case CombatKind.Wave:
                     DrawWave(g, lane, Math.Sign(ev.damage), lt, D, S, time);
-                    DrawRising(g, (ev.rock ? "岩に激突！" : "大波！") + (ev.hurt > 0 ? " -" + ev.hurt : ""), Color.FromArgb(150, 210, 255), head, lt - (ev.rock ? 0.6f : 0.3f) * D, fs);
+                    DrawRising(g, Lang.T(ev.rock ? "岩に激突！" : "大波！") + (ev.hurt > 0 ? " -" + ev.hurt : ""), Color.FromArgb(150, 210, 255), head, lt - (ev.rock ? 0.6f : 0.3f) * D, fs);
                     break;
 
                 case CombatKind.Raft:
@@ -1927,13 +1927,13 @@ namespace Maze
                     int logs = Math.Min(CalypsoQuest.TimberNeeded, ev.damage);
                     float left = 218 - logs * 9 * S;
                     if (placed && (logs > 0 || ev.sail)) DrawRaft(g, left, left + logs * 18 * S, lane.groundY - 9 * S, S, logs, ev.sail, time);
-                    DrawRising(g, ev.success ? "筏ができた！" : "木材 " + logs + "/" + CalypsoQuest.TimberNeeded + (ev.sail ? "・帆布" : ""), Color.Gold, head, lt - 0.4f * D, fs, 1200);
+                    DrawRising(g, ev.success ? "筏ができた！" : Lang.F("木材 {0}/{1}", logs, CalypsoQuest.TimberNeeded) + (ev.sail ? Lang.T("・帆布") : ""), Color.Gold, head, lt - 0.4f * D, fs, 1200);
                     break;
                 }
 
                 case CombatKind.Lightning:
                     DrawLightning(g, lane, head, lt, D, S);
-                    DrawRising(g, "雷！ -" + ev.damage, Color.FromArgb(255, 245, 140), head, lt - 0.3f * D, fs);
+                    DrawRising(g, Lang.T("雷！") + " -" + ev.damage, Color.FromArgb(255, 245, 140), head, lt - 0.3f * D, fs);
                     break;
 
                 case CombatKind.Talk:
@@ -2069,7 +2069,7 @@ namespace Maze
             {
                 float u = Clamp01((lt - 0.1f * D) / (0.6f * D)), side = (float)Math.Cos(u * 2 * Math.PI);
                 if (ev.success || lt < 0.7f * D) DrawDisc(g, new PointF(s.atk.x + side * 26 * S, lane.groundY - 62 * S), Math.Max(2.5f, 8 * S * Math.Abs(side)), 8 * S);
-                DrawRising(g, ev.success ? "ぐるり！ " + ev.damage + "回" : "足が円から出た！", ev.success ? Color.White : Color.FromArgb(255, 120, 90), head, lt - 0.55f * D, fs, 1100);
+                DrawRising(g, ev.success ? Lang.F("ぐるり！ {0}回", ev.damage) : "足が円から出た！", ev.success ? Color.White : Color.FromArgb(255, 120, 90), head, lt - 0.55f * D, fs, 1100);
                 return;
             }
             // 記録の旗と、1マスごとの目盛り
@@ -2087,7 +2087,7 @@ namespace Maze
                 PointF p = new PointF(x0 + (land - x0) * v, y0 + (gy - 3 - y0) * v - (float)Math.Sin(v * Math.PI) * 90 * S);
                 DrawDisc(g, p, 9 * S, (v < 1 ? 3.5f : 2.5f) * S);
             }
-            DrawRising(g, ev.far + " マス！", ev.far >= PhaeaciaQuest.WinDistance ? Color.Gold : Color.White, new PointF(Math.Min(land, pic.Width - 40), gy - 46 * S), lt - 0.72f * D, fs + 1, 1300);
+            DrawRising(g, Lang.F("{0} マス！", ev.far), ev.far >= PhaeaciaQuest.WinDistance ? Color.Gold : Color.White, new PointF(Math.Min(land, pic.Width - 40), gy - 46 * S), lt - 0.72f * D, fs + 1, 1300);
         }
 
         const float StoneAt = 0.72f;    // 船旅: 帰りの船が石になる時刻（場面の長さに対する割合）
@@ -2294,7 +2294,7 @@ namespace Maze
                 case UseEffect.Ambrosia:
                     DrawAura(g, body, 38 * S * (1 + 0.1f * (float)Math.Sin(after * 0.02f)), Color.FromArgb(255, 225, 120), glowAl);
                     DrawSparkles(g, body, 32 * S, Color.FromArgb(255, 245, 190), after, "+");
-                    text = "最大 HP +" + Ambrosia.HitUp; tc = Color.Gold; break;
+                    text = Lang.F("最大 HP +{0}", Ambrosia.HitUp); tc = Color.Gold; break;
                 case UseEffect.Amnesia:
                     using (Font f = new Font("Meiryo UI", 8 + 4 * lane.scale, FontStyle.Bold))
                         for (int i = 0; i < 3; i++)
@@ -2427,7 +2427,7 @@ namespace Maze
         }
 
         // 下から上へ浮かんで消える文字。it は表示を始めてからの経過（負なら出さない）
-        static void DrawRising(Graphics g, string text, Color c, PointF p, float it, float size, float life = 1100)
+        void DrawRising(Graphics g, string text, Color c, PointF p, float it, float size, float life = 1100)
         {
             if (text == null || it < 0 || it > life) return;
             float al = it < life - 350 ? 1 : 1 - (it - (life - 350)) / 350f;
@@ -2477,11 +2477,14 @@ namespace Maze
         // 吹き出し（Satyr の台詞など）。anchor は話す人の頭上
         void DrawBubble(Graphics g, string text, PointF anchor, float al, float scale)
         {
+            text = Lang.T(text);
             if (string.IsNullOrEmpty(text) || al <= 0.01f) return;
             using (Font f = new Font("Meiryo UI", scale >= 0.9f ? 8.5f : 7f, FontStyle.Bold))
             {
                 float maxW = 150;
                 SizeF sz = g.MeasureString(text, f, (int)maxW);
+                // 長い文（英語など）で上へはみ出すときは、幅を広げて行を減らす
+                while (anchor.Y - sz.Height - 22 < 18 && maxW < pic.Width - 30) sz = g.MeasureString(text, f, (int)(maxW += 30));
                 float x = Math.Max(4, Math.Min(pic.Width - sz.Width - 12, anchor.X - sz.Width / 2 - 5));
                 RectangleF box = new RectangleF(x, anchor.Y - sz.Height - 22, sz.Width + 10, sz.Height + 8);
                 using (GraphicsPath path = new GraphicsPath())
@@ -2682,14 +2685,14 @@ namespace Maze
                 case CombatKind.Freeze: text = "凍結！"; c = Color.PaleTurquoise; break;
                 case CombatKind.Web: text = "糸！"; c = Color.WhiteSmoke; break;
                 case CombatKind.Arrow: text = ev.damage > 0 ? "-" + ev.damage : "はね返された"; c = ev.damage > 0 ? Color.White : Color.Silver; break;
-                case CombatKind.Stool: text = "足台！ -" + ev.damage; c = Color.FromArgb(255, 150, 110); break;
+                case CombatKind.Stool: text = Lang.T("足台！") + " -" + ev.damage; c = Color.FromArgb(255, 150, 110); break;
                 case CombatKind.Rock: text = ev.damage > 0 ? "-" + ev.damage : "それた"; c = ev.damage > 0 ? Color.FromArgb(255, 90, 70) : Color.Silver; break;
                 case CombatKind.AcidSpit: text = ev.damage > 0 ? "錆びた！" : "酸"; c = Color.YellowGreen; break;
                 case CombatKind.Charm: text = "魅了！"; c = Color.HotPink; break;
                 case CombatKind.Polymorph: text = "豚化！"; c = Color.Pink; break;
-                case CombatKind.Frostbite: text = "凍傷 -" + ev.damage; c = Color.LightSkyBlue; break;
+                case CombatKind.Frostbite: text = Lang.T("凍傷") + " -" + ev.damage; c = Color.LightSkyBlue; break;
                 case CombatKind.Petrify:
-                    text = ev.damage >= 3 ? "石になった！" : "石化 " + ev.damage + "/2";
+                    text = ev.damage >= 3 ? "石になった！" : Lang.T("石化") + " " + ev.damage + "/2";
                     c = ev.damage >= 3 ? Color.Silver : Color.FromArgb(200, 230, 170);
                     break;
                 case CombatKind.Meet: text = "予言者テイレシアス"; c = Color.Gold; break;
@@ -2700,6 +2703,7 @@ namespace Maze
         // 壺絵の名前: 壺に書き入れた文字のように黒で書く（読みやすいよう地の色で薄く縁取る）
         static void DrawInscribed(Graphics g, string s, float size, PointF p)
         {
+            s = Lang.T(s);
             using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
             {
                 SizeF sz = g.MeasureString(s, f);
@@ -2713,12 +2717,14 @@ namespace Maze
             }
         }
 
-        static void DrawOutlined(Graphics g, string s, float size, Color c, PointF p, bool center)
+        // center のときは p.X を中心に書く。画面の端にかかるときは、中に収まるようにずらす
+        void DrawOutlined(Graphics g, string s, float size, Color c, PointF p, bool center)
         {
+            s = Lang.T(s);
             using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
             {
                 SizeF sz = g.MeasureString(s, f);
-                float x = center ? p.X - sz.Width / 2 : p.X, y = p.Y;
+                float x = center ? Math.Max(0, Math.Min(pic.Width - sz.Width, p.X - sz.Width / 2)) : p.X, y = p.Y;
                 using (Brush sh = new SolidBrush(Color.FromArgb(c.A * 3 / 4, 0, 0, 0)))
                 {
                     g.DrawString(s, f, sh, x - 1, y); g.DrawString(s, f, sh, x + 1, y);

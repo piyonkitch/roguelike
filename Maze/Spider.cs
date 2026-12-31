@@ -118,7 +118,7 @@ namespace Maze
             {
                 victim.frozen = WebTurns;
                 victim.frozenBy = this;
-                Console.WriteLine("{0} の糸が {1} にからみついた！", name, victim.name);
+                Lang.WriteLine("{0} の糸が {1} にからみついた！", name, victim.name);
                 CombatLog.Add(this, victim, CombatKind.Web, 0);
                 return;
             }

@@ -66,7 +66,7 @@ namespace Maze
                 if (e is Companion c && c.isInactive) continue;
                 if (Math.Abs(e.xpos - xpos) + Math.Abs(e.ypos - ypos) != 1) continue;
                 if (rnd.Next(100) >= SpitChance) break;
-                Console.WriteLine("{0} が {1} に酸を吐いた！", name, e.name);
+                Lang.WriteLine("{0} が {1} に酸を吐いた！", name, e.name);
                 bool rusted = e.armor != null && !e.armor.isRust && e.armor.needsProtect;
                 if (e.armor != null) e.armor.rust();
                 CombatLog.Add(this, e, CombatKind.AcidSpit, rusted ? 1 : 0);

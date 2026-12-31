@@ -89,7 +89,7 @@ namespace Maze
 
             if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 4)
             {
-                Console.WriteLine("バサバサ");
+                Lang.WriteLine("バサバサ");
             }
         }
     }

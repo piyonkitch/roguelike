@@ -149,21 +149,21 @@ namespace Maze
         static private void useHealing(Entity user)
         {
             CombatLog.SetUseEffect(user, UseEffect.Healing, true);
-            Console.WriteLine("おいしい");
+            Lang.WriteLine("おいしい");
             user.hit = user.hitmax;
         }
 
         static private void usePoison(Entity user)
         {
             CombatLog.SetUseEffect(user, UseEffect.Poison, true);
-            Console.WriteLine("おなかがいたい");
+            Lang.WriteLine("おなかがいたい");
             user.hit--;
         }
 
         static private void useGainStrength(Entity user)
         {
             CombatLog.SetUseEffect(user, UseEffect.GainStrength, true);
-            Console.WriteLine("力がみなぎる");
+            Lang.WriteLine("力がみなぎる");
             if (user.strength < user.strengthmax)
             {
                 user.strength = user.strengthmax;
@@ -177,14 +177,14 @@ namespace Maze
         static private void useLoseStrength(Entity user)
         {
             CombatLog.SetUseEffect(user, UseEffect.LoseStrength, true);
-            Console.WriteLine("脱力している");
+            Lang.WriteLine("脱力している");
             if (user.strength > 0) user.strength--;
         }
 
         static private void useAmnesia(Entity user)
         {
             CombatLog.SetUseEffect(user, UseEffect.Amnesia, true);
-            Console.WriteLine("あれ？");
+            Lang.WriteLine("あれ？");
             user.amnesia = true;
             if (user is Companion companion)
                 companion.clearFailedAltars();
@@ -204,7 +204,7 @@ namespace Maze
             if (!isIdentified())
             {
                 identify(e);        // 飲めば効果がわかる（Scroll と同じ。パーティーみんなに伝わる）
-                Console.WriteLine("（{0} だとわかった）", realname);
+                Lang.WriteLine("（{0} だとわかった）", realname);
             }
         }
 
@@ -226,7 +226,7 @@ namespace Maze
             if (!found) user.itemlist.Add(new Item(this));
 
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
 
         //

@@ -116,7 +116,7 @@ namespace Maze
         {
             ensureTransients();
             failedAltars.Clear();
-            Console.WriteLine("{0} は祭壇のことを忘れてしまった！", name);
+            Lang.WriteLine("{0} は祭壇のことを忘れてしまった！", name);
         }
 
         // 持っている大きな宝石と、それを運ぶ先の祭壇（最も近い空き祭壇で失敗記憶なし）を返す
@@ -170,11 +170,11 @@ namespace Maze
                 if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) <= 1)
                 {
                     lotusDazed = 0;
-                    Console.WriteLine("{0} は {1} を引きずって連れ戻した", target.name, name);
+                    Lang.WriteLine("{0} は {1} を引きずって連れ戻した", target.name, name);
                 }
                 else if (--lotusDazed == 0)
                 {
-                    Console.WriteLine("{0} は我に返った", name);
+                    Lang.WriteLine("{0} は我に返った", name);
                 }
                 return;
             }
@@ -189,7 +189,7 @@ namespace Maze
                 HeliosCattle cow = entitylist.OfType<HeliosCattle>().FirstOrDefault(c => c.hit > 0 && Math.Abs(c.xpos - xpos) + Math.Abs(c.ypos - ypos) == 1);
                 if (cow != null)
                 {
-                    if (cow.killer != this) Console.WriteLine("{0} は飢えに耐えかね、太陽神の牛に手をかけた！", name);
+                    if (cow.killer != this) Lang.WriteLine("{0} は飢えに耐えかね、太陽神の牛に手をかけた！", name);
                     tempted = true;
                     base.manualmove(cow.xpos > xpos ? "→" : cow.xpos < xpos ? "←" : cow.ypos > ypos ? "↓" : "↑", maze, entitylist);
                     tempted = false;
@@ -300,7 +300,7 @@ namespace Maze
                         for (int i = itemlist.Count - 1; i >= 0; i--)
                             if (itemlist[i].entity == gemToDeliver) { itemlist.RemoveAt(i); break; }
                         gemToDeliver.revealByEffect();
-                        Console.WriteLine("{0} は {1} を祭壇に嵌め込んだ！", name, gemToDeliver.name);
+                        Lang.WriteLine("{0} は {1} を祭壇に嵌め込んだ！", name, gemToDeliver.name);
                         CombatLog.AddEmbed(this, gemToDeliver, altarTarget, true);
                     }
                     else
@@ -566,7 +566,7 @@ namespace Maze
                 string itemName = itemlist[i].name;
                 dropToFloor(g, entitylist);
                 itemlist.RemoveAt(i);
-                Console.WriteLine("{0} は {1} を {2} のために置いた", name, itemName, needy.name);
+                Lang.WriteLine("{0} は {1} を {2} のために置いた", name, itemName, needy.name);
                 return;     // 1ターンに1個
             }
         }
@@ -588,7 +588,7 @@ namespace Maze
                 w.putDown = true;
                 dropToFloor(w, entitylist);
                 itemlist.RemoveAt(i);
-                Console.WriteLine("{0} は {1} を {2} のために置いた", name, w.name, hero.name);
+                Lang.WriteLine("{0} は {1} を {2} のために置いた", name, w.name, hero.name);
             }
         }
 
@@ -651,7 +651,7 @@ namespace Maze
                     int n = itemlist[i].num;
                     for (int k = 0; k < n; k++) dropToFloor(s, entitylist);
                     itemlist.RemoveAt(i);
-                    Console.WriteLine("{0} は {1} を置いていった", name, itemName);
+                    Lang.WriteLine("{0} は {1} を置いていった", name, itemName);
                     continue;
                 }
                 bool use;
@@ -863,7 +863,7 @@ namespace Maze
         private void castMagic(int dx, int dy, char sym, MazeAlgo maze, List<Entity> entitylist)
         {
             mp--;   // MP消費
-            Console.WriteLine("{0} は魔法を放った！ (MP {1}/{2})", name, mp, mpmax);
+            Lang.WriteLine("{0} は魔法を放った！ (MP {1}/{2})", name, mp, mpmax);
 
             for (int step = 1; step <= 2; step++)
             {
@@ -883,7 +883,7 @@ namespace Maze
                     if (e.isNonHostile)
                     {
                         // Teiresias・降参した Circe は当たっても倒れない（クエストの案内役を倒してしまわないため）
-                        Console.WriteLine("{0} に魔法が当たったが、びくともしない", e.name);
+                        Lang.WriteLine("{0} に魔法が当たったが、びくともしない", e.name);
                         CombatLog.Add(this, e, CombatKind.Magic, 0);
                         continue;
                     }
@@ -891,19 +891,19 @@ namespace Maze
                     int damage = magicRnd.Next(1, 3); // 1〜2ダメージ
                     e.hit -= damage;
                     CombatLog.Add(this, e, CombatKind.Magic, damage);
-                    Console.WriteLine("{0} は {1} に魔法で {2} のダメージを与えた", name, e.name, damage);
+                    Lang.WriteLine("{0} は {1} に魔法で {2} のダメージを与えた", name, e.name, damage);
 
                     if (e.hit <= 0)
                     {
                         e.becomeCorpse();
-                        Console.WriteLine("{0} は {1} を魔法で倒した", name, e.name);
+                        Lang.WriteLine("{0} は {1} を魔法で倒した", name, e.name);
                         experience++;
                         if (experience >= 5)
                         {
                             hitmax += magicRnd.Next(3) + 1;
                             mpmax += magicRnd.Next(3) + 1;
                             experience = 0;
-                            Console.WriteLine("{0} はレベルアップした！ MPmax={1}", name, mpmax);
+                            Lang.WriteLine("{0} はレベルアップした！ MPmax={1}", name, mpmax);
                         }
                     }
                 }
@@ -964,14 +964,14 @@ namespace Maze
                         weapon = null;
                     }
                     newWeapon.wield(this);
-                    Console.WriteLine("{0} は {1} を装備した", name, newWeapon.name);
+                    Lang.WriteLine("{0} は {1} を装備した", name, newWeapon.name);
                 }
                 else
                 {
                     // 弱い武器はdrop
                     dropToFloor(e, entitylist);
                     itemlist.RemoveAt(i);
-                    Console.WriteLine("{0} は弱い {1} を捨てた", name, e.name);
+                    Lang.WriteLine("{0} は弱い {1} を捨てた", name, e.name);
                 }
             }
 
@@ -1000,14 +1000,14 @@ namespace Maze
                         armor = null;
                     }
                     newArmor.wear(this);
-                    Console.WriteLine("{0} は {1} を着用した", name, newArmor.name);
+                    Lang.WriteLine("{0} は {1} を着用した", name, newArmor.name);
                 }
                 else
                 {
                     // 弱い鎧はdrop
                     dropToFloor(e, entitylist);
                     itemlist.RemoveAt(i);
-                    Console.WriteLine("{0} は弱い {1} を捨てた", name, e.name);
+                    Lang.WriteLine("{0} は弱い {1} を捨てた", name, e.name);
                 }
             }
 
@@ -1027,7 +1027,7 @@ namespace Maze
                 {
                     for (int k = 0; k < itemlist[i].num; k++) dropToFloor(itemlist[i].entity, entitylist);
                     itemlist.RemoveAt(i);
-                    Console.WriteLine("{0} は害のある {1} を捨てた", name, itemName);
+                    Lang.WriteLine("{0} は害のある {1} を捨てた", name, itemName);
                 }
                 else if (!(itemlist[i].entity is Potion p && p.isKnownHealing) || needsHealing)
                 {

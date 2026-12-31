@@ -43,7 +43,7 @@ namespace Maze
         {
             if (graph != '%') return;
             user.hit = Math.Min(user.hitmax, user.hit + MeatHeal);
-            if (!user.suppressConsole) Console.WriteLine("{0} は太陽神の牛の肉を食べた（HP +{1}）", user.name, MeatHeal);
+            if (!user.suppressConsole) Lang.WriteLine("{0} は太陽神の牛の肉を食べた（HP +{1}）", user.name, MeatHeal);
         }
 
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity target)

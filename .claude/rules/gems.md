@@ -21,6 +21,7 @@ paths:
 
 - `power` フィールド: 1=小さな原石（通常効果）, 2=大きな原石（強化効果・クエスト対象）
 - 宝石は Bat 以外のすべてのキャラクター（Hero・Companion・Satyr・Orc・Kobold 等）が拾える（Bat は `levitation=true` のため不可）
+- **大きな原石を拾わない者**（`Entity.leavesLargeGems`）: Dwarf（パーティーが攻撃できないので取り戻せない）と捕らわれた Satyr（階段で去る）。拾われると祭壇のクエストを終えられず、5階へ進めなくなるため（2階を800ターン歩くボットで約2%起きていた）。小さな宝石は拾う。前の版のセーブで持っていれば、自分の番に足元に置く（`putDownLargeGems()`）。攻撃できない者や途中でいなくなる者を足したら、同じように true にすること
 - Companion は宝石を `findNearestItem()` で検索・自動収集する
 - 同一セルに複数の宝石がある場合は歩くだけですべて拾う（スタックしない）
 - **生まれつきの力**: `Entity.innateBarrier`・`innateCrit`（virtual、既定 0）を上書きすると、宝石を持たせずに同じ力を持たせられる（`getGemBarrier()`・`getGemCritChance()`・`getGemCritPower()` が宝石と合わせて一番強いものを使う）。宝石を持たせると倒したとき床に落ちるため。今は7階の狼（冬の牙＝クリティカル 2）と獅子（夏のたてがみ＝結界 2）

@@ -153,13 +153,13 @@ namespace Maze
             {
                 int i = rnd.Next(nonIdentified.Count());
                 nonIdentified[i].identify(user);
-                Console.WriteLine("何かがわかった気がする");
+                Lang.WriteLine("何かがわかった気がする");
                 CombatLog.SetUseEffect(user, UseEffect.Identify, true);
                 effectShown = true;
             }
             else
             {
-                Console.WriteLine("損した気分がした");
+                Lang.WriteLine("損した気分がした");
                 CombatLog.SetUseEffect(user, UseEffect.Identify, false);
             }
         }
@@ -168,12 +168,12 @@ namespace Maze
         {
             if (user.weapon == null)
             {
-                Console.WriteLine("損した気がする");
+                Lang.WriteLine("損した気がする");
                 CombatLog.SetUseEffect(user, UseEffect.EnchantWeapon, false);
                 return;
             }
             user.weapon.enchant();
-            Console.WriteLine("武器が青白く輝いた");
+            Lang.WriteLine("武器が青白く輝いた");
             CombatLog.SetUseEffect(user, UseEffect.EnchantWeapon, true);
             effectShown = true;
         }
@@ -182,12 +182,12 @@ namespace Maze
         {
             if (user.armor == null)
             {
-                Console.WriteLine("損した気がする");
+                Lang.WriteLine("損した気がする");
                 CombatLog.SetUseEffect(user, UseEffect.EnchantArmor, false);
                 return;
             }
             user.armor.enchant();
-            Console.WriteLine("鎧が青白く輝いた");
+            Lang.WriteLine("鎧が青白く輝いた");
             CombatLog.SetUseEffect(user, UseEffect.EnchantArmor, true);
             effectShown = true;
         }
@@ -196,12 +196,12 @@ namespace Maze
         {
             if (user.weapon == null)
             {
-                Console.WriteLine("損した気がする");
+                Lang.WriteLine("損した気がする");
                 CombatLog.SetUseEffect(user, UseEffect.ProtectWeapon, false);
                 return;
             }
             user.weapon.protect();
-            Console.WriteLine("武器が金色に輝いた");
+            Lang.WriteLine("武器が金色に輝いた");
             CombatLog.SetUseEffect(user, UseEffect.ProtectWeapon, true);
             effectShown = true;
         }
@@ -210,12 +210,12 @@ namespace Maze
         {
             if (user.armor == null)
             {
-                Console.WriteLine("損した気がする");
+                Lang.WriteLine("損した気がする");
                 CombatLog.SetUseEffect(user, UseEffect.ProtectArmor, false);
                 return;
             }
             user.armor.protect();
-            Console.WriteLine("鎧が金色に輝いた");
+            Lang.WriteLine("鎧が金色に輝いた");
             CombatLog.SetUseEffect(user, UseEffect.ProtectArmor, true);
             effectShown = true;
         }
@@ -225,7 +225,7 @@ namespace Maze
             user.frozen = 4 + rnd.Next(4);                  // rogue を参考に、4-8ターン寝る
             user.frozenBy = null;                           // 眠りでは凍傷を負わない
             user.asleep = true;                             // 眠っている間は回復する（Entity.naturalRegen()）
-            Console.WriteLine("眠たい");
+            Lang.WriteLine("眠たい");
             CombatLog.SetUseEffect(user, UseEffect.Sleep, true);
             effectShown = true;
         }
@@ -249,7 +249,7 @@ namespace Maze
             if (effectShown && !isIdentified())
             {
                 identify(e);
-                Console.WriteLine("（{0} だとわかった）", realname);
+                Lang.WriteLine("（{0} だとわかった）", realname);
             }
         }
 
@@ -268,7 +268,7 @@ namespace Maze
             if (!found) user.itemlist.Add(new Item(this));
 
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
 
         //

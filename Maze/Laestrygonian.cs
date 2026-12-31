@@ -78,23 +78,23 @@ namespace Maze
         {
             if (Rnd.Next(100) >= RockChance)
             {
-                Console.WriteLine("{0} の投げた岩は {1} をそれた", name, victim.name);
+                Lang.WriteLine("{0} の投げた岩は {1} をそれた", name, victim.name);
                 CombatLog.Add(this, victim, CombatKind.Rock, 0);
                 return;
             }
             int damage = RockDamage + Rnd.Next(2) - victim.getToughness() / 2 - victim.getGemBarrier();
             if (damage <= 0)
             {
-                Console.WriteLine("{0} の投げた岩が {1} に当たったが、はね返った", name, victim.name);
+                Lang.WriteLine("{0} の投げた岩が {1} に当たったが、はね返った", name, victim.name);
                 CombatLog.Add(this, victim, CombatKind.Rock, 0);
                 return;
             }
             victim.hit -= damage;
-            Console.WriteLine("{0} の投げた岩が {1} に当たった！（{2} のダメージ）", name, victim.name, damage);
+            Lang.WriteLine("{0} の投げた岩が {1} に当たった！（{2} のダメージ）", name, victim.name, damage);
             CombatLog.Add(this, victim, CombatKind.Rock, damage);
             if (victim.hit <= 0)
             {
-                Console.WriteLine("{0} は岩の下敷きになった", victim.name);
+                Lang.WriteLine("{0} は岩の下敷きになった", victim.name);
                 victim.becomeCorpse();
             }
         }

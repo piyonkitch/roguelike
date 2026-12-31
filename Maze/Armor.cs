@@ -103,7 +103,7 @@ namespace Maze
             {
                 isRust = true;
                 hardness = (hardness > 0) ? hardness - 1 : 0;
-                Console.WriteLine("鎧が錆びた");
+                Lang.WriteLine("鎧が錆びた");
             }
         }
 
@@ -128,7 +128,7 @@ namespace Maze
         {
             user.itemlist.Add(new Item(this)); // armor はまとめない
             if (!user.suppressConsole)
-                Console.WriteLine("{0} は {1} を拾った", user.name, this.name);
+                Lang.WriteLine("{0} は {1} を拾った", user.name, this.name);
         }
     }
 }

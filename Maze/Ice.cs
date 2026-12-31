@@ -68,7 +68,7 @@ namespace Maze
             {
                 victim.frozen = rnd.Next(4) + 4;    // 4〜7ターン
                 victim.frozenBy = this;             // 凍っている間、凍傷を負うことがある
-                Console.WriteLine("{0} は凍りついた！", victim.name);
+                Lang.WriteLine("{0} は凍りついた！", victim.name);
                 CombatLog.Add(this, victim, CombatKind.Freeze, 0);
             }
         }

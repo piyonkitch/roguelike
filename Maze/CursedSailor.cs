@@ -76,7 +76,7 @@ namespace Maze
             if (--murmurWait > 0) return;
             if (Math.Abs(target.xpos - xpos) + Math.Abs(target.ypos - ypos) > 4) return;
             string line = Lines[nextLine++ % Lines.Length];
-            Console.WriteLine("{0}：「{1}」", "呪われた乗組員", line);
+            Lang.WriteLine("{0}：「{1}」", "呪われた乗組員", line);
             CombatLog.AddTalk(this, target, line);
             murmurWait = 8 + rnd.Next(6);   // 8〜13ターンおき
         }

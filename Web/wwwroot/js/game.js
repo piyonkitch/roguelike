@@ -1,3 +1,17 @@
+// 言語: このブラウザで選んだもの、なければアドレスの ?lang=en、なければブラウザの言語。C# の Lang.Set() と同じく、日本語でなければ英語
+const pageLanguage = () => {
+    let chosen = null;
+    try { chosen = localStorage.getItem("roguelike.lang"); } catch { }
+    return chosen || new URLSearchParams(location.search).get("lang") || navigator.language || "ja";
+};
+const isJapanese = /^ja\b/i.test(pageLanguage());
+if (!isJapanese) {
+    document.documentElement.lang = "en";
+    document.title = "The Black-Figure Labyrinth";
+    document.querySelector("#app .loading").textContent = "Loading…";
+    document.getElementById("blazor-error-ui").innerHTML = 'Something went wrong and the game stopped. <a href="">Reload</a>';
+}
+
 // 読み込みの進み具合（「読み込み中… 45%」）。Blazor が出す数字はファイルの個数で数えるので、いちばん大きい1個を待つ間 95% ほどで止まって見える。
 // ここでは届いた量で数える。返事の写しを読んで数えるだけで、中身には触らない
 (() => {
@@ -9,7 +23,7 @@
             const { done, value } = await reader.read(), line = document.querySelector("#app .loading");
             if (done || !line) return;
             got += value.length * weight;
-            line.textContent = "読み込み中… " + Math.min(99, Math.floor(got / TOTAL * 100)) + "%";
+            line.textContent = (isJapanese ? "読み込み中… " : "Loading… ") + Math.min(99, Math.floor(got / TOTAL * 100)) + "%";
         }
     };
     window.fetch = async (...args) => {
@@ -46,6 +60,8 @@ window.roguelike = {
         for (const type of this.safari ? ["touchend", "click", "keydown"] : ["keydown", "pointerdown", "pointerup", "click"])
             document.addEventListener(type, () => this.wakeSound(), true);
     },
+    language() { return pageLanguage(); },
+    setTitle(code, title) { document.documentElement.lang = code; document.title = title; },
     // セーブと設定の置き場所（このブラウザの中だけ）。使えない設定のブラウザでは null・false を返す
     read(name) { try { return localStorage.getItem("roguelike." + name); } catch { return null; } },
     write(name, text) { try { localStorage.setItem("roguelike." + name, text); return true; } catch { return false; } },

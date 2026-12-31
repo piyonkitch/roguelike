@@ -66,7 +66,7 @@ namespace Maze
 
         void Say(string line, Entity to)
         {
-            Console.WriteLine("{0}：「{1}」", name, line);
+            Lang.WriteLine("{0}：「{1}」", name, line);
             CombatLog.AddTalk(this, to, line);
         }
 
@@ -90,7 +90,7 @@ namespace Maze
                 Say("玉座の宝石は、わしの一族が磨いたものだ。盗まれて困っておる。4つとも地下4階の祭壇に戻してくれたら、礼にわしのつるはしをやろう", target);
             }
             if (adjacent && !wasAdjacent)
-                Say("金貨を払えば、錆を落としたり、武器や鎧を鍛えたりしてやろう。（ぶつかると頼める。直すのは" + RepairPrice + "枚、鍛えるのは" + enchantPrice + "枚）", target);
+                Say(Lang.F("金貨を払えば、錆を落としたり、武器や鎧を鍛えたりしてやろう。（ぶつかると頼める。直すのは{0}枚、鍛えるのは{1}枚）", RepairPrice, enchantPrice), target);
             wasAdjacent = adjacent;
         }
 
@@ -107,7 +107,7 @@ namespace Maze
             pick.graph = ' ';                   // 拾われた物と同じく、床には表示しない
             hero.itemlist.Add(new Item(pick));
             Say("宝石を戻してくれたのか！ 恩に着る。約束のつるはしだ。構えて壁にぶつかれば、壁を掘れるぞ", hero);
-            Console.WriteLine("{0} は {1} をもらった", hero.name, pick.name);
+            Lang.WriteLine("{0} は {1} をもらった", hero.name, pick.name);
             CombatLog.AddGive(this, hero, pick, 0, true);
         }
 
@@ -119,10 +119,10 @@ namespace Maze
             if (a != null && a.isRust) return Repair(hero, a, "鎧");
             if (w == null && a == null) { Say("鍛える物を身につけてから来な", hero); return false; }
             bool doWeapon = a == null || (w != null && w.sharpness <= a.hardness);
-            if (hero.gold < enchantPrice) { Say("金貨が足りないな（" + enchantPrice + "枚いる）", hero); return false; }
+            if (hero.gold < enchantPrice) { Say(Lang.F("金貨が足りないな（{0}枚いる）", enchantPrice), hero); return false; }
             hero.gold -= enchantPrice;
             if (doWeapon) w.enchant(); else a.enchant();
-            Say((doWeapon ? w.name : a.name) + "を鍛えてやった（+1）。金貨" + enchantPrice + "枚だ", hero);
+            Say(Lang.F("{0}を鍛えてやった（+1）。金貨{1}枚だ", doWeapon ? w.name : a.name, enchantPrice), hero);
             CombatLog.AddGive(this, hero, doWeapon ? (Entity)w : a, 0);
             enchantPrice += EnchantStep;
             return true;
@@ -130,10 +130,10 @@ namespace Maze
 
         bool Repair(Entity hero, Entity gear, string what)
         {
-            if (hero.gold < RepairPrice) { Say("錆を落とすには金貨" + RepairPrice + "枚いるぞ", hero); return false; }
+            if (hero.gold < RepairPrice) { Say(Lang.F("錆を落とすには金貨{0}枚いるぞ", RepairPrice), hero); return false; }
             hero.gold -= RepairPrice;
             gear.repairRust();
-            Say(what + "の錆を落としてやった。金貨" + RepairPrice + "枚だ", hero);
+            Say(Lang.F("{0}の錆を落としてやった。金貨{1}枚だ", what, RepairPrice), hero);
             CombatLog.AddGive(this, hero, gear, 0);
             return true;
         }

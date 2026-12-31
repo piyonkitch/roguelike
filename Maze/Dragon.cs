@@ -94,7 +94,7 @@ namespace Maze
                 bool inside = gx >= 0 && gy >= 0 && gx < Constant.NGRID && gy < Constant.NGRID;   // 地図の外には吐かない
                 if (inside && Math.Abs(gx - xpos) + Math.Abs(gy - ypos) <= 2 && !(gx == xpos && gy == ypos) && breathReaches(maze, gx, gy))
                 {
-                    Console.WriteLine("{0} は見えない相手に向かって、手探りで炎を吐いた", name);
+                    Lang.WriteLine("{0} は見えない相手に向かって、手探りで炎を吐いた", name);
                     foreach (Entity e in entitylist)
                         if (e.isPartyMember && e.hit > 0 && e.xpos == gx && e.ypos == gy) { victim = e; break; }
                     if (victim == null) return;     // 誰もいない所に吐いた
@@ -103,7 +103,7 @@ namespace Maze
             }
             if (victim != null)
             {
-                if (!groping) Console.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
+                if (!groping) Lang.WriteLine("{0} は {1} に炎を吐いた", name, victim.name);
                 // 炎は鎧（固さ）では防げないが、サファイアの結界は効く（ダメージ 2〜3 から結界の値を引く）。
                 // 鎧で防げると Dragon が「固い敵」の1つになってしまうので、鎧を着ても安心できない敵のままにし、
                 // 結界の宝石（2階・3階の宝石クエスト）を集める意味を持たせる
@@ -114,11 +114,11 @@ namespace Maze
                     int iceGuard = victim.armor is CrystalMail ? CrystalMail.BreathGuard : 0;
                     int fire = rnd.Next(2) + 2;
                     int damage = Math.Max(0, fire - barrier - iceGuard);
-                    if (iceGuard > 0 && fire - barrier > 0) Console.WriteLine("氷の鎧が炎を受け止めた");
+                    if (iceGuard > 0 && fire - barrier > 0) Lang.WriteLine("氷の鎧が炎を受け止めた");
                     if (barrier > 0) Entity.revealGemEffect(victim, Gem.GemAbility.Barrier);
                     if (damage == 0)
                     {
-                        Console.WriteLine("炎は {0} の結界に阻まれた", victim.name);
+                        Lang.WriteLine("炎は {0} の結界に阻まれた", victim.name);
                         CombatLog.Add(this, victim, CombatKind.Barrier, 0);
                         return;
                     }
@@ -127,7 +127,7 @@ namespace Maze
                     if (victim.hit <= 0)
                     {
                         victim.becomeCorpse();      // 近接攻撃で倒れたときと同じく、死体になり持ち物を落とす
-                        Console.WriteLine("{0} は {1} を倒した", name, victim.name);
+                        Lang.WriteLine("{0} は {1} を倒した", name, victim.name);
                     }
                 }
                 else

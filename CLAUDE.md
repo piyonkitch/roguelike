@@ -46,6 +46,8 @@ roguelike/
     ├── Gem.cs              # 宝石エンティティ（graph='*'）本物・偽物共通クラス
     ├── Altar.cs            # 祭壇エンティティ（graph='_'）4階に4つ配置
     ├── CombatLog.cs        # 戦闘ビューに出す場面の記録（CombatEvent・CombatLog）。ブラウザ版と共用
+    ├── Lang.cs             # 言語の切り替え。画面に出す文はここを通す（Lang.WriteLine・F・T）
+    ├── LangEn.cs           # 英語の訳の表（日本語の文 → 英語）
     ├── MapCells.cs         # 地図のマスに何を何色で描くか。ブラウザ版と共用
     ├── BattleView.cs       # 戦闘ビュー（画面左）: タイムライン・エフェクト・背景
     ├── StickFigure.cs      # スティックマン描画基盤（Pose・Anim・Figure・Humanoid・WeaponArt）
@@ -83,6 +85,7 @@ roguelike/
 | `.claude/rules/floor-9.md` | パイエーケス人の国: 町の地図、宴と歌、3つの贈り物（番犬・竪琴）、市、円盤投げ、強さを測った数字 |
 | `.claude/rules/floor-10.md` | イタケー: 船旅、変装と準備、弓の競技、求婚者との戦い、再会と結末の窓、強さを測った数字 |
 | `.claude/rules/battle-view.md` | 戦闘ビューの場面と演出、壺絵、効果音（敵・武器・アイテムを足したときに直す所） |
+| `.claude/rules/lang.md` | 言語の切り替え（日本語・英語）: 文の書き方、訳し漏れの探し方、言語の足し方 |
 | `.claude/rules/web.md` | ブラウザ版の作り、起動のしかた、進み具合 |
 | `.claude/rules/save-load.md` | セーブの形、古いセーブの読み込み |
 
@@ -157,6 +160,7 @@ roguelike/
 
 ## 既知の設計上の注意点
 
+- **画面に出す文は `Lang` を通す**: メッセージは `Console.WriteLine` ではなく `Lang.WriteLine`、数字の入る文は `Lang.F("金貨{0}枚", n)`。文を足す・直したら `Maze/LangEn.cs` の訳も直し、`python Web/tools/check-lang.py` で漏れがないか確かめる（`.claude/rules/lang.md`）
 - ゲームオーバー判定は `Logic` ではなく `Form1.show()` 内で行われている（`Form1.cs` にコメントあり）
 - **乱数は `Rng.Create()` で作る**（`Rng.cs`）。`new Random()` は時計から種を作るので、短い間に続けて作ると同じ種になる。`Rng` は1つの乱数から種を配るので、続けて作っても同じ種にならない。種を固定したい所（戦闘ビューの背景・効果音）だけは `new Random(種)` のまま
 - `entitylist` を `foreach` 中に変更できないため、死体の持ち物ドロップは `tick()` 内でループ外に分離して処理している
