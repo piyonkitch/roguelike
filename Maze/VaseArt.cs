@@ -215,7 +215,7 @@ namespace Maze
                         // 階ごとの模様（VaseScenery）。使えるのは、上の帯か、1つ上の段の名前と HP の札より下
                         float top = i == 0 ? 49 : grounds[i - 1] + 44 * Math.Max(0.6f, scale);
                         VaseScenery.Draw(c, floor, W, top, gy, scale);
-                        if (floor != 6 && floor != 80 && floor != 81)     // 6階と、8階の海（BattleView の SeaScene・StormScene）の地面は動く波（VaseScenery.DrawWaves）
+                        if (floor != 6 && (floor < 80 || floor > 82))     // 6階と、海の場面（BattleView の SeaScene・StormScene・VoyageScene）の地面は動く波（VaseScenery.DrawWaves）
                             c.DrawLine(0, gy + 1.5f, W, gy + 1.5f, Stroke(Ink, 3f * Math.Max(0.6f, scale)));
                     }
 
@@ -321,6 +321,10 @@ namespace Maze
         public bool crown;          // 金の冠（パイエーケス人の王と王妃）
         public bool lyre;           // 竪琴を抱える（歌い手デーモドコス）
         public bool discus;         // 円盤を持つ（若者エウリュアロス）
+        public bool athena;         // 女神アテーナー（飾りの高い兜と、蛇のふちどりのアイギス）
+        public bool veil;           // 頭からかぶる布（ペーネロペー・乳母エウリュクレイア）
+        public bool wreath;         // 宴の葉の冠（求婚者。頭の2人は金）
+        public bool mantle;         // 片方の肩から掛ける布（求婚者・テーレマコス。鎧を着たら描かない）
         public int trim;            // 飾りの色（0 なし・1 赤・2 白）
         public VaseFall fall = VaseFall.Topple;
     }
@@ -494,7 +498,7 @@ namespace Maze
             OLimb(c, skin, skinLn, V(r.lElbow), V(r.lHand), 5f * H, 3.8f * H);
 
             // 丸い盾（背中に負う。胴の鎧が隠れないように）
-            if (o.shield && !pig && !a.hideWeapon)
+            if (o.shield && !pig && !a.hideWeapon && !a.rags)
             {
                 SKPoint cc = Add(Mid(sh0, hip, 0.35f), Add(Mul(n, -9 * H), Mul(u, 0)));
                 float R = 15 * H;
@@ -570,7 +574,42 @@ namespace Maze
                 Disc(c, Ink, Add(V(r.rFoot), P(3 * H, -1)), 3f * H);
             }
 
+            if (o.mantle && armor == null && !robe)
+            {
+                SKPoint hem = Add(hip, Mul(u, -13 * H));
+                OPoly(c, o.trim == 1 ? Red : Ink, o.trim == 1 ? Ink : Clay, 1.0f, Add(sh, Mul(n, -11 * H)), Add(sh, Mul(n, -3 * H)), Add(waist, Mul(n, 7 * H)), Add(hem, Mul(n, 12 * H)), Add(hem, Mul(n, -11 * H)), Add(waist, Mul(n, -8 * H)));
+                SKColor fold = o.trim == 1 ? Ink : Clay;
+                for (int i = 0; i < 3; i++) Ln(c, fold, 0.9f, Add(sh, Mul(n, (-9 + i * 2.5f) * H)), Add(hem, Mul(n, (-6 + i * 7) * H)));
+                for (int i = 0; i < 6; i++) Disc(c, White, Mid(Add(hem, Mul(n, -10 * H)), Add(hem, Mul(n, 11 * H)), (i + 0.5f) / 6f), 1.1f * H);
+            }
+            if (o.athena)      // アイギス: うろこの胸当てと、ふちの小さな蛇
+            {
+                SKPoint[] ag = { Add(sh, Mul(n, -11 * H)), Add(sh, Mul(n, 11 * H)), Add(waist, Mul(n, 10 * H)), Add(waist, Mul(n, -10 * H)) };
+                OPoly(c, VaseItems.Ochre, Ink, 1.0f, ag);
+                for (int row = 0; row < 3; row++) for (int i = -2; i <= 2; i++) Disc(c, Ink, Add(Add(waist, Mul(u, (4 + row * 6) * H)), Mul(n, (i * 4 + row % 2 * 2) * H)), 0.9f * H);
+                for (int i = 0; i < 6; i++) { SKPoint q = Mid(ag[2], ag[3], i / 5f); Bez(c, Ink, 1.5f * H, q, Add(q, P(4 * H, 3 * H)), Add(q, P(-3 * H, 5 * H)), Add(q, P(1 * H, 8 * H + (float)Math.Sin(a.time * 3 + i) * H))); }
+                ODisc(c, White, Ink, Mid(sh0, waist, 0.4f), 3.6f * H, 0.9f);       // ゴルゴンの首の飾り
+            }
             Head(c, h, r, o, a, skin, skinLn, H);
+            if (o.veil)
+            {
+                SKPoint q = V(r.head); float R = r.headR;
+                OPoly(c, Ink, skinLn == Ink ? Clay : skinLn, 1.0f, P(q.X + R * 0.35f, q.Y - R * 1.05f), P(q.X - R * 0.4f, q.Y - R * 1.3f), P(q.X - R * 1.35f, q.Y - R * 0.4f), Add(sh, P(-12 * H, 4 * H)), P(hip.X - 15 * H, hip.Y + 4 * H),
+                      Add(sh, P(-3 * H, 8 * H)), P(q.X - R * 0.35f, q.Y + R * 0.6f), P(q.X - R * 0.2f, q.Y - R * 0.5f));
+                Ln(c, o.trim == 2 ? White : Red, 1.6f * H, P(q.X + R * 0.25f, q.Y - R * 0.95f), P(q.X - R * 0.25f, q.Y - R * 0.4f), P(q.X - R * 0.4f, q.Y + R * 0.6f), Add(sh, P(-4 * H, 7 * H)));
+            }
+            if (o.wreath && !pig)
+                for (int i = 0; i < 6; i++) Disc(c, o.trim == 1 ? VaseItems.Ochre : Red, Add(V(r.head), Dir(1.9f + i * 0.42f, r.headR * 1.03f)), r.headR * 0.26f);
+            if (a.rags && !pig)
+            {
+                PointF[] rg = Humanoid.RagShape(r, H, a.time);
+                SKPoint[] pts = new SKPoint[rg.Length];
+                for (int i = 0; i < pts.Length; i++) pts[i] = V(rg[i]);
+                OPoly(c, Ink, Clay, 1.2f, pts);
+                SKPoint q = Mid(hip, sh0, 0.4f);        // つぎあて
+                for (int i = 0; i < 4; i++) { Ln(c, Clay, 0.9f, Add(q, P((-10 + i * 3) * H, -4 * H)), Add(q, P((-10 + i * 3) * H, -1 * H))); Ln(c, Clay, 0.9f, Add(q, P((-10 + i * 3) * H, 6 * H)), Add(q, P((-10 + i * 3) * H, 9 * H))); }
+                Ln(c, Clay, 0.9f, Add(sh0, P(-6 * H, 6 * H)), P(hip.X - 11 * H, hip.Y + 5 * H));
+            }
             if (!a.hideWeapon && !pig) Weapon(c, h, r, a, H);
             if (o.herald && !a.hideWeapon && !pig) SnakesOfStaff(c, Add(V(r.rHand), Dir(r.weaponAngle, 34 * H)), Dir(r.weaponAngle, 1), H);
 
@@ -676,7 +715,7 @@ namespace Maze
         static void Head(SKCanvas c, Humanoid hf, Rig r, VaseLook o, Anim a, SKColor skin, SKColor skinLn, float H)
         {
             SKPoint h = V(r.head); float R = r.headR;
-            VaseHead kind = a.pig ? VaseHead.Pig : o.head;
+            VaseHead kind = a.pig ? VaseHead.Pig : a.rags && o.head == VaseHead.Helmet ? VaseHead.Plain : o.head;     // 変装中は兜をぬいでいる
             bool squint = a.recoil > 0.3f || a.fall > 0;
             switch (kind)
             {
@@ -772,6 +811,18 @@ namespace Maze
                         c.DrawPath(hair, VaseArt.Fill(Ink));
                     }
                     Ln(c, Red, 1.5f * H, P(h.X - R * 0.95f, h.Y - R * 0.5f), P(h.X + R * 0.5f, h.Y - R * 0.9f));
+                    if (o.athena)      // 額に上げた兜と、高い飾り
+                    {
+                        using (SKPath cap = new SKPath())
+                        {
+                            cap.AddArc(new SKRect(h.X - R * 1.15f, h.Y - R * 1.25f, h.X + R * 1.1f, h.Y + R * 0.9f), 175, 165);
+                            cap.Close();
+                            c.DrawPath(cap, VaseArt.Stroke(Clay, 2f));
+                            c.DrawPath(cap, VaseArt.Fill(Ink));
+                        }
+                        Bez(c, Clay, 7.5f * H, P(h.X + R * 0.7f, h.Y - R * 1.8f), P(h.X - R * 0.2f, h.Y - R * 2.7f), P(h.X - R * 1.8f, h.Y - R * 1.9f), P(h.X - R * 2.0f, h.Y + R * 0.4f));
+                        Bez(c, Red, 5.2f * H, P(h.X + R * 0.7f, h.Y - R * 1.8f), P(h.X - R * 0.2f, h.Y - R * 2.7f), P(h.X - R * 1.8f, h.Y - R * 1.9f), P(h.X - R * 2.0f, h.Y + R * 0.4f));
+                    }
                     if (squint) Ln(c, Ink, 1.1f, P(h.X + R * 0.3f, h.Y - R * 0.05f), P(h.X + R * 0.75f, h.Y - R * 0.05f));
                     else Ln(c, Ink, 1.2f, P(h.X + R * 0.3f, h.Y - R * 0.1f), P(h.X + R * 0.75f, h.Y - R * 0.15f));
                     break;
@@ -947,7 +998,7 @@ namespace Maze
             SKPoint d = Dir(ang, 1), n = P(-d.Y, d.X);
 
             // 振り下ろしの軌跡
-            if (a.strike > 0.55f && !a.cast && !Humanoid.IsThrust(kind) && kind != WeaponKind.Staff)
+            if (a.strike > 0.55f && !a.cast && !Humanoid.IsThrust(kind) && kind != WeaponKind.Staff && kind != WeaponKind.Bow)
             {
                 byte al = (byte)Math.Min(255, 150 * (a.strike - 0.55f) / 0.45f);
                 float R = (17 + 15) * H + Humanoid.WeaponLength(kind) * H * 0.85f;
@@ -963,7 +1014,31 @@ namespace Maze
                 }
             }
 
-            WeaponAt(c, kind, hand, ang, H, kerkis, rust, hf.StaffOrb, a);
+            if (kind == WeaponKind.Bow) BowAt(c, r.rHand, ang, r.lHand, Humanoid.BowPull(a), H);
+            else WeaponAt(c, kind, hand, ang, H, kerkis, rust, hf.StaffOrb, a);
+        }
+
+        // 弓（形は WeaponArt.BowShape()）。引いていれば矢もつがえる
+        static void BowAt(SKCanvas c, PointF hand, float ang, PointF draw, float pull, float H)
+        {
+            PointF d0, n0, ta0, tb0, nock0;
+            WeaponArt.BowShape(hand, ang, draw, pull, H, out d0, out n0, out ta0, out tb0, out nock0);
+            SKPoint h = V(hand), d = V(d0), n = V(n0), nock = V(nock0);
+            Ln(c, White, 1.1f, V(ta0), nock, V(tb0));
+            for (int pass = 0; pass < 2; pass++)     // 地の色の縁 → 黒
+                foreach (int s in new[] { 1, -1 })
+                {
+                    SKColor col = pass == 0 ? Clay : Ink; float w = (pass == 0 ? 5.4f : 3.2f) * H;
+                    SKPoint t = V(s > 0 ? ta0 : tb0);
+                    Bez(c, col, w, h, Add(h, Add(Mul(n, s * 11 * H), Mul(d, 6 * H))), Add(h, Add(Mul(n, s * 21 * H), Mul(d, 3 * H))), t);
+                    Ln(c, col, w, t, Add(t, Add(Mul(n, s * 2 * H), Mul(d, 4 * H))));
+                }
+            Ln(c, Red, 4f * H, Add(h, Mul(n, 2.6f * H)), Add(h, Mul(n, -2.6f * H)));
+            if (pull <= 0.05f) return;
+            Ln(c, Clay, 3.2f, nock, Add(nock, Mul(d, 38 * H)));
+            Ln(c, Ink, 1.6f, nock, Add(nock, Mul(d, 38 * H)));
+            OPoly(c, White, Ink, 0.8f, Add(nock, Mul(d, 45 * H)), Add(Add(nock, Mul(d, 37 * H)), Mul(n, 2.8f * H)), Add(Add(nock, Mul(d, 37 * H)), Mul(n, -2.8f * H)));
+            foreach (int s in new[] { 1, -1 }) for (int i = 0; i < 2; i++) { SKPoint q = Add(nock, Mul(d, (3 + i * 3) * H)); Ln(c, White, 1.3f, q, Add(q, Dir(ang + s * 2.5f, 4.5f * H))); }
         }
 
         // 武器の絵（手に持つ武器と、地面に置かれた武器で共用する）。hand は握る所、ang は向き（真下=0）
@@ -1039,6 +1114,16 @@ namespace Maze
                         }
                         break;
                     }
+                case WeaponKind.Spear:
+                    {
+                        SKPoint neck = Add(hand, Mul(d, 37 * H));
+                        OLimb(c, Ink, Clay, Add(hand, Mul(d, -24 * H)), neck, 2.2f * H, 2.2f * H, 0.9f);
+                        OPoly(c, Ink, Clay, 1.0f, Add(hand, Mul(d, 53 * H)), Add(Add(hand, Mul(d, 42 * H)), Mul(n, 3.6f * H)), neck, Add(Add(hand, Mul(d, 42 * H)), Mul(n, -3.6f * H)));
+                        Ln(c, Clay, 0.8f, Add(hand, Mul(d, 39 * H)), Add(hand, Mul(d, 50 * H)));
+                        Ln(c, Red, 2.2f * H, Add(hand, Mul(d, 33 * H)), Add(hand, Mul(d, 36 * H)));
+                        break;
+                    }
+                case WeaponKind.Bow: BowAt(c, new PointF(hand.X, hand.Y), ang, new PointF(hand.X, hand.Y), 0, H); break;
                 case WeaponKind.Staff:
                     {
                         SKPoint top = Add(hand, Mul(d, 34 * H));

@@ -150,9 +150,9 @@ namespace Maze
         // 地面の武器（手に持つ武器と同じ絵）
         internal static void Weapon(SKCanvas c, Anim a, WeaponKind kind, bool kerkis, bool rust)
         {
-            float len = Humanoid.WeaponLength(kind) * 1.15f;
-            float y = kind == WeaponKind.Pick ? -9 : -3;     // つるはしは頭が大きいので、地面にめり込まないよう少し上げる
-            WeaponAt(c, kind, P(-len * 0.45f, y), 1.45f, 1.15f, kerkis, rust, Color.Empty, a);
+            PointF h; float ang;
+            WeaponItemFig.Lying(kind, out h, out ang);
+            WeaponAt(c, kind, V(h), ang, 1.15f, kerkis, rust, Color.Empty, a);
         }
 
         // 防具: 胸当て。種類で模様を描き分ける（人物の鎧と同じ考え方）。錆びは赤い点

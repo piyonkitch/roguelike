@@ -187,7 +187,7 @@ namespace Maze
 
     partial class Logic
     {
-        public const int LastFloor = 9;             // 今ある一番下の階
+        public const int LastFloor = 10;            // 今ある一番下の階
         const int IsleFloor = 8;
         const int SeaX = 13;                        // ここから東が海。1つ西の列が砂浜
         const int IsleArrivalX = 5;                 // 島に着く場所は、この列より西

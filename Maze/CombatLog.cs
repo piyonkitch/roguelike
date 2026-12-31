@@ -51,6 +51,8 @@ namespace Maze
         Web,        // 大蜘蛛の糸（2ターン動けなくなる）
         AcidSpit,   // Acid Blob の酸（damage 1 なら鎧が錆びた）
         Rock,       // ライストリュゴネスの投げた岩（damage 0 ならそれた・はね返った）
+        Arrow,      // Hero の弓（damage 0 ならはね返された）
+        Stool,      // アンティノオスが投げた足台
         Meet,       // Teiresias との対面（クエスト完了）
         // ここから下は戦闘以外の場面
         Pickup,     // 物を拾う（死体を食べる・金貨を拾うを含む）
@@ -66,6 +68,9 @@ namespace Maze
         Raft,       // 筏の材料を浜に置く（damage は木材の数、sail は帆布があるか、success なら完成）
         Feast,      // 9階の宴（attacker は王妃。パーティーが全快する）
         Discus,     // 9階の円盤投げ（damage は体を回した回数、far は飛んだ距離で -1 なら回しただけ、success が false なら足が円から出た）
+        Voyage,     // 9階から10階への船旅（success なら、帰りの船が石に変わる）
+        AxeShot,    // 10階の弓の競技（12本の斧の穴を射通す）
+        Reunion,    // 10階の再会（attacker は妻、text は台詞）
         Sound,      // 絵がなく、音だけ鳴らす（階段・Hero の最大 HP が増えた）
     }
 
@@ -198,6 +203,27 @@ namespace Maze
         public static void AddGemsComplete(Entity hero)
         {
             Push(new CombatEvent { attacker = hero, kind = CombatKind.GemsComplete });
+        }
+
+        // wrath: ポセイドンの怒りで、帰りの船が石に変わる
+        public static void AddVoyage(Entity hero, bool wrath)
+        {
+            Push(new CombatEvent { attacker = hero, kind = CombatKind.Voyage, success = wrath });
+        }
+
+        public static void AddAxeShot(Entity hero)
+        {
+            Push(new CombatEvent { attacker = hero, kind = CombatKind.AxeShot });
+        }
+
+        public static void AddStool(Entity who, Entity hero, string text)
+        {
+            Push(new CombatEvent { attacker = who, defender = hero, kind = CombatKind.Stool, damage = 1, text = text });
+        }
+
+        public static void AddReunion(Entity wife, Entity hero, string text)
+        {
+            Push(new CombatEvent { attacker = wife, defender = hero, kind = CombatKind.Reunion, text = text });
         }
 
         public static void AddSound(Sfx sound)

@@ -54,6 +54,7 @@ namespace Maze
         SatyrPipe, SilenosPipe, Reward, Embed, EmbedFail, AllGems, Sage,   // 会話、お礼、祭壇、テイレシアス
         LevelUp, HeroDead,                                      // Hero の最大 HP が増えた、Hero が倒れた
         Song, LyreCharm,                                        // 9階の歌い手の歌、竪琴を奏でる
+        BowSing, BowShot, Homecoming,                           // 10階の弓の弦を張る・矢を射る・妻との再会
     }
 
     //
@@ -266,6 +267,14 @@ namespace Maze
                     return Lyre(R(5026), 0.36f, 1.1f, 0, 293.66f, 0f, 440f, 0.28f, 523.25f, 0.46f, 587.33f, 0.74f, 523.25f, 0.92f, 440f, 1.20f, 392f, 1.38f, 440f, 1.66f, 293.66f, 1.66f, 587.33f);
                 case Sfx.LyreCharm:                 // 竪琴をかき鳴らす: 低い弦から高い弦へ、そして静かに2音
                     return Lyre(R(5027), 0.34f, 1.2f, 0, 293.66f, 0.05f, 349.23f, 0.10f, 440f, 0.15f, 523.25f, 0.20f, 698.46f, 0.25f, 880f, 0.62f, 698.46f, 0.86f, 880f);
+                case Sfx.BowSing: r = R(5028);      // 弦をはじくと、つばめの声のように鳴く（原作第21歌）
+                    return Add(Pluck(r, 587.33f, 0.9f, 0.5f),
+                               Delay(Chirp(0.10f, 3100, 4600, 0.06f, 0.16f, 0.02f), 0.16f, 0), Delay(Chirp(0.10f, 4400, 3300, 0.06f, 0.16f, 0.02f), 0.27f, 0),
+                               Delay(Chirp(0.09f, 3400, 4900, 0.05f, 0.14f, 0.02f), 0.37f, 0), Delay(Chirp(0.24f, 4700, 2900, 0.18f, 0.14f, 0.04f), 0.47f, 0));
+                case Sfx.BowShot: r = R(5029);      // 弦の「ビン」と、矢の飛ぶ「ヒュッ」
+                    return Add(Pluck(r, 146.83f, 0.25f, 0.8f), Click(r, 0.05f, 0.004f, 0.4f), Delay(Whoosh(r, 0.16f, 3800, 1800, 0.35f), 0.02f, 0));
+                case Sfx.Homecoming:                // 再会。歌い手の調べが、明るい和音で終わる
+                    return Lyre(R(5030), 0.34f, 1.4f, 0, 293.66f, 0f, 440f, 0.30f, 523.25f, 0.50f, 587.33f, 0.85f, 659.26f, 1.05f, 698.46f, 1.40f, 659.26f, 1.60f, 587.33f, 1.95f, 293.66f, 1.95f, 440f, 2.0f, 587.33f, 2.05f, 739.99f, 2.1f, 880f);
                 case Sfx.Web: r = R(5025);          // 大蜘蛛の糸「シュッ、ペタ」
                 {
                     float[] shot = Whoosh(r, 0.13f, 1500, 6000, 0.35f);

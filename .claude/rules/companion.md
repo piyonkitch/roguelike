@@ -10,7 +10,7 @@ paths:
 - Hero（赤）+ Companion 2体（青）の3人パーティ
 - Companion は `isPartyMember = true`、`isCompanion = true`
 - Hero が Companion のマスへ移動すると位置を入れ替える。Companion は自発的に入れ替えない（8階で木材を運ぶときのもう1人の Companion と、番犬とだけ入れ替わる）
-- 9階で番犬（`GuardDog`。`Companion` を継承）をもらうと、パーティーは5人になる。動き方は別（`floor-9.md`）
+- 9階で番犬（`GuardDog`。`Companion` を継承）をもらうと、パーティーは5人になる。動き方は別（`floor-9.md`）。10階のテーレマコスとエウマイオス（`Ally`）も同じ仕組み（`isHelper`。`floor-10.md`）
 - Companion の AI（`Companion.move()`）の優先順位:
   - （8階だけ、下の 0 より先）**筏に乗っている間は動かない**（`onRaft`。`floor-8.md`）→ **木材・帆布を持っていれば浜へ運ぶ**（`routeToBeach()`。Hero から離れていても運ぶ。もう1人の Companion が狭い道をふさいでいたら入れ替わる。入れ替わらないと2人とも動かなくなった。前の1人も木材・帆布を運んでいれば、入れ替わらずに待つ。毎ターン入れ替わり続けて進めなくなった）
   0. **Heroから離れすぎ**（マンハッタン距離 > 8）: 他の行動をキャンセルして即座にHeroへ追従（`MAX_HERO_DISTANCE = 8`）

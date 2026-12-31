@@ -75,9 +75,9 @@ namespace Maze
             menuStrip1.Items.Add(viewMenu);
 
 #if DEBUG
-            // デバッグ用: 5〜9階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
+            // デバッグ用: 5〜10階へ直接行くワープ（メニューの Debug。Debug ビルドのときだけ出る。Release ビルドには入らない）
             ToolStripMenuItem debugMenu = new ToolStripMenuItem("Debug");
-            foreach (int f in new[] { 5, 6, 7, 8, 9 })
+            foreach (int f in new[] { 5, 6, 7, 8, 9, 10 })
             {
                 int targetFloor = f;
                 debugMenu.DropDownItems.Add(targetFloor + "F へワープ", null, (s, ev) =>
@@ -273,21 +273,18 @@ namespace Maze
             //
             labelStatus.Text =  "HP =     " + logic.hero.hit + "/" + logic.hero.hitmax + "\n";
             labelStatus.Text += "Str=     " + logic.hero.getStrength() + " Tough=" + logic.hero.getToughness() + "\n";
-            labelStatus.Text += "Exp=     " + logic.hero.experience + "\n";
-            labelStatus.Text += "$  =     " + logic.hero.gold + "\n";
+            labelStatus.Text += "Exp=     " + logic.hero.experience + (logic.hero.weapon is Bow bow ? "  矢=" + bow.arrows : "") + "\n";
+            // 番犬・テーレマコスたちがいると行が増えるので、金貨と階を1行にまとめる（メッセージ欄に重ならないように、8行まで）
+            List<string> helpers = logic.helperLines();
+            labelStatus.Text += "$  =     " + logic.hero.gold + (helpers.Count > 0 ? "  " : "\n");
             labelStatus.Text += "Floor  = " + logic.floor + "\n";
             for (int i = 0; i < logic.companions.Count; i++)
             {
                 Companion c = logic.companions[i] as Companion;
-                if (c == null) continue;
+                if (c == null || c.isHelper) continue;
                 if (c.isInactive)
                 {
                     labelStatus.Text += "COM" + (i + 1) + " (別フロア)\n";
-                    continue;
-                }
-                if (c is GuardDog dog)
-                {
-                    labelStatus.Text += dog.name + " " + (dog.isDown ? "倒れている（あと" + dog.downTurns + "）" : "HP= " + dog.hit + "/" + dog.hitmax) + (c.onRaft ? " (筏)" : "") + "\n";
                     continue;
                 }
                 labelStatus.Text += "COM" + (i + 1) + " HP= " + c.hit + "/" + c.hitmax
@@ -295,8 +292,9 @@ namespace Maze
             }
 
             // 宝石クエスト状況（1行でコンパクト表示）
+            foreach (string line in helpers) labelStatus.Text += line + "\n";     // 番犬・テーレマコスたち
             GemQuest q = logic.gemQuest;
-            labelStatus.Text += "宝石(春夏秋冬)："
+            if (logic.floor != Logic.IthacaFloor) labelStatus.Text += "宝石(春夏秋冬)："
                               + (q.roseQuartzEmbedded  ? "★" : "☆")
                               + (q.sapphireEmbedded    ? "★" : "☆")
                               + (q.amberEmbedded       ? "★" : "☆")
@@ -311,6 +309,16 @@ namespace Maze
                 Application.Restart();
 //                logic.init();
 //                show();
+            }
+
+            // 10階で妻と再会した: 結末の窓。閉じてからも、屋敷を歩き続けられる
+            if (logic.endingPending)
+            {
+                logic.endingPending = false;
+                System.Collections.Generic.List<string[]> rows = logic.endingRows();
+                string[,] table = new string[rows.Count, 2];
+                for (int i = 0; i < rows.Count; i++) { table[i, 0] = rows[i][0]; table[i, 1] = rows[i][1]; }
+                if (ShowInfo("二十年の旅が終わった ― オデュッセウスは故郷へ帰った", table, "屋敷を歩き続ける", "はじめから遊ぶ")) Application.Restart();
             }
         }
 
@@ -562,8 +570,8 @@ namespace Maze
         }
 
         // 画面の部品と同じフォントで知らせを出す（MessageBox は Windows 標準のフォントになり、桁もそろわないため）。
-        // rows は「キー」「説明」の2列の表。1列だけの知らせは、説明の列を空にする
-        private void ShowInfo(string title, string[,] rows)
+        // rows は「キー」「説明」の2列の表。1列だけの知らせは、説明の列を空にする。other を渡すと2つ目のボタンも出し、それを押したら true を返す
+        private bool ShowInfo(string title, string[,] rows, string okText = "OK", string other = null)
         {
             using (Form dlg = new Form())
             {
@@ -579,17 +587,18 @@ namespace Maze
                 TableLayoutPanel table = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Padding = new Padding(12, 12, 12, 4) };
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                Font keyFont = new Font("Consolas", 10, FontStyle.Bold);   // キーは地図と同じ Consolas（記号が崩れない）
+                Font keyFont = other != null ? UiFont : new Font("Consolas", 10, FontStyle.Bold);   // キーは地図と同じ Consolas（記号が崩れない）
                 for (int i = 0; i < rows.GetLength(0); i++)
                 {
                     table.Controls.Add(new Label { Text = rows[i, 0], AutoSize = true, Font = rows[i, 1] == "" ? UiFont : keyFont, Margin = new Padding(3, 4, 12, 4) }, 0, i);
                     table.Controls.Add(new Label { Text = rows[i, 1], AutoSize = true, Margin = new Padding(3, 4, 3, 4) }, 1, i);
                 }
-                Button ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Font = UiFont, Size = new Size(80, 28), Anchor = AnchorStyles.Right, Margin = new Padding(3, 8, 3, 8) };
+                Button ok = new Button { Text = okText, DialogResult = DialogResult.OK, Font = UiFont, Size = new Size(other != null ? 150 : 80, 28), Anchor = AnchorStyles.Right, Margin = new Padding(3, 8, 3, 8) };
                 table.Controls.Add(ok, 1, rows.GetLength(0));
+                if (other != null) table.Controls.Add(new Button { Text = other, DialogResult = DialogResult.Retry, Font = UiFont, Size = new Size(130, 28), Margin = new Padding(3, 8, 12, 8) }, 0, rows.GetLength(0));
                 dlg.Controls.Add(table);
                 dlg.AcceptButton = ok;
-                dlg.ShowDialog(this);
+                return dlg.ShowDialog(this) == DialogResult.Retry;
             }
         }
 

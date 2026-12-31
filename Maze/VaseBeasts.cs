@@ -543,6 +543,38 @@ namespace Maze
         }
 
         //
+        // 金銀の番犬: 狼と同じ形を金か銀で描き、その上だけに（SrcATop）磨いた金属の濃淡と、走る光を重ねる。
+        // 最後に星形のきらめき。光の時刻と場所は棒人間と同じ（DogFig）
+        //
+        static readonly float[] metalAt = { 0f, 0.2f, 0.32f, 0.4f, 0.46f, 0.56f, 0.64f, 0.75f, 1f };
+        internal static void MetalDog(SKCanvas c, Anim a, bool silver)
+        {
+            SKColor coat = silver ? new SKColor(0xB4, 0xBA, 0xC0) : new SKColor(0xD9, 0xA5, 0x2C);
+            SKColor hi = silver ? SKColors.White : new SKColor(0xFF, 0xF6, 0xC0), lo = silver ? new SKColor(0x3C, 0x46, 0x54) : new SKColor(0x6A, 0x3A, 0x08);
+            c.SaveLayer();
+            Beast(c, a, false, coat, VaseArt.Ink);
+            // 頭と背は明るく、背の下に細い照り、腹に暗い映り込み、その下に照り返し
+            Sheen(c, P(0, -56), P(0, 0), metalAt, hi.WithAlpha(150), hi.WithAlpha(30), hi.WithAlpha(215), hi.WithAlpha(40),
+                lo.WithAlpha(150), lo.WithAlpha(120), hi.WithAlpha(60), lo.WithAlpha(70), lo.WithAlpha(150));
+            float x = DogFig.GlintX(a, silver);
+            if (x > -110 && x < 110) Sheen(c, P(x - 13, -10), P(x + 13, 0), null, SKColors.White.WithAlpha(0), SKColors.White.WithAlpha(235), SKColors.White.WithAlpha(0));
+            c.Restore();
+            foreach (float[] s in DogFig.Twinkles(a, silver))
+            {
+                SKPoint[] p = new SKPoint[8];
+                for (int i = 0; i < 8; i++) p[i] = Add(P(s[0], s[1]), Dir(i * (float)Math.PI / 4, i % 2 == 0 ? s[2] : s[2] * 0.16f));
+                Poly(c, SKColors.White, p);
+            }
+        }
+        // すでに描いた所だけに、from から to への色の移り変わりを重ねる
+        static void Sheen(SKCanvas c, SKPoint from, SKPoint to, float[] at, params SKColor[] cols)
+        {
+            using (SKShader sh = SKShader.CreateLinearGradient(from, to, cols, at, SKShaderTileMode.Clamp))
+            using (SKPaint p = new SKPaint { Shader = sh, BlendMode = SKBlendMode.SrcATop })
+                c.DrawRect(R(-120, -120, 240, 160), p);
+        }
+
+        //
         // 太陽神の牛: 黒い牛に白い竪琴形の角、赤い首の垂れ皮、聖なる白い斑点
         //
         internal static void Cattle(SKCanvas c, Anim a)

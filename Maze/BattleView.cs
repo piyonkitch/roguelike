@@ -105,18 +105,26 @@ namespace Maze
         // 8階で海の上にいる間は、島とは別の背景にする（階の番号のかわり。嵐の海は StormScene）
         const int SeaScene = 80, StormScene = 81;
         const int PalaceScene = 90;     // 9階の、王の宮殿の中
+        const int VoyageScene = 82;     // 9階から10階への船旅（夜の海）
+        const int HallScene = 100, BedScene = 101;      // 10階の、屋敷の大広間と、夫婦の寝室
         int SceneFloor
         {
             get
             {
+                if (voyaging) return VoyageScene;
                 if (washed) return StormScene;
                 if (logic.isInPalace) return PalaceScene;
+                if (logic.isInHall) return HallScene;
+                if (logic.isInBedroom) return BedScene;
                 if (logic.floor != 8 || !logic.maze.isSea(logic.hero.xpos, logic.hero.ypos)) return logic.floor;
                 return logic.polyphemusQuest.poseidonWrath ? StormScene : SeaScene;
             }
         }
         bool washed;                    // 今の場面は、筏が大波に流されたところ（浜に打ち上げられて Hero がもう陸にいても、海の絵で見せる）
-        static bool IsSeaScene(int floor) { return floor == SeaScene || floor == StormScene; }
+        bool voyaging;                  // 今の場面は船旅（Hero はもう10階の浜にいるが、海の絵で見せる）
+        static bool IsSeaScene(int floor) { return floor == SeaScene || floor == StormScene || floor == VoyageScene; }
+        List<CombatEvent> later;        // 大きな場面（船旅・弓の競技・再会）のあとに見せる、同じターンのほかの出来事
+        long laterAt;
         int fallFloor = -1;             // Hero が穴に落ちた場面は、落ちる前の階の背景で描く
 
         public BattleView(PictureBox pic, Logic logic)
@@ -134,10 +142,25 @@ namespace Maze
         {
             List<Sfx> only = events.Where(ev => ev.kind == CombatKind.Sound).Select(ev => ev.sound).ToList();   // 絵のない音
             events = events.Where(ev => ev.kind != CombatKind.Sound && Visible(ev)).ToList();
+            later = null;
+            // 船旅・弓の競技・再会は、その場面だけを画面いっぱいに見せて、ほかの出来事はそのあとに続ける
+            CombatEvent big = events.FirstOrDefault(ev => ev.kind == CombatKind.Voyage || ev.kind == CombatKind.AxeShot || ev.kind == CombatKind.Reunion);
+            if (big != null)
+            {
+                later = events.Where(ev => ev != big && ev.kind != CombatKind.Voyage).ToList();
+                laterAt = clock.ElapsedMilliseconds + (long)(SoloDuration(big) + (big.kind == CombatKind.Voyage ? TitleMs : big.kind == CombatKind.Reunion ? 1500 : 500));
+                events = new List<CombatEvent> { big };
+            }
+            Show(events, only);
+        }
+
+        void Show(List<CombatEvent> events, List<Sfx> only)
+        {
             long now = clock.ElapsedMilliseconds;
             CombatEvent heroFall = events.FirstOrDefault(ev => ev.kind == CombatKind.Fall && ev.attacker == logic.hero);
             fallFloor = heroFall != null ? heroFall.floor : -1;
             washed = events.Any(ev => ev.kind == CombatKind.Wave && ev.crew != null);
+            voyaging = events.Any(ev => ev.kind == CombatKind.Voyage);
             foreach (Lane lane in lanes)
             {
                 foreach (Actor a in lane.actors) if (a.fig != null) a.fig.ReleaseVase();
@@ -149,7 +172,7 @@ namespace Maze
             if (lastFloor != logic.floor)
             {
                 // 階が変わった（階段・落下・ロード）。落下の場面のあとに階名を出す
-                if (lastFloor != -1) titleStart = now + (heroFall != null ? (long)FallSceneMs : 0);
+                if (lastFloor != -1) titleStart = now + (long)(heroFall != null ? FallSceneMs : voyaging ? SoloDuration(events[0]) : 0);
                 lastFloor = logic.floor;
             }
             pic.Invalidate();
@@ -209,6 +232,11 @@ namespace Maze
                         case CombatKind.AcidSpit: Cue(cues, Sfx.AcidSpit, t0 + 0.3f * D); break;
                         case CombatKind.Rock: Cue(cues, Sfx.SwingHeavy, t0 + 0.2f * D); if (ev.damage > 0) Cue(cues, Sfx.GiantSmash, t0 + 0.55f * D); break;
                         case CombatKind.Lightning: Cue(cues, Sfx.Thunder, t0 + 0.2f * D); break;
+                        case CombatKind.Arrow: Cue(cues, Sfx.BowShot, t0 + 0.36f * D); Cue(cues, ev.damage > 0 ? Sfx.HitDagger : Sfx.Deflect, t0 + 0.5f * D); break;
+                        case CombatKind.Stool: Cue(cues, Sfx.SwingHeavy, t0 + 0.2f * D); Cue(cues, Sfx.HitBlunt, t0 + 0.5f * D); break;
+                        case CombatKind.Voyage: Cue(cues, Sfx.Wave, t0); if (ev.success) { Cue(cues, Sfx.Petrify, t0 + StoneAt * D); Cue(cues, Sfx.GiantSmash, t0 + StoneAt * D + 250); } break;
+                        case CombatKind.AxeShot: Cue(cues, Sfx.BowShot, t0 + 0.34f * D); Cue(cues, Sfx.CritRing, t0 + 0.42f * D); Cue(cues, Sfx.Thunder, t0 + 0.52f * D); break;
+                        case CombatKind.Reunion: Cue(cues, Sfx.Homecoming, t0 + 0.5f * D); break;
                         case CombatKind.Frostbite: Cue(cues, Sfx.Frostbite, t0 + 0.5f * D); break;
                         case CombatKind.Petrify: Cue(cues, Sfx.Petrify, t0 + 0.35f * D); break;
                         case CombatKind.Wave: Cue(cues, Sfx.Wave, t0 + 0.05f * D); if (ev.rock) Cue(cues, Sfx.GiantSmash, t0 + 0.6f * D); break;
@@ -290,8 +318,10 @@ namespace Maze
                 case WeaponKind.ShortSword: swing = Sfx.SwingHeavy; hit = Sfx.HitSword; break;
                 case WeaponKind.LongSword: swing = Sfx.SwingHeavy; hit = Sfx.HitLongSword; break;
                 case WeaponKind.Vorpal: swing = Sfx.SwingHeavy; hit = Sfx.HitVorpal; break;
+                case WeaponKind.Spear: swing = Sfx.SwingLight; hit = Sfx.HitSword; break;
                 case WeaponKind.Mace:
                 case WeaponKind.Club:
+                case WeaponKind.Bow:
                 case WeaponKind.Staff: swing = Sfx.SwingHeavy; hit = Sfx.HitBlunt; break;
                 case WeaponKind.Pick: swing = Sfx.SwingHeavy; hit = Sfx.HitPick; break;
                 case WeaponKind.Cutlass: swing = Sfx.SwingLight; hit = Sfx.HitCutlass; break;
@@ -327,11 +357,14 @@ namespace Maze
             Actor a = new Actor { e = e, x = x, dir = dir, phase = index * 0.7f };
             a.fig = EnemyDesigns.Create(e, Math.Max(0, ci));
             if (e == logic.hero) a.label = "Hero";
-            else if (ci >= 0 && !(e is GuardDog)) a.label = "COM" + (ci + 1);
+            else if (ci >= 0 && !IsHelper(e)) a.label = "COM" + (ci + 1);
             else a.label = e.name;
             if (e is Dragon) a.x -= 22;
             return a;
         }
+
+        // 番犬・テーレマコスたち（COM1・COM2 とは別に加わった仲間）
+        static bool IsHelper(Entity e) { return e is Companion c && c.isHelper; }
 
         // 物・穴・壁・階段など、HP バーのない登場物
         static Actor MakeObject(Figure fig, float x, int dir, string label, Entity e)
@@ -355,7 +388,9 @@ namespace Maze
         {
             List<Lane> all = new List<Lane>();
             all.AddRange(BuildCombat(events.Where(ev => CombatLog.IsCombat(ev.kind)).ToList()));
-            all.AddRange(BuildSolo(events.Where(ev => !CombatLog.IsCombat(ev.kind)).ToList()));
+            // 求婚者が話してすぐ襲ってきたときは、同じ2人が2つの段に出ないよう、話す場面を省く（台詞はメッセージ欄に出ている）
+            all.AddRange(BuildSolo(events.Where(ev => !CombatLog.IsCombat(ev.kind) &&
+                !(ev.kind == CombatKind.Talk && ev.attacker is Suitor && events.Any(c => CombatLog.IsCombat(c.kind) && (c.attacker == ev.attacker || c.defender == ev.attacker)))).ToList()));
             // Hero が関わる段を優先して最大3段
             List<Lane> shown = all.OrderBy(l => l.hero ? 0 : 1).Take(3).ToList();
             int n = shown.Count;
@@ -400,7 +435,7 @@ namespace Maze
                 lane.actors.Add(fa);
                 map[focus] = fa;
 
-                float dur = evs.Count > 1 ? 320f : 400f;
+                float dur = evs.Any(ev => ev.kind == CombatKind.Stool) ? 700f : evs.Any(ev => ev.kind == CombatKind.Arrow) ? 560f : evs.Count > 1 ? 320f : 400f;
                 Sched prev = null;
                 foreach (CombatEvent ev in evs)
                 {
@@ -481,6 +516,9 @@ namespace Maze
                 case CombatKind.Raft: return ev.success ? 1300f : 800f;
                 case CombatKind.Feast: return 2400f;
                 case CombatKind.Discus: return ev.far >= 0 ? 1400f : 800f;
+                case CombatKind.Voyage: return ev.success ? 4200f : 2400f;
+                case CombatKind.AxeShot: return 2200f;
+                case CombatKind.Reunion: return 3600f;
                 default: return 1500f;   // GemsComplete
             }
         }
@@ -554,7 +592,7 @@ namespace Maze
                     // 左にパーティー、右に王妃。間に宴の食卓（DrawSoloEffect）
                     s.atk = MakeActor(ev.attacker, 300, -1, 3);
                     List<Entity> guests = new List<Entity> { ev.defender };
-                    guests.AddRange(logic.companions.Where(c => c.hit > 0 && !(c is GuardDog) && !(c is Companion k && k.isInactive)).Take(2));
+                    guests.AddRange(logic.companions.Where(c => c.hit > 0 && !IsHelper(c) && !(c is Companion k && k.isInactive)).Take(2));
                     for (int i = guests.Count - 1; i >= 0; i--) lane.actors.Add(MakeActor(guests[i], LeftX[i], 1, i));
                     s.def = lane.actors.Last();
                     lane.actors.Add(s.atk);
@@ -562,6 +600,20 @@ namespace Maze
                 }
                 case CombatKind.Discus:
                     s.atk = MakeActor(ev.attacker, ev.far >= 0 ? DiscusX : 165, 1, 0);
+                    lane.actors.Add(s.atk);
+                    break;
+                case CombatKind.Voyage:
+                    s.atk = MakeObject(new ShipFig(), 110, 1, null, null);
+                    lane.actors.Add(s.atk);
+                    break;
+                case CombatKind.AxeShot:
+                    s.atk = MakeActor(ev.attacker, 48, 1, 0);
+                    lane.actors.Add(s.atk);
+                    break;
+                case CombatKind.Reunion:
+                    s.def = MakeActor(ev.defender, LeftX[0], 1, 0);
+                    s.atk = MakeActor(ev.attacker, RightX - 10, -1, 3);
+                    lane.actors.Add(s.def);
                     lane.actors.Add(s.atk);
                     break;
                 case CombatKind.Dig:
@@ -649,11 +701,20 @@ namespace Maze
                 lane.actors.Add(st);
             }
 
-            List<Entity> party = new List<Entity>(), dogs = new List<Entity>();     // 番犬は、Hero の前の空いている所に描く
+            // オリーブの木の寝台は大きいので、寝室にいるときだけ、階段と同じように奥に描く
+            Entity bed = logic.isInBedroom ? logic.entitylist.FirstOrDefault(e => e is OliveBed) : null;
+            if (bed != null)
+            {
+                Actor b = MakeObject(new OliveBedFig(), 188, 1, bed.name, bed);
+                b.backdrop = b.labelTop = true;
+                lane.actors.Add(b);
+            }
+
+            List<Entity> party = new List<Entity>(), dogs = new List<Entity>();     // 番犬・テーレマコスたちは、Hero の前の空いている所に描く
             if (hero.hit > 0) party.Add(hero);
             if (logic.companions != null)
                 foreach (Entity c in logic.companions)
-                    if (c.hit > 0 && !(c is Companion cc && cc.isInactive)) (c is GuardDog ? dogs : party).Add(c);
+                    if (c.hit > 0 && !(c is Companion cc && cc.isInactive)) (IsHelper(c) ? dogs : party).Add(c);
             for (int i = Math.Min(party.Count, 3) - 1; i >= 0; i--) lane.actors.Add(MakeActor(party[i], LeftX[i], 1, i));
 
             // 向かい側: 視界内で一番近い生き物か、一番近い見えている穴
@@ -662,7 +723,7 @@ namespace Maze
             foreach (Entity e in logic.entitylist)
             {
                 if (e.isPartyMember || e.hit <= 0) continue;
-                if (!char.IsLetter(e.graph) && e.graph != '&' && !(e is Phaeacian)) continue;     // & は Teiresias・Calypso
+                if (!Entity.IsCreature(e) && e.graph != '&' && !(e is Phaeacian) && !(e is Ithacan)) continue;     // & は Teiresias・Calypso・Athena
                 if (e is Offer) continue;       // 番犬の像は、手前の物と一緒に並べる
                 if (!logic.isEntitySeeable(e)) continue;
                 double d = Dist2(e.xpos, e.ypos);
@@ -693,13 +754,15 @@ namespace Maze
                 opponent = true;
             }
 
-            // 番犬: 相手がいるときは Hero に近いほうだけ（相手との間に立つ）、いなければ2頭とも
+            // 番犬・テーレマコスたち: 相手がいるときは Hero に近いほうだけ（相手との間に立つ）、いなければ2頭とも
             dogs = dogs.OrderBy(d => Dist2(d.xpos, d.ypos)).Take(opponent ? 1 : 2).ToList();
             for (int i = dogs.Count - 1; i >= 0; i--) lane.actors.Add(MakeActor(dogs[i], opponent ? 180 : 188 + i * 72, 1, 3 + i));
 
             // 手前の地面: 見えている拾えるものと祭壇を、Hero に近い順（足元を最優先）に並べる
+            // （大広間は遠くまで見えるので、壁の武具と斧の列は、2マス以内で一番近い1つだけ）
+            Entity prop = logic.entitylist.Where(e => (e is AxeRow || e is ArmsRack) && Dist2(e.xpos, e.ypos) <= 4 && logic.isEntitySeeable(e)).OrderBy(e => Dist2(e.xpos, e.ypos)).FirstOrDefault();
             List<Entity> things = logic.entitylist
-                .Where(e => (ItemDesigns.IsPickable(e) || e is Altar) && logic.isEntitySeeable(e))
+                .Where(e => (ItemDesigns.IsPickable(e) || e is Altar) && logic.isEntitySeeable(e) && !(e is OliveBed) && (!(e is AxeRow || e is ArmsRack) || e == prop))
                 .OrderBy(e => Dist2(e.xpos, e.ypos))
                 .Take(dogs.Count > 0 ? 2 : opponent ? 3 : 4).ToList();       // 番犬がいれば、番犬や相手と重ならないよう右の端に2つだけ
             for (int i = 0; i < things.Count; i++)
@@ -772,7 +835,9 @@ namespace Maze
                 case CombatKind.Freeze: return 0.2f;
                 case CombatKind.Web: return 0.2f;
                 case CombatKind.AcidSpit: return 0.3f;
+                case CombatKind.Arrow:
                 case CombatKind.Rock: return ev.damage > 0 ? 1f : 0.2f;
+                case CombatKind.Stool: return 0.7f;
                 case CombatKind.Petrify: return 0.25f;
                 default: return 0f;
             }
@@ -812,7 +877,7 @@ namespace Maze
         }
 
         // 筏に乗って座っているか（海の上のパーティー全員）
-        bool OnRaft(Actor a) { return a.e != null && a.hpBar && a.e.isPartyMember && IsSeaScene(SceneFloor); }
+        bool OnRaft(Actor a) { return !voyaging && a.e != null && a.hpBar && a.e.isPartyMember && IsSeaScene(SceneFloor); }
         const float SitDrop = 39f;      // 座ると頭や手が下がる量（身長 100 のとき）
 
         Anim ComputeAnim(Lane lane, Actor actor, float t, float time, Motion m)
@@ -840,6 +905,7 @@ namespace Maze
                     if (IsMelee(kind)) m.off += actor.dir * k * LungeDist(s, lane);
                     if (IsMelee(kind) && actor.fig is BeastFig beast)   // 狼・獅子・番犬は跳んで近づき、跳んで戻る
                         m.yoff -= beast.Leap(k, AimY(s)) * BaseScale * lane.scale;
+                    if (kind == CombatKind.Stool && lt < D) a.hideWeapon = true;       // 剣ではなく、足台を投げる
                     if ((kind == CombatKind.Magic || kind == CombatKind.Polymorph || kind == CombatKind.Meet) && lt >= 0 && lt < D) a.cast = true;
                 }
                 if (s.def == actor)
@@ -885,6 +951,9 @@ namespace Maze
                 bool alive = e.hit > 0;
                 a.frozen = alive && ((e.frozen > 0 && !pendFreeze) || hitFreeze);
                 a.stone = a.frozen && (e.frozenBy is GorgonHead || hitStone);   // ゴルゴンの首に石にされた（氷のかわりに石で描く）
+                a.cower = a.frozen && !a.stone && e.frozenBy is Ithacan;        // アテーナーの盾や、弓の腕前におびえている（10階の求婚者）
+                a.rags = alive && logic.isDisguised && e.isPartyMember && !IsHelper(e);     // 物乞いに変装している。武器はかくす（弓の競技の弓だけは持つ）
+                if (a.rags && !(e.weapon is Bow)) a.hideWeapon = true;
                 a.listen = a.frozen && e.frozenBy is Hero;                      // 竪琴に聞き入っている（氷のかわりに音符を描く）
                 a.web = a.frozen && !a.stone && (e.frozenBy is Spider || hitWeb);   // 蜘蛛の糸にからまれた（氷のかわりに糸で描く）
                 a.charmed = alive && ((e.charmed > 0 && !pendCharm) || hitCharm);
@@ -1049,6 +1118,34 @@ namespace Maze
                     }
                     break;
 
+                case CombatKind.Voyage:
+                    if (s.atk != actor) break;
+                    {
+                        float half = ev.success ? 0.45f : 1f, u = Clamp01(lt / (half * D));
+                        m.off = 120 * S * u;
+                        if (!ev.success || u < 1) break;
+                        // Hero をおろした船は、向きを変えて帰っていくところで石になる
+                        float back = Clamp01((lt - half * D) / ((StoneAt - half) * D));
+                        m.turn = (float)Math.Cos(Clamp01(back * 3) * Math.PI);
+                        if (Math.Abs(m.turn) < 0.1f) m.turn = m.turn < 0 ? -0.1f : 0.1f;
+                        m.off -= 70 * S * back;
+                        a.stone = lt >= StoneAt * D;
+                        if (a.stone) m.yoff = 5 * S * Ease((lt - StoneAt * D) / 500f);     // 重くなって、少し沈む
+                    }
+                    break;
+
+                case CombatKind.AxeShot:
+                    if (s.atk != actor) break;
+                    a.windup = Math.Max(a.windup, Hold(lt, 0.05f * D, 0.24f * D, 0.45f * D, 0.6f * D));
+                    a.strike = Math.Max(a.strike, Hold(lt, 0.34f * D, 0.36f * D, 0.5f * D, 0.62f * D));
+                    break;
+
+                case CombatKind.Reunion:
+                    a.hideWeapon = true;
+                    m.off += actor.dir * 46 * S * Ease((lt - 0.52f * D) / (0.2f * D));      // 歩み寄る
+                    a.read = Math.Max(a.read, Hold(lt, 0.62f * D, 0.75f * D, 100 * D, 101 * D));   // 手を取り合う
+                    break;
+
                 case CombatKind.GemsComplete:
                     if (s.atk == actor) a.cheer = Math.Max(a.cheer, Hold(lt, 0.1f * D, 0.25f * D, 0.8f * D, D));
                     break;
@@ -1065,6 +1162,12 @@ namespace Maze
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             long now = clock.ElapsedMilliseconds;
+            if (later != null && now >= laterAt)
+            {
+                List<CombatEvent> rest = later;
+                later = null;
+                Show(rest, new List<Sfx>());
+            }
             float t = now - sceneStart;
             float time = now / 1000f;
 
@@ -1079,7 +1182,7 @@ namespace Maze
             g.ResetTransform();
             if (VaseArt.Enabled) g.DrawImageUnscaled(VaseArt.Gloss(pic.Width, pic.Height), 0, 0);   // 壺の丸みとつや
 
-            DrawOutlined(g, "地下" + (IsSeaScene(floorShown) ? 8 : floorShown == PalaceScene ? 9 : floorShown) + "階  " + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
+            DrawOutlined(g, (floorShown == VoyageScene ? "" : "地下" + (IsSeaScene(floorShown) ? 8 : floorShown == PalaceScene ? 9 : floorShown >= HallScene ? 10 : floorShown) + "階  ") + FloorTitle(floorShown), 9f, Color.FromArgb(220, 230, 220, 200), new PointF(6, 4), false);
             DrawFloorTitle(g, now - titleStart);
         }
 
@@ -1093,6 +1196,10 @@ namespace Maze
                 case 8: return "カリュプソーの島";
                 case 9: return "パイエーケス人の国";
                 case PalaceScene: return "アルキノオスの宮殿";
+                case 10: return "イタケー";
+                case HallScene: return "屋敷の大広間";
+                case BedScene: return "夫婦の寝室";
+                case VoyageScene: return "故郷への船旅";
                 case SeaScene: return "静かな海";
                 case StormScene: return "ポセイドンの嵐の海";
                 default: return "迷宮";
@@ -1462,6 +1569,38 @@ namespace Maze
                     break;
                 }
 
+                case CombatKind.Arrow:
+                {
+                    // 矢がまっすぐ飛び、当たれば刺さったまま残る。はね返されると、くるくる落ちる
+                    PointF bow = HandOf(s.atk, lane, 40, 68);
+                    float dir = s.atk.dir, slope = (float)(Math.Atan2(to.Y - bow.Y, Math.Abs(to.X - bow.X)) * 180 / Math.PI);
+                    PointF end = new PointF(to.X + dir * 5 * S, to.Y);
+                    if (lt >= 0.38f * D && lt < 0.5f * D) DrawArrow(g, LerpP(bow, end, (lt - 0.38f * D) / (0.12f * D)), dir, slope, S, 1);
+                    else if (lt >= 0.5f * D && s.ev.damage > 0) { if (!s.ev.killed || lt < D) DrawArrow(g, end, dir, slope, S, 1 - Clamp01((lt - 1.5f * D) / (0.4f * D))); }
+                    else if (lt >= 0.5f * D)
+                    {
+                        float k = (lt - 0.5f * D) / (0.7f * D);
+                        if (k < 1) DrawArrow(g, new PointF(end.X - dir * (18 + 40 * k) * S, to.Y + (-50 * k + 110 * k * k) * S), dir, slope + 420 * k, S, 1 - k * k);
+                    }
+                    break;
+                }
+
+                case CombatKind.Stool:
+                {
+                    DrawBubble(g, s.ev.text, HeadOf(s.atk, lane, offs[s.atk]), Hold(lt, 0, 0.1f * D, 1.9f * D, 2.4f * D), lane.scale);
+                    PointF hand = HandOf(s.atk, lane, 10, 84);
+                    float u = (lt - 0.22f * D) / (0.28f * D);
+                    if (u < 0) DrawStool(g, hand, 0, S, 1);
+                    else if (u < 1) DrawStool(g, new PointF(hand.X + (to.X - hand.X) * u, hand.Y + (to.Y - hand.Y) * u - (float)Math.Sin(u * Math.PI) * 26 * S), -s.atk.dir * u * 300, S, 1);
+                    else
+                    {
+                        // 当たってはね返り、床にころがる
+                        float k = Clamp01((lt - 0.5f * D) / (0.5f * D)), y0 = to.Y, y1 = lane.groundY - 9 * S;
+                        DrawStool(g, new PointF(to.X - s.atk.dir * 44 * S * k, y0 + (y1 - y0) * k * k - (float)Math.Sin(k * Math.PI) * 14 * S), -s.atk.dir * (300 - 210 * k), S, 1 - Clamp01((lt - 1.9f * D) / (0.5f * D)));
+                    }
+                    break;
+                }
+
                 case CombatKind.Web:
                     DrawWebShot(g, from, to, lt, D, S);
                     break;
@@ -1553,6 +1692,43 @@ namespace Maze
                     }
                     break;
             }
+        }
+
+        // 矢。tip は矢じりの先、deg は下向きの傾き（度）
+        static void DrawArrow(Graphics g, PointF tip, float dir, float deg, float S, float al)
+        {
+            if (al <= 0.01f) return;
+            GraphicsState st = g.Save();
+            g.TranslateTransform(tip.X, tip.Y);
+            g.ScaleTransform(dir * S, S);
+            g.RotateTransform(deg);
+            Color shaft = Va(255 * al, Vz ? VInk : Color.FromArgb(205, 176, 126)), head = Va(255 * al, Vz ? VInk : Color.FromArgb(222, 228, 236)), feather = Va(255 * al, Vz ? VRed : Color.FromArgb(205, 60, 60));
+            if (Vz) using (Pen p = new Pen(Va(255 * al, VClay), 4f)) g.DrawLine(p, -44, 0, -4, 0);
+            using (Pen p = new Pen(shaft, 1.8f)) g.DrawLine(p, -44, 0, -6, 0);
+            using (Brush b = new SolidBrush(head)) g.FillPolygon(b, new[] { new PointF(0, 0), new PointF(-9, -3.2f), new PointF(-7, 0), new PointF(-9, 3.2f) });
+            using (Pen p = new Pen(feather, 1.6f))
+                for (int i = 0; i < 3; i++) { g.DrawLine(p, -42 + i * 4, 0, -47 + i * 4, -4); g.DrawLine(p, -42 + i * 4, 0, -47 + i * 4, 4); }
+            g.Restore(st);
+        }
+
+        // 足台（3本足の低い腰掛け）。p はまん中
+        static void DrawStool(Graphics g, PointF p, float rot, float S, float al)
+        {
+            if (al <= 0.01f) return;
+            GraphicsState st = g.Save();
+            g.TranslateTransform(p.X, p.Y);
+            g.ScaleTransform(S, S);
+            g.RotateTransform(rot);
+            Color wood = Va(255 * al, Vz ? VInk : Color.FromArgb(150, 100, 56)), edge = Va(255 * al, Vz ? VClay : Color.FromArgb(84, 54, 30)), cushion = Va(255 * al, Vz ? VRed : Color.FromArgb(165, 55, 50));
+            foreach (float x in new[] { -10f, 0f, 10f })
+            {
+                using (Pen q = new Pen(edge, 5f)) g.DrawLine(q, x * 0.7f, -3, x, 9);
+                using (Pen q = new Pen(wood, 3.4f)) g.DrawLine(q, x * 0.7f, -3, x, 9);
+            }
+            using (Brush b = new SolidBrush(edge)) g.FillRectangle(b, -14, -9, 28, 8);
+            using (Brush b = new SolidBrush(wood)) g.FillRectangle(b, -13, -6, 26, 4);
+            using (Brush b = new SolidBrush(cushion)) g.FillRectangle(b, -13, -8, 26, 2.4f);
+            g.Restore(st);
         }
 
         // 壺絵の炎: from から tip へ広がり、先が3つの舌に分かれてゆらめく
@@ -1807,6 +1983,28 @@ namespace Maze
                     DrawDiscus(g, lane, s, lt, head, fs);
                     break;
 
+                case CombatKind.Voyage:
+                    DrawVoyage(g, lane, s, lt, time, motions[who], fs);
+                    break;
+
+                case CombatKind.AxeShot:
+                    DrawAxeShot(g, lane, s, lt, anims[who], fs);
+                    break;
+
+                case CombatKind.Reunion:
+                {
+                    DrawBubble(g, ev.text, head, Hold(lt, 0.03f * D, 0.07f * D, 0.5f * D, 0.55f * D), lane.scale);
+                    float mid = (who.x + motions[who].off + s.def.x + motions[s.def].off) / 2, after = lt - 0.72f * D;
+                    // 手を取り合った2人の上に、ハートが浮かぶ
+                    for (int i = 0; i < 3 && after > i * 260; i++)
+                    {
+                        float k = (after - i * 260) / 1500f % 1f;
+                        Figure.DrawHeart(g, new PointF(mid + (i - 1) * 24 * S + (float)Math.Sin(k * 7 + i) * 4 * S, head.Y - (6 + 34 * k) * S), (7 - 2 * k) * S, new Anim { time = time, alpha = 1 - k });
+                    }
+                    DrawRising(g, "おかえりなさい", Color.Gold, new PointF(mid, head.Y - 34 * S), after, fs + 2, 2200);
+                    break;
+                }
+
                 case CombatKind.Embed:
                     DrawEmbed(g, lane, s, lt, time, head, fs);
                     break;
@@ -1890,6 +2088,65 @@ namespace Maze
                 DrawDisc(g, p, 9 * S, (v < 1 ? 3.5f : 2.5f) * S);
             }
             DrawRising(g, ev.far + " マス！", ev.far >= PhaeaciaQuest.WinDistance ? Color.Gold : Color.White, new PointF(Math.Min(land, pic.Width - 40), gy - 46 * S), lt - 0.72f * D, fs + 1, 1300);
+        }
+
+        const float StoneAt = 0.72f;    // 船旅: 帰りの船が石になる時刻（場面の長さに対する割合）
+
+        // 船旅: Hero は船の甲板で、毛布にくるまって眠っている。怒りをまねいていれば、帰りの船が石に変わる
+        void DrawVoyage(Graphics g, Lane lane, Sched s, float lt, float time, Motion m, float fs)
+        {
+            float D = s.dur, S = BaseScale * lane.scale, x = s.atk.x + m.off, gy = lane.groundY;
+            bool aboard = !s.ev.success || lt < 0.42f * D;
+            if (aboard)
+            {
+                float y = gy + (-22 + (float)Math.Sin((time + s.atk.phase) * 1.3f) * 1.6f) * S, hx = x - 30 * S;
+                Color skin = Vz ? VInk : Color.FromArgb(222, 172, 128), rug = Vz ? VRed : Color.FromArgb(150, 60, 70), edge = Vz ? VClay : Color.FromArgb(70, 40, 40);
+                using (Brush b = new SolidBrush(edge)) { g.FillEllipse(b, hx - 6.5f * S, y - 12.5f * S, 13 * S, 13 * S); g.FillEllipse(b, hx + 2 * S, y - 12.5f * S, 44 * S, 15 * S); }
+                using (Brush b = new SolidBrush(rug)) g.FillEllipse(b, hx + 3.2f * S, y - 11.3f * S, 41.6f * S, 12.6f * S);
+                using (Brush b = new SolidBrush(skin)) g.FillEllipse(b, hx - 5.4f * S, y - 11.4f * S, 10.8f * S, 10.8f * S);
+                if (Vz) using (Pen p = new Pen(VClay, 1.1f)) g.DrawLine(p, hx - 1.5f * S, y - 7 * S, hx + 2 * S, y - 6.4f * S);
+                using (Font f = new Font("Meiryo UI", 11, FontStyle.Bold))
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float k = (lt / 1500f + i / 3f) % 1f;
+                        using (Brush b = new SolidBrush(Va(235 * (1 - k), Vz ? VWhite : Color.FromArgb(220, 230, 255)))) g.DrawString("Z", f, b, hx - (4 + k * 20) * S, y - (30 + k * 34) * S);
+                    }
+            }
+            float top = gy - 124 * S;
+            DrawRising(g, "Hero は深く眠っている…", Color.White, new PointF(Math.Max(100, x), top), lt - 0.06f * D, fs, s.ev.success ? 1500 : 2100);
+            if (s.ev.success)
+            {
+                DrawRising(g, "船は国へ帰っていく", Color.White, new PointF(x, top), lt - 0.47f * D, fs, 1000);
+                DrawRising(g, "ポセイドンの怒り！ 船が石に…", Color.FromArgb(255, 120, 90), new PointF(x, top), lt - StoneAt * D, fs, 2200);
+            }
+        }
+
+        // 弓の競技: 12本の斧の穴を1本の矢が射通し、ゼウスの雷がとどろく
+        void DrawAxeShot(Graphics g, Lane lane, Sched s, float lt, Anim hero, float fs)
+        {
+            float D = s.dur, S = BaseScale * lane.scale, gy = lane.groundY, W = pic.Width;
+            PointF bow = HandOf(s.atk, lane, 40, 68);
+            float axe = (gy - bow.Y) / -AxeRowFig.HoleY, x0 = 122, step = (W - 16 - x0) / 11;
+            float tip = bow.X + (W + 90 - bow.X) * Clamp01((lt - 0.35f * D) / (0.15f * D));
+            Anim still = new Anim { alpha = 1 };
+            // 矢は斧の穴を通るので、奥の半分・矢・手前の半分の順に描く
+            Action<bool> row = front =>
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    GraphicsState st = g.Save();
+                    float x = x0 + step * i;
+                    if (front) g.SetClip(new RectangleF(x, 0, step, gy + 10));
+                    g.TranslateTransform(x, gy);
+                    g.ScaleTransform(axe, axe);
+                    AxeRowFig.Paint(g, still, 0);
+                    g.Restore(st);
+                }
+            };
+            row(false);
+            if (lt >= 0.35f * D && lt < 0.5f * D) { DrawArrow(g, new PointF(tip, bow.Y), 1, 0, S, 1); row(true); }
+            DrawLightning(g, lane, new PointF(W * 0.62f, gy - 100 * S), lt - 0.46f * D, 0.9f * D * 0.5f, S);
+            DrawRising(g, "12本の斧を射通した！", Color.Gold, new PointF(W * 0.55f, gy - 116 * S), lt - 0.5f * D, fs + 2, 1700);
         }
 
         // 帆の縁（高さ 0→20→38→56 の3次曲線）の、上から 14 の高さでの横の位置
@@ -2424,6 +2681,8 @@ namespace Maze
                     break;
                 case CombatKind.Freeze: text = "凍結！"; c = Color.PaleTurquoise; break;
                 case CombatKind.Web: text = "糸！"; c = Color.WhiteSmoke; break;
+                case CombatKind.Arrow: text = ev.damage > 0 ? "-" + ev.damage : "はね返された"; c = ev.damage > 0 ? Color.White : Color.Silver; break;
+                case CombatKind.Stool: text = "足台！ -" + ev.damage; c = Color.FromArgb(255, 150, 110); break;
                 case CombatKind.Rock: text = ev.damage > 0 ? "-" + ev.damage : "それた"; c = ev.damage > 0 ? Color.FromArgb(255, 90, 70) : Color.Silver; break;
                 case CombatKind.AcidSpit: text = ev.damage > 0 ? "錆びた！" : "酸"; c = Color.YellowGreen; break;
                 case CombatKind.Charm: text = "魅了！"; c = Color.HotPink; break;
@@ -2515,9 +2774,12 @@ namespace Maze
                 if (floor == 5) { top = Color.FromArgb(62, 46, 32); bottom = Color.FromArgb(28, 20, 14); ground = Color.FromArgb(78, 60, 42); }
                 else if (floor == 6) { top = Color.FromArgb(24, 44, 76); bottom = Color.FromArgb(10, 20, 38); ground = Color.FromArgb(46, 52, 62); }
                 else if (floor == 8) { top = Color.FromArgb(96, 140, 150); bottom = Color.FromArgb(40, 66, 52); ground = Color.FromArgb(92, 104, 58); }
-                else if (IsSeaScene(floor)) { top = floor == StormScene ? Color.FromArgb(44, 48, 62) : Color.FromArgb(110, 160, 190); bottom = Color.FromArgb(14, 30, 52); ground = Color.FromArgb(24, 50, 80); }
+                else if (IsSeaScene(floor)) { top = floor == VoyageScene ? Color.FromArgb(22, 26, 58) : floor == StormScene ? Color.FromArgb(44, 48, 62) : Color.FromArgb(110, 160, 190); bottom = Color.FromArgb(14, 30, 52); ground = Color.FromArgb(24, 50, 80); }
                 else if (floor == 9) { top = Color.FromArgb(120, 166, 200); bottom = Color.FromArgb(150, 128, 92); ground = Color.FromArgb(178, 152, 106); }
                 else if (floor == PalaceScene) { top = Color.FromArgb(104, 70, 48); bottom = Color.FromArgb(58, 36, 30); ground = Color.FromArgb(126, 92, 62); }
+                else if (floor == 10) { top = Color.FromArgb(214, 168, 120); bottom = Color.FromArgb(120, 116, 80); ground = Color.FromArgb(134, 122, 78); }
+                else if (floor == HallScene) { top = Color.FromArgb(82, 50, 36); bottom = Color.FromArgb(46, 28, 24); ground = Color.FromArgb(104, 74, 52); }
+                else if (floor == BedScene) { top = Color.FromArgb(66, 58, 74); bottom = Color.FromArgb(40, 32, 38); ground = Color.FromArgb(96, 72, 56); }
                 else if (floor == 7) { top = Color.FromArgb(40, 18, 52); bottom = Color.FromArgb(10, 5, 16); ground = Color.FromArgb(44, 32, 50); }
                 else { top = Color.FromArgb(62, 60, 70); bottom = Color.FromArgb(28, 27, 32); ground = Color.FromArgb(70, 62, 55); }
 
@@ -2601,9 +2863,26 @@ namespace Maze
                         }
                     foreach (int tx in new[] { 82, W - 82 }) DrawTorch(g, tx, 78);
                 }
+                else if (floor == 10) Ithaca(g, W, H);
+                else if (floor == HallScene) Hall(g, W, lanes.Count <= 1 ? GroundY(1, 0) : H);
+                else if (floor == BedScene) Bedroom(g, W, lanes.Count <= 1 ? GroundY(1, 0) : H);
                 else if (IsSeaScene(floor))
                 {
                     float hz = H * 0.3f;
+                    if (floor == VoyageScene)
+                    {
+                        using (Brush b = new SolidBrush(Color.FromArgb(230, 240, 238, 215)))
+                        {
+                            for (int i = 0; i < 26; i++) { float r = 0.8f + (float)rnd.NextDouble(); g.FillEllipse(b, rnd.Next(W), 24 + rnd.Next((int)hz - 30), r * 2, r * 2); }
+                            using (GraphicsPath moon = new GraphicsPath())
+                            {
+                                moon.AddArc(W - 84, 34, 34, 34, 60, 240);
+                                moon.AddArc(W - 74, 34, 28, 30, 285, -210);
+                                moon.CloseFigure();
+                                g.FillPath(b, moon);
+                            }
+                        }
+                    }
                     using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, hz, W, H - hz), Color.FromArgb(40, 88, 130), Color.FromArgb(12, 30, 55), 90f))
                         g.FillRectangle(b, 0, hz, W, H - hz);
                     if (floor == StormScene)
@@ -2643,6 +2922,64 @@ namespace Maze
             }
         }
 
+        // 棒人間の絵の、イタケーの背景: 丘とオリーブの木、屋敷の門
+        static void Ithaca(Graphics g, int W, int H)
+        {
+            using (Brush far = new SolidBrush(Color.FromArgb(150, 132, 110))) g.FillClosedCurve(far, new[] { new PointF(-60, H), new PointF(W * 0.2f, H * 0.34f), new PointF(W * 0.55f, H * 0.5f), new PointF(W * 0.85f, H * 0.3f), new PointF(W + 80, H) });
+            using (Brush near = new SolidBrush(Color.FromArgb(118, 116, 76))) g.FillClosedCurve(near, new[] { new PointF(-60, H), new PointF(W * 0.3f, H * 0.56f), new PointF(W * 0.7f, H * 0.6f), new PointF(W + 80, H * 0.54f), new PointF(W + 80, H) });
+            float foot = H * 0.8f, x = W - 122;     // 屋敷の門
+            using (Brush wall = new SolidBrush(Color.FromArgb(206, 184, 150)))
+            using (Brush roof = new SolidBrush(Color.FromArgb(150, 78, 54)))
+            using (Brush door = new SolidBrush(Color.FromArgb(84, 58, 42)))
+            {
+                g.FillRectangle(wall, x, foot - 104, 130, 104);
+                g.FillPolygon(roof, new[] { new PointF(x - 10, foot - 104), new PointF(x + 60, foot - 138), new PointF(x + 130, foot - 104) });
+                g.FillRectangle(door, x + 44, foot - 62, 32, 62);
+                foreach (int px in new[] { 10, 92 }) { g.FillRectangle(door, x + px, foot - 104, 2, 104); g.FillRectangle(door, x + px + 14, foot - 104, 2, 104); }
+            }
+            OliveTree(g, 52, foot, 128);
+        }
+
+        static void OliveTree(Graphics g, float x, float foot, float h)
+        {
+            using (Pen p = new Pen(Color.FromArgb(92, 72, 52), 9)) { g.DrawBezier(p, x, foot, x - 10, foot - h * 0.2f, x + 10, foot - h * 0.4f, x - 4, foot - h * 0.6f); }
+            using (Pen p = new Pen(Color.FromArgb(92, 72, 52), 4)) { g.DrawLine(p, x - 2, foot - h * 0.5f, x - 26, foot - h * 0.78f); g.DrawLine(p, x, foot - h * 0.5f, x + 26, foot - h * 0.8f); }
+            using (Brush b = new SolidBrush(Color.FromArgb(200, 112, 132, 84)))
+                foreach (PointF q in new[] { new PointF(-32, 0.8f), new PointF(-8, 0.98f), new PointF(22, 0.92f), new PointF(36, 0.72f), new PointF(4, 0.72f) }) g.FillEllipse(b, x + q.X - 24, foot - h * q.Y - 15, 48, 32);
+        }
+
+        // 大広間: 太い柱と梁、松明、葡萄酒をまぜる大きな器
+        static void Hall(Graphics g, int W, float foot)
+        {
+            using (Brush b = new SolidBrush(Color.FromArgb(120, 44, 40))) g.FillRectangle(b, 0, 26, W, 18);
+            using (Brush b = new SolidBrush(Color.FromArgb(210, 170, 90))) for (int x = 6; x < W; x += 22) g.FillRectangle(b, x, 31, 12, 8);
+            using (Brush b = new SolidBrush(Color.FromArgb(140, 92, 58)))
+            using (Pen p = new Pen(Color.FromArgb(100, 62, 40), 1.5f))
+                foreach (int px in new[] { 14, 128, W - 152, W - 38 })
+                {
+                    g.FillRectangle(b, px, 52, 24, foot - 52); g.FillRectangle(b, px - 5, 44, 34, 9);
+                    for (int k = 1; k < 4; k++) g.DrawLine(p, px + k * 6, 54, px + k * 6, foot);
+                }
+            foreach (int tx in new[] { 84, W - 84 }) DrawTorch(g, tx, 80);
+            float cx = W / 2f, top = 104;        // 奥の台の上。人物と重ならない高さ
+            using (Brush b = new SolidBrush(Color.FromArgb(112, 66, 46)))
+            {
+                g.FillPolygon(b, new[] { new PointF(cx - 30, top), new PointF(cx + 30, top), new PointF(cx + 20, top + 36), new PointF(cx + 7, top + 46), new PointF(cx + 7, top + 56), new PointF(cx + 17, top + 64), new PointF(cx - 17, top + 64), new PointF(cx - 7, top + 56), new PointF(cx - 7, top + 46), new PointF(cx - 20, top + 36) });
+                g.FillRectangle(b, cx - 34, top - 5, 68, 6);
+            }
+            using (Brush b = new SolidBrush(Color.FromArgb(200, 160, 96))) for (int i = -3; i <= 3; i++) g.FillRectangle(b, cx + i * 8 - 2.5f, top + 10, 5, 5);
+        }
+
+        // 寝室: 部屋の中まで枝を広げた生きたオリーブの木と、織りかけの布が掛かった織機
+        static void Bedroom(Graphics g, int W, float foot)
+        {
+            using (Pen p = new Pen(Color.FromArgb(104, 80, 58), 5)) g.DrawRectangle(p, W - 108, foot - 158, 82, 158);
+            using (Pen p = new Pen(Color.FromArgb(150, 205, 195, 175), 1)) for (int i = 0; i < 12; i++) g.DrawLine(p, W - 102 + i * 6.4f, foot - 154, W - 102 + i * 6.4f, foot - 26);
+            using (Brush b = new SolidBrush(Color.FromArgb(196, 180, 160))) g.FillRectangle(b, W - 104, foot - 154, 74, 56);
+            using (Brush b = new SolidBrush(Color.FromArgb(142, 62, 84))) for (int i = 0; i < 5; i++) { g.FillRectangle(b, W - 104, foot - 146 + i * 11, 74, 4); }
+            OliveTree(g, 40, foot, 210);
+        }
+
         //
         // 背景のうち動くもの（キャッシュした背景の上に毎フレーム描く）。ほかの階の動きもここに足す
         //
@@ -2651,7 +2988,7 @@ namespace Maze
 
         void DrawAnimatedBackground(Graphics g, int floor, float time)
         {
-            if (floor != 6 && !IsSeaScene(floor)) return;
+            if (floor != 6 && !IsSeaScene(floor)) return;     // 船旅（VoyageScene）も、静かな海と同じ波
             if (VaseArt.Enabled)
             {
                 int ln = Math.Max(1, lanes.Count);

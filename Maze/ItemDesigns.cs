@@ -46,6 +46,9 @@ namespace Maze
             Figure f = null;
             if (e is Offer offer) e = offer.thing;           // 王の贈り物・市の品は、中の物の絵
             if (e is MolyRoot) f = new MolyFig();
+            else if (e is ArmsRack) f = new ArmsRackFig();
+            else if (e is AxeRow) f = new AxeRowFig();
+            else if (e is OliveBed) f = new OliveBedFig();
             else if (e is LotusFruit) f = new LotusFig();
             else if (e is InoVeil) f = new VeilFig();
             else if (e is Timber) f = new TimberFig();
@@ -68,13 +71,13 @@ namespace Maze
         // 床に落ちていて拾えるもの（死体・モーリュの根を含む）
         public static bool IsPickable(Entity e)
         {
-            return e is Offer || "$%!?)[*\"(".IndexOf(e.graph) >= 0;
+            return e is Offer || e is OliveBed || "$%!?)[*\"(".IndexOf(e.graph) >= 0;
         }
 
         // 生き物の死体（表示記号が % に変わった、HP 0 の生き物）
         public static bool IsCorpse(Entity e)
         {
-            return e.hit <= 0 && !(e is GuardDog) && !(e is Lyre) && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is RaftPart) && !(e is Ambrosia) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
+            return e.hit <= 0 && !(e is Companion c && c.isHelper) && !(e is Lyre) && !(e is MolyRoot) && !(e is LotusFruit) && !(e is InoVeil) && !(e is RaftPart) && !(e is Ambrosia) && !(e is Gold) && !(e is Weapon) && !(e is Armor)
                 && !(e is Potion) && !(e is Scroll) && !(e is Gem) && !(e is Altar);
         }
 
@@ -294,7 +297,17 @@ namespace Maze
 
         protected override void Draw(Graphics g, Anim a)
         {
-            WeaponArt.Draw(g, kind, new PointF(-Len * 0.45f, kind == WeaponKind.Pick ? -9 : -3), 1.45f, 1.15f, a, kerkis, rust, Color.Empty);
+            PointF h; float ang;
+            Lying(kind, out h, out ang);
+            WeaponArt.Draw(g, kind, h, ang, 1.15f, a, kerkis, rust, Color.Empty);
+        }
+
+        // 地面に置いた武器の、握りの位置と向き（壺絵と共用）。つるはしは頭が大きいので少し上げる。槍は石突きの分だけ右へ。弓は寝かせる
+        internal static void Lying(WeaponKind kind, out PointF h, out float ang)
+        {
+            float len = Humanoid.WeaponLength(kind) * 1.15f;
+            h = kind == WeaponKind.Bow ? new PointF(0, -3) : new PointF(-len * (kind == WeaponKind.Spear ? 0.2f : 0.45f), kind == WeaponKind.Pick ? -9 : -3);
+            ang = kind == WeaponKind.Bow ? 0f : 1.45f;
         }
     }
 
@@ -538,6 +551,11 @@ namespace Maze
             bool vz = VaseArt.Enabled;
             Color hull = Tone(vz ? VaseArt.InkG : Color.FromArgb(66, 46, 38), a), line = Tone(vz ? VaseArt.ClayG : Color.FromArgb(190, 150, 90), a);
             Color sail = Tone(vz ? VaseArt.WhiteG : Color.FromArgb(238, 230, 210), a), stripe = Tone(vz ? VaseArt.RedG : Color.FromArgb(150, 60, 120), a);
+            if (a.stone)        // ポセイドンの怒りで石に変わった（船旅の場面）。揺れも止まる
+            {
+                a = new Anim { alpha = a.alpha };
+                hull = Tone(vz ? Color.FromArgb(96, 84, 74) : Color.FromArgb(120, 122, 122), a); sail = Tone(vz ? Color.FromArgb(160, 146, 130) : Color.FromArgb(158, 160, 158), a); line = stripe = Tone(vz ? Color.FromArgb(70, 60, 52) : Color.FromArgb(92, 94, 95), a);
+            }
             Color sea = Tone(vz ? VaseArt.InkG : Color.FromArgb(120, 175, 215), a);
             float bob = (float)Math.Sin(a.time * 1.3f) * 1.6f, puff = (float)Math.Sin(a.time * 1.1f) * 2f;
             GraphicsState st = g.Save();

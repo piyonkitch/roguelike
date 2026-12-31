@@ -41,8 +41,8 @@ namespace Maze
         {
             if (e is Hero && e.hit > 0)            return 4;
             if (e.isCompanion && e.hit > 0)        return 3; // Companion・番犬
-            if (e is GuardDog)                     return 1; // 倒れて止まっている番犬
-            if (e is DiscusMark)                   return 0; // 円盤投げの印
+            if (e is Companion)                    return 1; // 倒れて止まっている番犬・気を失った仲間
+            if (e is DiscusMark || e is AxeRow)    return 0; // 円盤投げの印・斧の列
             if (e is Gem)                          return 0; // 宝石はアイテム扱い（hit=1だが生物ではない）
             if (e is Altar)                        return 0; // 祭壇はアイテム扱い
             if (e is InoVeil || e is MolyRoot || e is RaftPart || e is Ambrosia || e is Lyre) return 0; // 持ち物（hit=1だが生物ではない）
@@ -87,7 +87,7 @@ namespace Maze
         {
             if (e is Gem gem) return gem.DisplayColor;
             if (e is Altar altar) return altar.embeddedGem != null ? altar.embeddedGem.DisplayColor : Color.Gray;
-            return e.isInvisible ? Color.Gray : e.isCompanion && !(e is GuardDog) ? Color.Blue : e.mapColor;
+            return e.isInvisible ? Color.Gray : e is Companion c && !c.isHelper ? Color.Blue : e.mapColor;
         }
     }
 }

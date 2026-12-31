@@ -73,7 +73,7 @@ namespace Maze
         }
     }
 
-    enum WeaponKind { None, Dagger, Knife, ShortSword, LongSword, Vorpal, Mace, Club, Pick, Staff, Cutlass, Claw }
+    enum WeaponKind { None, Dagger, Knife, ShortSword, LongSword, Vorpal, Mace, Club, Pick, Staff, Cutlass, Claw, Spear, Bow }
 
     // 1フレーム分のアニメーション状態（BattleView が毎フレーム計算して渡す）
     class Anim
@@ -94,6 +94,8 @@ namespace Maze
         public bool stone;          // 凍結中のうち、ゴルゴンの首に石にされた（氷のかわりに石で描く）
         public bool listen;         // 凍結中のうち、竪琴に聞き入っている（氷のかわりに音符を描く）
         public bool web;            // 凍結中のうち、大蜘蛛の糸にからまれた（氷のかわりに糸で描く）
+        public bool cower;          // 凍結中のうち、おびえて立ちすくんでいる（10階の求婚者。氷のかわりに、頭をかかえてしゃがむ）
+        public bool rags;           // 物乞いに変装している（10階。ぼろの外套をかぶる）
         public float crouch;        // かがむ（物を拾う） 0..1
         public float drink;         // 瓶を口元へ傾ける 0..1
         public float read;          // 巻物を両手で広げる 0..1
@@ -161,7 +163,7 @@ namespace Maze
                 g.Restore(st);
             }
 
-            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else if (a.listen) DrawNotes(g, a, 0, Top - (VaseArt.Enabled ? 20f : 8f), 16f, 1f); else DrawIceBlock(g); }
+            if (a.frozen) { if (a.stone) DrawStoneCoat(g); else if (a.web) DrawWebCoat(g); else if (a.cower) { } else if (a.listen) DrawNotes(g, a, 0, Top - (VaseArt.Enabled ? 20f : 8f), 16f, 1f); else DrawIceBlock(g); }
             if (a.charmed && a.fall <= 0) DrawHeart(g, new PointF(0, Top - (VaseArt.Enabled ? 27f : 12f)), 7f, a);   // 壺絵は兜の飾りの分だけ上
         }
 
@@ -370,6 +372,12 @@ namespace Maze
         static readonly Pose CastIdle   = new Pose(0.03f, 0.35f, 0.9f, -0.2f, 0.5f, 0.15f, -0.1f, -0.15f, -0.05f, 1.8f);
         static readonly Pose CastWindup = new Pose(-0.1f, 2.6f, 0.2f, 0.4f, 0.6f, 0.25f, -0.15f, -0.25f, -0.05f, 0.35f);
         static readonly Pose CastStrike = new Pose(0.2f, 1.55f, 0.0f, -0.3f, 0.4f, 0.45f, -0.4f, -0.35f, 0f, 0f);
+        // 弓: 手前の腕で弓を前に構え、奥の手で弦を胸まで引く
+        static readonly Pose BowIdle = new Pose(0.03f, 0.75f, 0.5f, -0.2f, 0.5f, 0.2f, -0.15f, -0.2f, -0.1f, 0.3f);
+        static readonly Pose BowDraw = new Pose(-0.06f, 1.5f, 0.07f, -1.35f, 2.9f, 0.35f, -0.25f, -0.35f, 0f, 0f);
+        static readonly Pose BowLoose = new Pose(-0.02f, 1.5f, 0.07f, -1.6f, 1.9f, 0.35f, -0.25f, -0.35f, 0f, 0f);
+        // おびえて、頭をかかえてしゃがむ
+        static readonly Pose Cower = new Pose(0.55f, 2.3f, 1.1f, 2.1f, 1.3f, 1.25f, -2.0f, 0.4f, -1.5f, 0.5f);
         // のけぞり
         static readonly Pose Recoil = new Pose(-0.35f, -0.4f, 0.6f, -0.6f, 0.4f, 0.1f, -0.3f, -0.35f, -0.2f, 0.8f);
         // 拾う・飲む・読む・手を振る・喜ぶ
@@ -400,7 +408,7 @@ namespace Maze
 
         internal static bool IsThrust(WeaponKind w)
         {
-            return w == WeaponKind.None || w == WeaponKind.Dagger || w == WeaponKind.Knife || w == WeaponKind.Claw;
+            return w == WeaponKind.None || w == WeaponKind.Dagger || w == WeaponKind.Knife || w == WeaponKind.Claw || w == WeaponKind.Spear;
         }
 
         const float ArmLength = 17 + 15;        // 上腕＋前腕（身長 100 のとき）
@@ -424,12 +432,13 @@ namespace Maze
                 idle = (w == WeaponKind.Staff) ? CastIdle : (IsThrust(w) ? ThrustIdle : SwingIdle);
                 wind = CastWindup; strike = CastStrike;
             }
+            else if (w == WeaponKind.Bow) { idle = BowIdle; wind = BowDraw; strike = BowLoose; }
             else if (IsThrust(w)) { idle = ThrustIdle; wind = ThrustWindup; strike = ThrustStrike; }
             else { idle = (w == WeaponKind.Staff) ? CastIdle : SwingIdle; wind = SwingWindup; strike = SwingStrike; }
 
             // 小さい相手には、武器の当たる所が aimY の高さに来るところまで腕を振り下ろす
             float arcEnd = 1.1f;
-            if (!float.IsNaN(a.aimY) && !a.cast)
+            if (!float.IsNaN(a.aimY) && !a.cast && w != WeaponKind.Bow)
             {
                 float shoulderY = -(48 * 0.93f + 30 * (float)Math.Cos(strike.lean + leanBias)) * height - lift;     // 踏み込んだときの肩の高さ
                 float len = (ArmLength + ContactLength(w)) * height;
@@ -458,6 +467,7 @@ namespace Maze
             }
             p = Pose.Lerp(p, Cheer, a.cheer);
             p = Pose.Lerp(p, Recoil, a.recoil);
+            if (a.cower) { p = Cower; p.lean += (float)Math.Sin(a.time * 22) * 0.02f; }     // 小さくふるえる
             if (a.sit)
             {
                 // ひざを立てて座る
@@ -505,10 +515,42 @@ namespace Maze
             if (entity != null && entity.armor != null && !a.pig) DrawArmor(g, r, a, c, w);
             if (drawLegs) { Lines(g, c, w, r.hip, r.rKnee, r.rFoot); DrawFeet(g, r, a, c, w); }
             if (a.pig) DrawPigHead(g, r.head, r.headR, a); else DrawHead(g, r, a, c, w);
+            if (a.rags && !a.pig) DrawRags(g, r, a);
             DrawWeapon(g, r, a, CurrentWeapon(a));
             Lines(g, c, w, r.shoulder, r.rElbow, r.rHand);
             DrawFront(g, r, a, c, w);
         }
+
+        // 物乞いの変装: 頭からかぶった、すその破れた茶色の外套（顔と前の腕は出ている）
+        void DrawRags(Graphics g, Rig r, Anim a)
+        {
+            Color cloth = Tone(Color.FromArgb(118, 98, 74), a), line = Tone(Color.FromArgb(78, 62, 46), a);
+            PointF[] p = RagShape(r, height, a.time);
+            Poly(g, cloth, p);
+            using (Pen pen = MakePen(line, 1.3f)) g.DrawPolygon(pen, p);
+            PointF q = Mid(r.hip, r.shoulder, 0.35f);       // つぎあて
+            Poly(g, Tone(Color.FromArgb(150, 128, 96), a), new PointF(q.X - 9 * height, q.Y - 3), new PointF(q.X - 2 * height, q.Y - 4), new PointF(q.X - 1 * height, q.Y + 5), new PointF(q.X - 8 * height, q.Y + 6));
+        }
+
+        // ぼろの外套の形（壺絵と共用）
+        internal static PointF[] RagShape(Rig r, float H, float time)
+        {
+            PointF h = r.head; float R = r.headR, f = (float)Math.Sin(time * 1.8f) * 1.2f * H;
+            var p = new System.Collections.Generic.List<PointF>
+            {
+                new PointF(h.X + R * 0.75f, h.Y - R * 0.75f), new PointF(h.X - R * 0.1f, h.Y - R * 1.45f), new PointF(h.X - R * 1.25f, h.Y - R * 0.5f),
+                new PointF(r.shoulder.X - 10 * H, r.shoulder.Y + 5 * H),
+            };
+            float x0 = r.hip.X - 17 * H + f, x1 = r.hip.X + 9 * H + f, y = r.hip.Y + 14 * H;
+            for (int i = 0; i <= 8; i++) p.Add(new PointF(x0 + (x1 - x0) * i / 8f, y - (i % 2) * 7 * H + (i % 3) * 2 * H));      // 破れたすそ
+            p.Add(new PointF(r.shoulder.X + 7 * H, r.shoulder.Y + 8 * H));
+            p.Add(new PointF(h.X + R * 0.25f, h.Y + R * 1.0f));
+            p.Add(new PointF(h.X - R * 0.2f, h.Y - R * 0.1f));
+            return p.ToArray();
+        }
+
+        // 弦をどこまで引いているか（0〜1。離すと 0 に戻る）
+        internal static float BowPull(Anim a) { return Math.Max(0, Math.Min(1, a.windup * (1 - a.strike * 3))); }
 
         protected virtual void DrawBehind(Graphics g, Rig r, Anim a) { }
         protected virtual void DrawFront(Graphics g, Rig r, Anim a, Color c, float w) { }
@@ -553,7 +595,7 @@ namespace Maze
             float H = height, wt = Math.Max(1f, H * 0.8f);
 
             // 振り下ろしの剣閃
-            if (a.strike > 0.55f && !a.cast && !IsThrust(kind) && kind != WeaponKind.Staff)
+            if (a.strike > 0.55f && !a.cast && !IsThrust(kind) && kind != WeaponKind.Staff && kind != WeaponKind.Bow)
             {
                 int al = (int)(170 * (a.strike - 0.55f) / 0.45f * a.alpha);
                 float R = (17 + 15) * H + WeaponLength(kind) * H * 0.85f;
@@ -571,6 +613,7 @@ namespace Maze
                 Circle(g, Tone(color, a), r.rHand, 2.4f * H);   // 素手
                 return;
             }
+            if (kind == WeaponKind.Bow) { WeaponArt.DrawBow(g, r.rHand, r.weaponAngle, r.lHand, BowPull(a), H, a); return; }
             Weapon w = entity != null ? entity.weapon : null;
             bool kerkis = w != null && w.engraveName == "Kerkis";
             bool rust = w != null && w.isRust;
@@ -591,6 +634,8 @@ namespace Maze
                 case WeaponKind.Pick: return 22;
                 case WeaponKind.Staff: return 34;
                 case WeaponKind.Cutlass: return 27;
+                case WeaponKind.Spear: return 46;
+                case WeaponKind.Bow: return 24;
                 default: return 4;
             }
         }
@@ -613,8 +658,47 @@ namespace Maze
             if (n.Contains("Long Sword")) return WeaponKind.LongSword;
             if (n.Contains("Vorpal")) return WeaponKind.Vorpal;
             if (n.Contains("銀の柄")) return WeaponKind.LongSword;   // 9階の円盤投げの賞品
+            if (n.Contains("Spear")) return WeaponKind.Spear;
+            if (n.Contains("弓")) return WeaponKind.Bow;             // 10階のオデュッセウスの弓
             if (n.Contains("櫂")) return WeaponKind.Staff;   // エルペーノールの櫂は棒として描く
             return WeaponKind.ShortSword;
+        }
+
+        // 弓の形: 握り hand から、上下の端 tips まで。弦のまん中 nock は、pull の分だけ、引く手 draw へ近づく（壺絵と共用）
+        internal static void BowShape(PointF hand, float ang, PointF draw, float pull, float H, out PointF d, out PointF n, out PointF tipA, out PointF tipB, out PointF nock)
+        {
+            d = Figure.Dir(ang, 1); n = new PointF(-d.Y, d.X);
+            float back = 9 + 4 * pull, reach = 27 - 2 * pull;
+            tipA = new PointF(hand.X + (n.X * reach - d.X * back) * H, hand.Y + (n.Y * reach - d.Y * back) * H);
+            tipB = new PointF(hand.X + (-n.X * reach - d.X * back) * H, hand.Y + (-n.Y * reach - d.Y * back) * H);
+            nock = Figure.Mid(Figure.Mid(tipA, tipB, 0.5f), draw, pull);
+        }
+
+        public static void DrawBow(Graphics g, PointF hand, float ang, PointF draw, float pull, float H, Anim a)
+        {
+            PointF d, n, ta, tb, nock;
+            BowShape(hand, ang, draw, pull, H, out d, out n, out ta, out tb, out nock);
+            Color horn = Figure.Tone(Color.FromArgb(150, 96, 44), a), gold = Figure.Tone(Color.FromArgb(222, 184, 70), a), str = Figure.Tone(Color.FromArgb(240, 236, 220), a);
+            using (Pen p = Figure.MakePen(horn, 3f * Math.Max(1f, H * 0.8f)))
+                foreach (int s in new[] { 1, -1 })
+                {
+                    PointF t = s > 0 ? ta : tb;
+                    g.DrawBezier(p, hand, new PointF(hand.X + (n.X * s * 11 + d.X * 6) * H, hand.Y + (n.Y * s * 11 + d.Y * 6) * H), new PointF(hand.X + (n.X * s * 21 + d.X * 3) * H, hand.Y + (n.Y * s * 21 + d.Y * 3) * H), t);
+                    g.DrawLine(p, t, new PointF(t.X + (n.X * s * 2 + d.X * 4) * H, t.Y + (n.Y * s * 2 + d.Y * 4) * H));
+                }
+            Figure.Lines(g, str, 1f, ta, nock, tb);
+            Figure.Line(g, gold, 4f * H, Figure.Add(hand, Figure.Dir(ang + 1.57f, 2.5f * H)), Figure.Add(hand, Figure.Dir(ang - 1.57f, 2.5f * H)));
+            if (pull > 0.05f) DrawArrow(g, nock, ang, H, a);
+        }
+
+        // 矢。tail は矢羽の側の端
+        public static void DrawArrow(Graphics g, PointF tail, float ang, float H, Anim a)
+        {
+            PointF tip = Figure.Add(tail, Figure.Dir(ang, 38 * H));
+            Figure.Line(g, Figure.Tone(Color.FromArgb(200, 170, 120), a), 1.5f, tail, tip);
+            Color head = Figure.Tone(Color.FromArgb(215, 220, 230), a), feather = Figure.Tone(Color.FromArgb(200, 60, 60), a);
+            Figure.Poly(g, head, Figure.Add(tail, Figure.Dir(ang, 44 * H)), Figure.Add(tip, Figure.Dir(ang + 1.57f, 2.6f * H)), Figure.Add(tip, Figure.Dir(ang - 1.57f, 2.6f * H)));
+            foreach (int s in new[] { 1, -1 }) for (int i = 0; i < 2; i++) { PointF q = Figure.Add(tail, Figure.Dir(ang, (2 + i * 3) * H)); Figure.Line(g, feather, 1.3f, q, Figure.Add(q, Figure.Dir(ang + s * 2.5f, 4.5f * H))); }
         }
 
         public static void Draw(Graphics g, WeaponKind kind, PointF h, float ang, float H, Anim a, bool kerkis, bool rust, Color staffOrb)
@@ -699,6 +783,15 @@ namespace Maze
                     using (Pen p = Figure.MakePen(gold, 2f * wt)) g.DrawArc(p, h.X - 4 * H, h.Y - 4 * H, 8 * H, 8 * H, 0, 180);
                     break;
                 }
+                case WeaponKind.Spear:
+                {
+                    PointF neck = Figure.Add(h, Figure.Dir(ang, 37 * H));
+                    Figure.Line(g, wood, 2.2f * wt, Figure.Add(h, Figure.Dir(ang, -24 * H)), neck);
+                    Figure.Poly(g, steel, Figure.Add(h, Figure.Dir(ang, 52 * H)), Figure.Add(Figure.Add(h, Figure.Dir(ang, 41 * H)), Figure.Dir(ang + 1.57f, 3.4f * H)), neck,
+                                Figure.Add(Figure.Add(h, Figure.Dir(ang, 41 * H)), Figure.Dir(ang - 1.57f, 3.4f * H)));
+                    break;
+                }
+                case WeaponKind.Bow: DrawBow(g, h, ang, h, 0, H, a); break;
                 case WeaponKind.Claw:
                     for (int i = -1; i <= 1; i++)
                         Figure.Line(g, Figure.Tone(Color.FromArgb(240, 240, 220), a), 1.3f * wt, h, Figure.Add(h, Figure.Dir(ang + i * 0.35f, 6 * H)));

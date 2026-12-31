@@ -93,6 +93,16 @@
                 <button @onclick="Restart">もう一度遊ぶ</button>
                 @if (savedAt != null) { <button @onclick="LoadGame">セーブから続ける（@savedAt）</button> }
             }
+            else if (dialog == Dialog.Ending)
+            {
+                <h2>二十年の旅が終わった</h2>
+                <p>オデュッセウスは故郷へ帰った。</p>
+                <table>
+                    @foreach (var r in ending) { <tr><th>@r[0]</th><td style="white-space:pre-line">@r[1]</td></tr> }
+                </table>
+                <button @onclick="() => dialog = Dialog.None">屋敷を歩き続ける</button>
+                <button @onclick="Restart">はじめから遊ぶ</button>
+            }
             else if (dialog == Dialog.Load && savedAt == null)
             {
                 <h2>ロード</h2>
@@ -119,7 +129,7 @@
 
 @code {
     struct Cell { public string kind, style, text; }
-    enum Dialog { None, Help, Dead, NewGame, Load, Licenses }
+    enum Dialog { None, Help, Dead, NewGame, Load, Licenses, Ending }
 
     // 画面のキー。col は4分の1マス単位（下の段は、本物のキーボードのように少し右へずれる）。
     // alt は、長押しして上へずらすと働く大文字のキー（game.js が受け持つ）
@@ -167,6 +177,7 @@
     int selected = -1;
     List<string> bag = new List<string>();
     Dialog dialog = Dialog.None;
+    List<string[]> ending = new List<string[]>();     // 10階の結末の表（logic.endingRows()）
     string savedAt;     // セーブの日時と階（なければ null）。窓を開くときに読む
     System.Threading.Timer magicTimer;
     DotNetObjectReference<Game> self;
@@ -224,18 +235,18 @@
         var s = new System.Text.StringBuilder();
         s.Append("HP ").Append(logic.hero.hit).Append('/').Append(logic.hero.hitmax)
          .Append("　強さ ").Append(logic.hero.getStrength()).Append("　固さ ").Append(logic.hero.getToughness())
-         .Append("　経験 ").Append(logic.hero.experience).Append("　金貨 ").Append(logic.hero.gold).Append('\n');
+         .Append("　経験 ").Append(logic.hero.experience).Append(logic.hero.weapon is Bow bow ? "　矢 " + bow.arrows : "").Append("　金貨 ").Append(logic.hero.gold).Append('\n');
         for (int i = 0; i < logic.companions.Count; i++)
-            if (logic.companions[i] is GuardDog dog)
-                s.Append(dog.name).Append("　").Append(dog.isInactive ? "別の階にいる" : dog.isDown ? "倒れている（あと" + dog.downTurns + "）" : "HP " + dog.hit + "/" + dog.hitmax).Append(dog.onRaft ? "（筏）" : "").Append('\n');
-            else if (logic.companions[i] is Companion c)
+            if (logic.companions[i] is Companion c && !c.isHelper)
                 s.Append("COM").Append(i + 1).Append("　").Append(c.isInactive ? "別の階にいる" : "HP " + c.hit + "/" + c.hitmax + "　MP " + c.mp + "/" + c.mpmax + "　経験 " + c.experience + "　金貨 " + c.gold + (c.onRaft ? "（筏）" : "")).Append('\n');
+        foreach (string line in logic.helperLines()) s.Append(line).Append('\n');      // 番犬・テーレマコスたち
         GemQuest q = logic.gemQuest;
         s.Append("地下 ").Append(logic.floor).Append(" 階　宝石（春夏秋冬）").Append(q.roseQuartzEmbedded ? '★' : '☆').Append(q.sapphireEmbedded ? '★' : '☆')
          .Append(q.amberEmbedded ? '★' : '☆').Append(q.aquamarineEmbedded ? '★' : '☆').Append(q.IsCompleted ? " 完了！" : "");
         status = s.ToString();
 
         if (logic.hero.hit <= 0) { FindSave(); dialog = Dialog.Dead; }
+        else if (logic.endingPending) { logic.endingPending = false; ending = logic.endingRows(); dialog = Dialog.Ending; }
     }
 
     void Put(int x, int y, char graph, System.Drawing.Color col)
@@ -303,7 +314,7 @@
         if (dialog != Dialog.None)
         {
             if (dialog == Dialog.Dead ? key == "Enter" : false) Restart();
-            else if (dialog != Dialog.Dead && (key == "Escape" || (dialog == Dialog.Help && key == "Enter"))) dialog = Dialog.None;
+            else if (dialog != Dialog.Dead && (key == "Escape" || ((dialog == Dialog.Help || dialog == Dialog.Ending) && key == "Enter"))) dialog = Dialog.None;
             return;
         }
         switch (key)
@@ -397,7 +408,7 @@
     }
 
 #if DEBUG
-    static readonly int[] Warps = { 5, 6, 7, 8, 9 };
+    static readonly int[] Warps = { 5, 6, 7, 8, 9, 10 };
 #else
     static readonly int[] Warps = { };
 #endif

@@ -86,6 +86,7 @@ namespace Maze
         public bool isGift { get { return price == 0; } }
         public override string name { get { return thing == null ? "" : thing.name; } set { } }
         public override bool isNonHostile { get { return true; } }
+        public override bool isFixture { get { return true; } }
         public override Color mapColor { get { return thing is GuardDog ? thing.mapColor : isGift ? Color.DarkGoldenrod : Color.Teal; } }
     }
 
@@ -127,7 +128,7 @@ namespace Maze
             this.silver = silver;
             name = silver ? "銀の番犬" : "金の番犬";
             graph = graphOrig = 'W';
-            hit = hitmax = 15;         // 強さは、固さ8の胸当て・竪琴と同じくらい役に立つように決めた（floor-9.md）
+            hit = hitmax = 15;         // 強さは、固さ9の胸当て・竪琴と同じくらい役に立つように決めた（floor-9.md）
             mp = mpmax = 0;
             strength = strengthmax = silver ? 6 : 8;
             toughness = silver ? 5 : 3;
@@ -136,7 +137,8 @@ namespace Maze
 
         public override Color mapColor { get { return isDown ? Color.Gray : silver ? Color.SteelBlue : Color.DarkGoldenrod; } }
         public override bool gainsLevels { get { return false; } }      // 作り物なので育たない
-        public bool isDown { get { return hit <= 0; } }
+        internal override bool isHelper { get { return true; } }
+        internal override bool isDown { get { return hit <= 0; } }
 
         // 倒れても死体にならず、その場で止まる。Logic.prepareGifts() が数えて起こす
         public override void becomeCorpse()
@@ -150,22 +152,8 @@ namespace Maze
         protected override void doMove(MazeAlgo maze, List<Entity> entitylist, Entity hero)
         {
             if (isInactive || onRaft) return;
-            Entity foe = null;
-            foreach (Entity e in entitylist)
-            {
-                if (!isFoe(e) || !maze.isVisible(e.xpos, e.ypos)) continue;
-                // 金: Hero から GoldRange マス以内の敵へ。銀: 自分か Hero の隣に来た敵だけ
-                if (silver ? Dist(e, this) > 1 && Dist(e, hero) > 1 : Dist(e, hero) > GoldRange && Dist(e, this) > 1) continue;
-                if (foe == null || Dist(e, this) < Dist(foe, this)) foe = e;
-            }
-            if (foe != null && polymorphed <= 0)
-            {
-                string r = safeRoute(maze, entitylist, foe.xpos, foe.ypos, true, true);
-                if (r == "") r = safeRoute(maze, entitylist, foe.xpos, foe.ypos, true, false);    // 狭い道に仲間がいる
-                if (r != "" && r.Length <= GoldRange * 2) { manualmove(r.Substring(0, 1), maze, entitylist); return; }
-            }
-            string follow = routeToFollow(maze, entitylist, hero);
-            if (follow.Length > (silver ? 1 : 2)) manualmove(follow.Substring(0, 1), maze, entitylist);
+            // 金: Hero から GoldRange マス以内の敵へ。銀: 自分か Hero の隣に来た敵だけ
+            chaseOrFollow(maze, entitylist, hero, e => Dist(e, this) <= 1 || Dist(e, hero) <= (silver ? 1 : GoldRange), GoldRange * 2, silver ? 1 : 2);
         }
     }
 
@@ -227,6 +215,7 @@ namespace Maze
         public int windups;         // 今、体を回した回数
         public int best;            // 一番遠くまで投げた距離
         public bool sword;          // 銀の柄の剣をもらった
+        [OptionalField] public bool warned;     // 船に乗ると戻れないことを知らせた。後から足した項目
     }
 
     partial class Logic
@@ -295,7 +284,7 @@ namespace Maze
 
             // 王の贈り物: 青銅の胸当て、デーモドコスの竪琴、金銀の番犬（宮殿の門の両側）
             Action<char, Entity> gift = (c, thing) => { int[] at = townCell(c); entitylist.Add(new Offer(maze, thing, 0, at[0], at[1])); };
-            gift('1', new Armor(maze, 1) { name = "青銅の胸当て", hardness = 8 });      // 1階の鎧（革）を元にすると錆びない
+            gift('1', new Armor(maze, 1) { name = "青銅の胸当て", hardness = 9 });      // 1階の鎧（革）を元にすると錆びない
             gift('2', new Lyre(maze));
             gift('g', new GuardDog(maze, false));
             gift('s', new GuardDog(maze, true));
@@ -323,12 +312,7 @@ namespace Maze
                 entitylist.Add(new Offer(maze, good.Key, good.Value, gx, row));
             }
 
-            // Companion は人や品より先に置かれているので、重なっていたら置き直す
-            foreach (Entity c in companions)
-            {
-                if (c is Companion comp && comp.isInactive) continue;
-                for (int tries = 0; tries < 100 && entitylist.Any(e => e != c && e.xpos == c.xpos && e.ypos == c.ypos); tries++) placeCompanionNearHero(c);
-            }
+            stepAsideFromPeople();
         }
 
         // 9階に着くころの金貨は、歌のお礼を足して550枚くらい（ボットで測った）。全部は買えない値段にする
@@ -503,7 +487,7 @@ namespace Maze
             {
                 if (!d.isDown || d.isInactive || --d.downTurns > 0) continue;
                 // 上に誰かが立っていたら、どくまで待つ
-                if (entitylist.Any(e => e != d && e.xpos == d.xpos && e.ypos == d.ypos && e.hit > 0 && (e.isPartyMember || char.IsLetter(e.graph)))) continue;
+                if (entitylist.Any(e => e != d && e.xpos == d.xpos && e.ypos == d.ypos && e.hit > 0 && (e.isPartyMember || Entity.IsCreature(e)))) continue;
                 d.hit = d.hitmax;
                 Console.WriteLine("{0} が身を震わせて起き上がった", d.name);
             }
@@ -513,7 +497,7 @@ namespace Maze
                 int n = 0;
                 foreach (Entity e in entitylist)
                 {
-                    if (e.isPartyMember || e.hit <= 0 || !char.IsLetter(e.graph) || e.isNonHostile || e.frozen > 0 || !isEntitySeeable(e)) continue;
+                    if (e.isPartyMember || e.hit <= 0 || !Entity.IsCreature(e) || e.isNonHostile || e.frozen > 0 || !isEntitySeeable(e)) continue;
                     e.frozen = Lyre.CharmTurns;
                     e.frozenBy = hero;          // 「竪琴に聞き入っている」の印（戦闘ビューの絵。凍傷は Ice Jelly のときだけ）
                     n++;
@@ -647,10 +631,16 @@ namespace Maze
             if (!q.completed)
             {
                 q.completed = true;
-                Console.WriteLine("★ パイエーケス人の船に乗り込んだ！ 故郷イタケーへの道が開けた。クエスト達成！ ★");
+                Console.WriteLine("★ パイエーケス人の船の用意ができた！ 故郷イタケーへの道が開けた。クエスト達成！ ★");
                 CombatLog.AddSound(Sfx.Reward);
             }
-            Console.WriteLine("船は故郷イタケーへ向かう…（続きの階は、まだ作っているところ）");
+            if (!q.warned)
+            {
+                q.warned = true;
+                Console.WriteLine("船乗り：「乗ったら、もうこの国へは戻れないよ。買い物は済んだかい？」（もう一度 > を押すと船が出る）");
+                return;
+            }
+            sailHome();
         }
     }
 }

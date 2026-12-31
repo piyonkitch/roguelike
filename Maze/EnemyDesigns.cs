@@ -46,6 +46,9 @@ namespace Maze
             if (e is Offer offer) e = offer.thing;
             if (e is Hero) f = new HeroFig();
             else if (e is GuardDog dog) f = new DogFig(dog.silver, 0.8f);
+            else if (e is Ally ally) f = ally.son ? (Figure)new PrinceFig() : new HerdsmanFig();
+            else if (e is Suitor man) f = new SuitorFig(man.leader != null, man.leader == "Antinous");
+            else if (e is Ithacan it) f = IthacaDesigns.Create(it);
             else if (e is Companion) f = new CompanionFig(companionIndex);
             else if (e is Kobold) f = new KoboldFig();
             else if (e is Orc) f = new OrcFig();
@@ -682,14 +685,16 @@ namespace Maze
         }
     }
 
-    // 金銀の番犬: 狼と同じ骨組みで、金と銀。size は大きさ（門の前の像は小さく描く）
+    // 金銀の番犬: 狼と同じ骨組みで、磨いた金と銀。size は大きさ（門の前の像は小さく描く）。
+    // 背の照りと腹の映り込みを塗り、約3秒に1度、光がしっぽから鼻先へ走って、背・肩・頭で星形にきらめく。
+    // 光の時刻と場所（Glint・Twinkles）は、壺絵（VaseBeasts.MetalDog）と棒人間で同じものを使う
     class DogFig : BeastFig
     {
         internal override void PaintVase(SKCanvas c, Anim a)
         {
             c.Save();
             c.Scale(size / 0.95f);
-            VaseBeasts.Beast(c, a, false, silver ? VaseArt.White : VaseItems.Ochre, VaseArt.Ink);
+            VaseBeasts.MetalDog(c, a, silver);
             c.Restore();
         }
         readonly bool silver;
@@ -703,12 +708,92 @@ namespace Maze
         protected override Color Coat { get { return silver ? Color.FromArgb(205, 212, 222) : Color.FromArgb(232, 186, 70); } }
         protected override Color Shade { get { return silver ? Color.FromArgb(120, 130, 148) : Color.FromArgb(150, 105, 30); } }
 
+        const float GlintCycle = 3.2f;      // 光が走る間隔（秒）
+        // 今の光の進み（0〜1）。金と銀で時をずらす。倒れている間と、凍った・石になった間は光らない（-1）
+        static float GlintPhase(Anim a, bool silver)
+        {
+            return a.fall > 0 || a.frozen ? -1 : (a.time + (silver ? 1.3f : 0f)) % GlintCycle / GlintCycle;
+        }
+        // 光の帯のまん中の x（体の外にある間は、体から遠い値）
+        internal static float GlintX(Anim a, bool silver)
+        {
+            float t = GlintPhase(a, silver);
+            return t < 0 ? -1000 : -110 + 420 * t;
+        }
+        // 光が通るときの星形: 場所と、今の大きさ（X・Y・半径）。跳びかかる・のけぞる間は体がずれるので消す
+        static readonly float[][] stars = { new[] { -20f, -38f, 9f, 0.22f }, new[] { 16f, -37f, 11f, 0.31f }, new[] { 30f, -46f, 13f, 0.36f } };
+        internal static System.Collections.Generic.IEnumerable<float[]> Twinkles(Anim a, bool silver)
+        {
+            float t = GlintPhase(a, silver), still = 1 - Math.Min(1f, a.windup + a.strike + a.recoil);
+            if (t < 0) yield break;
+            foreach (float[] s in stars)
+            {
+                float r = s[2] * still * (1 - Math.Abs(t - s[3]) / 0.07f);
+                if (r > 0.5f) yield return new[] { s[0], s[1] + (float)Math.Sin(a.time * 3), r };
+            }
+        }
+
         protected override void Draw(Graphics g, Anim a)
         {
             GraphicsState st = g.Save();
             g.ScaleTransform(size / 0.95f, size / 0.95f);
             base.Draw(g, a);
+            Color white = Color.FromArgb(Clamp((int)(255 * a.alpha)), 255, 255, 255);
+            foreach (float[] s in Twinkles(a, silver))
+            {
+                PointF[] p = new PointF[8];
+                for (int i = 0; i < 8; i++) p[i] = Add(new PointF(s[0], s[1]), Dir(i * (float)Math.PI / 4, i % 2 == 0 ? s[2] : s[2] * 0.16f));
+                Poly(g, white, p);
+            }
             g.Restore(st);
+        }
+
+        static Color Blend(Color c, Color to, float k)
+        {
+            return Color.FromArgb(c.A, (int)Lerp(c.R, to.R, k), (int)Lerp(c.G, to.G, k), (int)Lerp(c.B, to.B, k));
+        }
+        Color Light { get { return silver ? Color.White : Color.FromArgb(255, 246, 192); } }
+        Color Deep { get { return silver ? Color.FromArgb(84, 94, 110) : Color.FromArgb(135, 85, 18); } }
+
+        // 胴と頭（だ円）を金属に塗る。横の線を重ねて上から下へ濃淡をつけ、光の帯を縦に重ねる
+        static readonly float[] toneAt = { 0f, 0.22f, 0.34f, 0.48f, 0.56f, 0.72f, 1f };
+        static readonly float[] toneOf = { 0.35f, 0.85f, 0.35f, -0.65f, -0.75f, -0.1f, 0.3f };       // 正は明るい色へ、負は暗い色へ
+        protected override void Polish(Graphics g, Anim a, RectangleF r)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, rx = r.Width / 2 - 0.6f, ry = r.Height / 2 - 0.6f;
+            const float step = 1f;
+            for (float y = -ry + step / 2; y < ry; y += step)
+            {
+                float k = (y + ry) / (2 * ry), w = rx * (float)Math.Sqrt(Math.Max(0, 1 - y * y / (ry * ry)));
+                int i = 0;
+                while (i < toneAt.Length - 2 && k > toneAt[i + 1]) i++;
+                float v = Lerp(toneOf[i], toneOf[i + 1], (k - toneAt[i]) / (toneAt[i + 1] - toneAt[i]));
+                using (Pen p = new Pen(Tone(Blend(Coat, v > 0 ? Light : Deep, Math.Abs(v)), a), step * 1.4f)) g.DrawLine(p, cx - w, cy + y, cx + w, cy + y);
+            }
+            float gx = GlintX(a, silver) / BodyScale;
+            for (float half = 12; half >= 3; half -= 3)     // 幅の違う帯を重ねて、まん中ほど明るくする
+            {
+                float x0 = Math.Max(gx - half, cx - rx), x1 = Math.Min(gx + half, cx + rx);
+                if (x1 - x0 < 0.5f) continue;
+                PointF[] p = new PointF[14];
+                for (int i = 0; i < 7; i++)
+                {
+                    float x = Lerp(x0, x1, i / 6f), h = ry * (float)Math.Sqrt(Math.Max(0, 1 - (x - cx) * (x - cx) / (rx * rx)));
+                    p[i] = new PointF(x, cy - h); p[13 - i] = new PointF(x, cy + h);
+                }
+                Poly(g, Color.FromArgb(Clamp((int)(85 * a.alpha)), 255, 255, 255), p);
+            }
+        }
+        // 脚・尾・鼻先・耳: 光の帯が通るときだけ明るくなる
+        protected override Color Gleam(Color c, float x, Anim a)
+        {
+            float k = 1 - Math.Abs(GlintX(a, silver) / BodyScale - x) / 14f;
+            return k > 0 ? Blend(c, Color.FromArgb(c.A, 255, 255, 255), k * 0.85f) : c;
+        }
+        // 脚の前側の細い照り
+        protected override void LegShine(Graphics g, Anim a, PointF top, PointF foot)
+        {
+            Line(g, Tone(Blend(Coat, Light, 0.75f), a), 1.6f, new PointF(top.X + 1.4f, top.Y + 7), new PointF(foot.X + 1.4f, foot.Y - 1));
         }
     }
 
@@ -727,6 +812,11 @@ namespace Maze
         protected virtual Color Shade { get { return lion ? Color.FromArgb(140, 95, 40) : Color.FromArgb(75, 75, 82); } }
         public BeastFig(bool lion) { this.lion = lion; height = lion ? 1.2f : 0.95f; }
         float S { get { return lion ? 1.0f : 0.85f; } }
+        // 金銀の番犬が、金属の照りを足すところ（狼と獅子は何もしない）
+        protected float BodyScale { get { return S; } }
+        protected virtual void Polish(Graphics g, Anim a, RectangleF oval) { }
+        protected virtual Color Gleam(Color c, float x, Anim a) { return c; }
+        protected virtual void LegShine(Graphics g, Anim a, PointF top, PointF foot) { }
         public override float Top { get { return -70f * S; } }
         public override float CenterY { get { return -32f * S; } }
         public override float HalfWidth { get { return 44f * S; } }
@@ -750,27 +840,32 @@ namespace Maze
             float L = a.fall > 0 ? 0 : a.strike;                              // 跳びかかる間は、足を前後に開く
 
             // 奥の脚
-            Lines(g, dark, 6, new PointF(16, -26), new PointF(14 + 20 * L, -12 * L));
-            Lines(g, dark, 6, new PointF(-24, -26), new PointF(-27 - 5 * L, 0));
+            Lines(g, Gleam(dark, 15, a), 6, new PointF(16, -26), new PointF(14 + 20 * L, -12 * L));
+            Lines(g, Gleam(dark, -26, a), 6, new PointF(-24, -26), new PointF(-27 - 5 * L, 0));
             // 尾
             PointF[] tail = lion
                 ? new[] { new PointF(-34, -36), new PointF(-50 + 1.5f * sway, -30), new PointF(-56 + 4 * sway, -14) }
                 : new[] { new PointF(-34, -36), new PointF(-52, -40 + 2 * sway), new PointF(-60, -30 + 5 * sway) };
-            using (Pen p = MakePen(body, lion ? 4 : 7)) g.DrawCurve(p, tail);
+            using (Pen p = MakePen(Gleam(body, -50, a), lion ? 4 : 7)) g.DrawCurve(p, tail);
             if (lion) Circle(g, dark, new PointF(-56 + 4 * sway, -12), 4);
             // 胴
             using (Brush b = new SolidBrush(body)) g.FillEllipse(b, -38, -46 + breath, 70, 26);
+            Polish(g, a, new RectangleF(-38, -46 + breath, 70, 26));
             // 手前の脚
-            Lines(g, body, 7, new PointF(20, -26), new PointF(22 + 22 * L, -15 * L));
-            Lines(g, body, 7, new PointF(-20, -26), new PointF(-18 - 14 * L, 0));
+            PointF fore = new PointF(22 + 22 * L, -15 * L), hind = new PointF(-18 - 14 * L, 0);
+            Lines(g, Gleam(body, 21, a), 7, new PointF(20, -26), fore);
+            Lines(g, Gleam(body, -19, a), 7, new PointF(-20, -26), hind);
+            LegShine(g, a, new PointF(20, -26), fore);
+            LegShine(g, a, new PointF(-20, -26), hind);
             // 頭（振りかぶりで引き、噛みつきで前へ、倒れると下がる）
             float hx = 36 - a.windup * 6 + a.strike * 14 - a.recoil * 6;
             float hy = -46 - a.windup * 4 + a.strike * 4 + breath;
             hx = Lerp(hx, 44, a.fall); hy = Lerp(hy, -10, a.fall);
             if (lion) using (Brush b = new SolidBrush(dark)) g.FillEllipse(b, hx - 16, hy - 16, 30, 30);   // たてがみ
             using (Brush b = new SolidBrush(body)) g.FillEllipse(b, hx - 10, hy - 10, 20, 18);
+            Polish(g, a, new RectangleF(hx - 10, hy - 10, 20, 18));
             float jaw = Math.Max(a.strike, a.windup * 0.4f) * 0.6f;
-            Poly(g, body, new PointF(hx + 6, hy - 6), new PointF(hx + 22, hy - 2), new PointF(hx + 8, hy + 2));
+            Poly(g, Gleam(body, hx + 14, a), new PointF(hx + 6, hy - 6), new PointF(hx + 22, hy - 2), new PointF(hx + 8, hy + 2));
             Poly(g, dark, new PointF(hx + 6, hy + 2), Add(new PointF(hx + 6, hy + 2), Dir(0.3f + jaw, 14)), new PointF(hx + 4, hy + 6));
             if (!lion) Poly(g, dark, new PointF(hx - 6, hy - 8), new PointF(hx - 2, hy - 20), new PointF(hx + 2, hy - 8));   // 狼の耳
             if (a.fall < 0.5f) Circle(g, Tone(lion ? Color.Gold : Color.FromArgb(230, 200, 60), a), new PointF(hx + 4, hy - 3), 1.8f);

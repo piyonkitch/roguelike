@@ -126,13 +126,15 @@ namespace Maze
             if (isCompanion && maze.isSea(x, y)) return false;      // 海へは Hero の漕ぐ筏でしか出ない（Logic.syncRaft()）
 
             // 王の贈り物・市の品は床の物ではないので、拾えず、上も通れない（Hero がぶつかったときは Logic.phaeaciaStep()）
-            if (entitylist.Any(o => o is Offer && o.xpos == x && o.ypos == y)) return false;
+            // 壁の武具・オリーブの寝台も同じ（Logic.ithacaStep()）
+            if (entitylist.Any(o => o.isFixture && o.xpos == x && o.ypos == y)) return false;
 
             List<Entity> thigsOnGrid = new List<Entity>(); 
             foreach (Entity e in entitylist)
             {
                 if ((e.xpos == x) && (e.ypos == y)) // 誰かいる
                 {
+                    if (e is AxeRow) continue;      // 弓の競技の斧の列: 上を歩ける。拾えない
                     if (e.graph == ' ' ||           // 敵か物がなくなった、空間
                         e.graph == '%' ||           // 食べ物
                         e.graph == '$' ||           // ゴールド
@@ -158,8 +160,8 @@ namespace Maze
                     {
                         ;
                     }
-                    else if (e is DiscusMark || (e is GuardDog down && down.isDown))
-                    {                                    // 円盤投げの印と、倒れて止まっている番犬: 上を通れる
+                    else if (e is DiscusMark || (e is Companion down && down.isHelper && down.isDown))
+                    {                                    // 円盤投げの印と、倒れて止まっている番犬・気を失った仲間: 上を通れる
                         ;
                     }
                     else if (e is GorgonHead && this.isPartyMember)
@@ -203,6 +205,8 @@ namespace Maze
                         if (!this.isPartyMember && e is Spider) return false;
                         // 敵は、捕らわれた Satyr を攻撃しない（見張りの Orc が群れで歩き回るうちにぶつかって倒してしまい、助ける前にほとんど倒れていた）
                         if (!this.isPartyMember && e is CaptiveSatyr) return false;
+                        // 求婚者どうしは攻撃し合わない
+                        if (this is Suitor && e is Suitor) return false;
                         // 戦わない相手（Teiresias・降参した Circe）は誰からも攻撃されない（クエストの案内役を倒してしまわないため）
                         if (e.isNonHostile) return false;
                         // @ と h は Dwarf を攻撃しない（通れないが攻撃もしない）
@@ -235,7 +239,7 @@ namespace Maze
                     if (e.graph == ' ' || itemlist.Any(it => ReferenceEquals(it.entity, e))) continue;
                     if (this.isCompanion && e is Weapon left && left.putDown) continue;   // 仲間が置いたつるはしは、Companion は拾わない
                     if (e is RaftPart && !this.isPartyMember) continue;                   // 筏の材料を敵が持っていくと、島から出られなくなる
-                    if (e is Lyre && !(this is Hero)) continue;                           // 竪琴を奏でるのは Hero だけ
+                    if ((e is Lyre || e is Bow) && !(this is Hero)) continue;             // 竪琴と弓を使うのは Hero だけ
                     // 戦闘ビュー: パーティメンバーか、見えている者が拾ったとき
                     if (e.graph != ' ' && (this.isPartyMember || !this.suppressConsole)) CombatLog.AddPickup(this, e);
                     e.pickup(this);
@@ -250,7 +254,8 @@ namespace Maze
         }
 
         // 近接攻撃を1回する（攻撃してよい相手かどうかは呼ぶ側で確かめる）
-        private void attack(Entity e, List<Entity> entitylist)
+        // arrow: 弓で射た（Bow。強さ・固さの計算は同じで、戦闘ビューの場面だけが違う）
+        private void attack(Entity e, List<Entity> entitylist, bool arrow = false)
         {
             e.beat(this);                   // 攻撃していることを相手に伝える
             e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
@@ -282,7 +287,7 @@ namespace Maze
             if (diff > 0)
             {
                 e.hit -= diff;
-                CombatLog.Add(this, e, isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
+                CombatLog.Add(this, e, arrow ? CombatKind.Arrow : isCrit ? CombatKind.Crit : CombatKind.Hit, diff);
                 if (isCrit)
                 {
                     if (this.innateCrit > 0) Console.WriteLine("{0} の牙が深く食い込んだ！ {1} に {2} のダメージ", this.name, e.name, diff);
@@ -312,7 +317,7 @@ namespace Maze
             else
             {
                 Console.WriteLine("{0} は {1} を攻撃したが、はじき返された", this.name, e.name);
-                CombatLog.Add(this, e, CombatKind.Miss, 0);
+                CombatLog.Add(this, e, arrow ? CombatKind.Arrow : CombatKind.Miss, 0);
             }
 
             if (e.hit <= 0)
@@ -329,6 +334,9 @@ namespace Maze
                 }
             }
         }
+
+        // 弓で射る（Logic.bowStep()）
+        internal void shoot(Entity e, List<Entity> entitylist) { attack(e, entitylist, true); }
 
         public virtual void move(MazeAlgo maze, List<Entity> entitylist, Entity target)
         {
@@ -370,10 +378,17 @@ namespace Maze
         const int GearSeekRange = 4;     // この距離の中に自分より強い武器・鎧が落ちていれば拾いに行く
         const int GearShareRange = 3;    // この距離の中の仲間に、余った武器・鎧を渡す
 
+        // 生き物の記号か。地図の文字が英字の者と、人間の敵（求婚者。'@'）。パーティーと戦わない人（'@'・'&'）は入らない
+        internal static bool IsCreature(Entity e) { return char.IsLetter(e.graph) || (e.isHumanFoe && e.graph == '@'); }
+        public virtual bool isHumanFoe { get { return false; } }
+
+        // 床の物ではないので、誰も拾えず、上も通れない物（贈り物・市の品、壁の武具、オリーブの寝台）
+        public virtual bool isFixture { get { return false; } }
+
         // パーティーの敵か（自分からは戦わない相手・Companion が手を出さない相手は入らない）
         internal static bool isFoe(Entity e)
         {
-            return !e.isPartyMember && e.hit > 0 && char.IsLetter(e.graph) && !(e is Satyr) && !(e is Dwarf) && !(e is Ice) && !(e is Spider) &&
+            return !e.isPartyMember && e.hit > 0 && IsCreature(e) && !(e is Satyr) && !(e is Dwarf) && !(e is Ice) && !(e is Spider) &&
                    !e.isNonHostile && !e.isPeaceful;
         }
 

@@ -78,6 +78,10 @@ namespace Maze
                 case 90: Palace(c, W, top, gy, s, roomy); break;             // 9階の宮殿の中（BattleView の PalaceScene）
                 case 80: OpenSea(c, W, top, gy, s, roomy, false); break;     // 8階の海（静か・嵐）
                 case 81: OpenSea(c, W, top, gy, s, roomy, true); break;
+                case 82: NightSea(c, W, top, roomy); break;                   // 9階から10階への船旅
+                case 10: Homeland(c, W, top, gy, s, roomy); break;
+                case 100: Hall(c, W, top, gy, s, roomy); break;               // 10階の大広間と寝室（BattleView の HallScene・BedScene）
+                case 101: Bedroom(c, W, top, gy, s, roomy); break;
                 default:
                     if (floor == 4) Lintel(c, W, top, s);
                     float capTop = floor == 4 ? top + 15 * s : top;
@@ -324,6 +328,123 @@ namespace Maze
                 Line(c, Thin, 5f, x + d * 4, y - 17, x + d * 17, y - 30);
                 Line(c, Thick, 3f, x + d * 17, y - 24, x + d * 17, y - 50);                       // 松明
                 Poly(c, Red, P(x + d * 17 - 5, y - 50), P(x + d * 17 - 3, y - 61), P(x + d * 17, y - 70), P(x + d * 17 + 4, y - 60), P(x + d * 17 + 5, y - 50));
+            }
+        }
+
+        // 船旅の夜の海: 三日月と、船乗りの目じるしの大熊座
+        static void NightSea(SKCanvas c, float W, float top, bool roomy)
+        {
+            if (!roomy) return;
+            Disc(c, White, W - 62, top + 40, 17); Disc(c, Clay, W - 54, top + 36, 15);
+            SKPoint[] bear = { P(52, top + 34), P(74, top + 28), P(94, top + 36), P(114, top + 46), P(118, top + 66), P(148, top + 64), P(150, top + 42) };
+            for (int i = 0; i < bear.Length - 1; i++) Line(c, Thin, 1.2f, bear[i].X, bear[i].Y, bear[i + 1].X, bear[i + 1].Y);
+            Line(c, Thin, 1.2f, bear[6].X, bear[6].Y, bear[3].X, bear[3].Y);
+            foreach (SKPoint q in bear) Star(c, q.X, q.Y, 5);
+            Random r = new Random(82 * 7919);
+            for (int i = 0; i < 12; i++) Disc(c, White, 20 + r.Next((int)W - 40), top + 16 + r.Next(80), 1.3f);
+        }
+
+        static void Star(SKCanvas c, float x, float y, float r)
+        {
+            for (int i = 0; i < 4; i++) { double a = i * Math.PI / 4; float q = i % 2 == 0 ? r : r * 0.6f; Line(c, White, 1.6f, x - (float)Math.Cos(a) * q, y - (float)Math.Sin(a) * q, x + (float)Math.Cos(a) * q, y + (float)Math.Sin(a) * q); }
+        }
+
+        // オリーブの木: ねじれた幹と、細い葉。reach は枝を広げる向き（0 なら両側）
+        static void Olive(SKCanvas c, float x, float gy, float h, float s, int reach)
+        {
+            using (SKPath p = new SKPath())
+            {
+                p.MoveTo(x - 13 * s, gy); p.CubicTo(x - 4 * s, gy - h * 0.2f, x - 14 * s, gy - h * 0.36f, x - 5 * s, gy - h * 0.6f);
+                p.LineTo(x + 5 * s, gy - h * 0.6f); p.CubicTo(x + 2 * s, gy - h * 0.4f, x + 12 * s, gy - h * 0.24f, x + 13 * s, gy); p.Close();
+                c.DrawPath(p, VaseArt.Fill(Thin));
+            }
+            Line(c, Clay, 1.3f, x - 3 * s, gy - 4, x - 2 * s, gy - h * 0.34f); Line(c, Clay, 1.3f, x + 4 * s, gy - h * 0.12f, x + 1 * s, gy - h * 0.5f);
+            for (int k = 0; k < 5; k++)
+            {
+                float side = reach != 0 ? reach * (k + 0.4f) * 0.62f : (k - 2) * 0.62f, ex = x + side * 34 * s, ey = gy - h * (0.98f - 0.07f * Math.Abs(k - 2));
+                float mx = x + (ex - x) * 0.35f, my = gy - h * 0.74f;
+                using (SKPath p = new SKPath()) { p.MoveTo(x, gy - h * 0.57f); p.QuadTo(mx, my, ex, ey); c.DrawPath(p, VaseArt.Stroke(Thin, 3f * s)); }
+                for (int i = 1; i <= 5; i++)
+                {
+                    float t = 0.3f + i * 0.14f, v = 1 - t, lx = v * v * x + 2 * v * t * mx + t * t * ex, ly = v * v * (gy - h * 0.57f) + 2 * v * t * my + t * t * ey;
+                    foreach (int d in new[] { -1, 1 }) Poly(c, Thick, P(lx, ly), P(lx + d * 6 * s, ly - 5 * s), P(lx + d * 14 * s, ly - 5 * s), P(lx + d * 8 * s, ly + 0.5f * s));
+                    if (i == 3) Disc(c, Red, lx, ly + 6 * s, 2.6f * s);
+                }
+            }
+        }
+
+        // 10階: イタケーの野。なだらかな丘、オリーブの木、屋敷の門、飛びかうつばめ
+        static void Homeland(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            float h = Math.Min(gy - top - 4, 190 * s), wall = gy - h * 0.5f;
+            using (SKPath p = new SKPath())     // 丘の線
+            {
+                p.MoveTo(0, gy - h * 0.3f); p.CubicTo(W * 0.2f, gy - h * 0.62f, W * 0.34f, gy - h * 0.5f, W * 0.48f, gy - h * 0.34f);
+                p.CubicTo(W * 0.62f, gy - h * 0.5f, W * 0.72f, gy - h * 0.5f, W * 0.8f, gy - h * 0.4f);
+                c.DrawPath(p, VaseArt.Stroke(Thin, 2.4f));
+            }
+            Olive(c, 40 * s, gy, h * 0.95f, s, 0);
+            // 門: 2本の柱と三角の屋根、両開きの戸
+            float x0 = W - 96 * s, x1 = W - 6 * s, mid = (x0 + x1) / 2;
+            Poly(c, Thin, P(x0 - 8 * s, wall), P(mid, wall - 26 * s), P(x1 + 8 * s, wall));
+            Rect(c, Thin, x0 - 4 * s, wall + 2, x1 - x0 + 8 * s, 8 * s);
+            foreach (float x in new[] { x0 + 5 * s, x1 - 5 * s }) { Rect(c, Thin, x - 7 * s, wall + 12 * s, 14 * s, gy - wall - 12 * s); Line(c, Clay, 1.2f, x, wall + 16 * s, x, gy - 3); }
+            Rect(c, Thin, mid - 22 * s, wall + 26 * s, 21 * s, gy - wall - 26 * s); Rect(c, Thin, mid + 1 * s, wall + 26 * s, 21 * s, gy - wall - 26 * s);
+            foreach (int d in new[] { -1, 1 }) Disc(c, Clay, mid + d * 5 * s, gy - 26 * s, 2 * s);
+            if (!roomy) return;
+            Swallow(c, W * 0.42f, top + 46, 1); Swallow(c, W * 0.56f, top + 70, 1); Swallow(c, W * 0.5f, top + 24, -1);
+        }
+
+        // つばめ: 長い翼と、2つに分かれた尾
+        static void Swallow(SKCanvas c, float x, float y, int d)
+        {
+            Poly(c, Thick, P(x + d * 12, y), P(x + d * 2, y - 4), P(x - d * 22, y - 10), P(x - d * 9, y), P(x - d * 24, y + 3), P(x + d * 2, y + 4));
+            Poly(c, Thick, P(x + d * 5, y - 2), P(x - d * 4, y - 22), P(x - d * 12, y - 28), P(x - d * 5, y - 3));
+            Poly(c, Thick, P(x + d * 4, y + 1), P(x + d * 2, y + 16), P(x - d * 6, y + 24), P(x - d * 4, y + 2));
+            Disc(c, Red, x + d * 8, y + 1, 1.8f);
+        }
+
+        // 10階: 屋敷の大広間。柱と梁、かぎ模様の帯、葡萄酒をまぜる大きな器
+        static void Hall(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            Lintel(c, W, top, s);
+            Column(c, 24 * s, top + 15 * s, gy, 22 * s);
+            Column(c, W - 24 * s, top + 15 * s, gy, 22 * s);
+            if (!roomy) return;
+            using (SKPath p = new SKPath())     // かぎ模様
+            {
+                float y = top + 26;
+                for (float x = 52; x < W - 66; x += 18)
+                {
+                    p.MoveTo(x, y + 13); p.LineTo(x, y); p.LineTo(x + 13, y); p.LineTo(x + 13, y + 9); p.LineTo(x + 6, y + 9); p.LineTo(x + 6, y + 5);
+                    p.MoveTo(x, y + 13); p.LineTo(x + 18, y + 13);
+                }
+                c.DrawPath(p, VaseArt.Stroke(Thick, 1.8f));
+            }
+            // 盾の飾り（武具は、地図のとおり別の壁に掛かっている）
+            float cx = W / 2, t = top + 62;
+            Poly(c, Thin, P(cx - 34, t), P(cx + 34, t), P(cx + 24, t + 36), P(cx + 8, t + 48), P(cx + 8, t + 57), P(cx + 19, t + 66), P(cx - 19, t + 66), P(cx - 8, t + 57), P(cx - 8, t + 48), P(cx - 24, t + 36));
+            Rect(c, Thin, cx - 38, t - 6, 76, 5);
+            foreach (int d in new[] { -1, 1 }) c.DrawArc(new SKRect(cx + d * 31 - 9, t + 8, cx + d * 31 + 9, t + 32), d > 0 ? -80 : 100, 160, false, VaseArt.Stroke(Thin, 3f));
+            for (int i = -3; i <= 3; i++) { float x = cx + i * 8.4f; Poly(c, Clay, P(x, t + 9), P(x + 3, t + 15), P(x, t + 21), P(x - 3, t + 15)); }
+            Line(c, Red, 2.4f, cx - 27, t + 27, cx + 27, t + 27);
+        }
+
+        // 10階: 夫婦の寝室。部屋の中に根を張ったオリーブの木と、織りかけの布が掛かった織機（原作第2・23歌）
+        static void Bedroom(SKCanvas c, float W, float top, float gy, float s, bool roomy)
+        {
+            Olive(c, 30 * s, gy, Math.Min(gy - top - 6, 225 * s), s, 1);
+            float h = Math.Min(gy - top - 10, 176 * s), x0 = W - 98 * s, x1 = W - 16 * s, t = gy - h;
+            Line(c, Thin, 5 * s, x0, gy, x0 + 4 * s, t); Line(c, Thin, 5 * s, x1, gy, x1 - 4 * s, t);
+            Line(c, Thick, 5 * s, x0 - 5 * s, t + 6 * s, x1 + 5 * s, t + 6 * s);
+            float cloth = t + h * 0.4f;
+            Rect(c, Thin, x0 + 8 * s, t + 9 * s, x1 - x0 - 16 * s, cloth - t - 9 * s);
+            for (int i = 0; i < 4; i++) Line(c, i % 2 == 0 ? Red : White, 2f * s, x0 + 8 * s, t + (16 + i * 13) * s, x1 - 8 * s, t + (16 + i * 13) * s);
+            for (int i = 0; i <= 8; i++)
+            {
+                float x = x0 + 10 * s + (x1 - x0 - 20 * s) * i / 8, y = gy - (20 + i % 2 * 7) * s;
+                Line(c, Thin, 1.1f, x, cloth, x, y);
+                Poly(c, Thick, P(x, y), P(x + 3 * s, y + 8 * s), P(x - 3 * s, y + 8 * s));       // おもり
             }
         }
 

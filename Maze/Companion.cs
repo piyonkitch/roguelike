@@ -55,6 +55,11 @@ namespace Maze
         // 8階の筏に乗っている間 true（Hero と同じマスにいて、自分では動かない）。後から足した項目
         [OptionalField] public bool onRaft;
 
+        // 魔法を使わず、物も拾わない仲間（番犬・テーレマコスとエウマイオス）。動き方は chaseOrFollow()。
+        // 倒れても死体にならず、その場で止まる（isDown）
+        internal virtual bool isHelper { get { return false; } }
+        internal virtual bool isDown { get { return false; } }
+
         // 魔法エフェクト（非シリアライズ：描画用一時データ）
         [NonSerialized]
         public List<MagicEffect> pendingMagicEffects;
@@ -326,7 +331,7 @@ namespace Maze
                     foreach (Entity e in entitylist)
                     {
                         if (e.isPartyMember) continue;
-                        if (!char.IsLetter(e.graph)) continue;
+                        if (!IsCreature(e)) continue;
                         if (e.hit <= 0) continue;
                         if (e is Satyr) continue;  // Satyrは攻撃しない
                         if (e is Dwarf) continue;   // Dwarfは攻撃しない
@@ -351,7 +356,7 @@ namespace Maze
                 foreach (Entity e in entitylist)
                 {
                     if (e.isPartyMember) continue;
-                    if (!char.IsLetter(e.graph)) continue;
+                    if (!IsCreature(e)) continue;
                     if (e.hit <= 0) continue;
                     if (e is Satyr) continue;  // Satyrは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
@@ -388,7 +393,7 @@ namespace Maze
                 foreach (Entity e in entitylist)
                 {
                     if (e.isPartyMember) continue;
-                    if (!char.IsLetter(e.graph)) continue;
+                    if (!IsCreature(e)) continue;
                     if (e is Satyr) continue;  // Satyrは攻撃しない
                     if (e is Dwarf) continue;   // Dwarfは攻撃しない
                     if (e is Ice) continue;     // Ice Jelly は攻撃しない（怒らせると隣の Satyr なども凍らせてしまう）
@@ -452,6 +457,25 @@ namespace Maze
             autoEquip(entitylist);
         }
 
+        // 番犬・テーレマコスたちの動き: wants に合う、見えている一番近い敵へかかっていく（maxRoute 歩まで）。いなければ Hero についていく
+        protected void chaseOrFollow(MazeAlgo maze, List<Entity> entitylist, Entity hero, Func<Entity, bool> wants, int maxRoute, int follow)
+        {
+            Entity foe = null;
+            foreach (Entity e in entitylist)
+            {
+                if (!isFoe(e) || !maze.isVisible(e.xpos, e.ypos) || !wants(e)) continue;
+                if (foe == null || Dist(e, this) < Dist(foe, this)) foe = e;
+            }
+            if (foe != null && polymorphed <= 0)
+            {
+                string r = safeRoute(maze, entitylist, foe.xpos, foe.ypos, true, true);
+                if (r == "") r = safeRoute(maze, entitylist, foe.xpos, foe.ypos, true, false);    // 狭い道に仲間がいる
+                if (r != "" && r.Length <= maxRoute) { manualmove(r.Substring(0, 1), maze, entitylist); return; }
+            }
+            string route = routeToFollow(maze, entitylist, hero);
+            if (route.Length > follow) manualmove(route.Substring(0, 1), maze, entitylist);
+        }
+
         // 近くの拾えるアイテムを探す（Heroから離れすぎない範囲）
         private const int MAX_ITEM_SEEK_DIST = 8;   // Heroからこの距離まで離れて良い
         private const int ITEM_SEARCH_RANGE  = 6;   // Companionからこの距離以内のアイテムを探す
@@ -467,7 +491,7 @@ namespace Maze
                     e.graph != '!' && e.graph != '?' &&
                     e.graph != ')' && e.graph != '[' &&
                     e.graph != '*' && e.graph != '"' && e.graph != '(') continue;
-                if (e is Offer || e is Lyre) continue;           // 贈り物・市の品（床の物ではない）と、Hero だけが持つ竪琴
+                if (e.isFixture || e is AxeRow || e is Lyre || e is Bow) continue;    // 贈り物・市の品・壁の武具（床の物ではない）と、Hero だけが持つ竪琴・弓
                 // % は HP が満タンなら不要（ただしモーリュの根は食料ではないので対象外）
                 if (e.graph == '%' && !(e is MolyRoot) && hit >= hitmax) continue;
                 // 拾ってもすぐ捨てるだけの物は探しに行かない（拾う→捨てる→離れる→また拾いに戻る、を繰り返して動けなくなるため）
@@ -650,7 +674,7 @@ namespace Maze
             foreach (Entity e in entitylist)
             {
                 if (e.isPartyMember) continue;
-                if (!char.IsLetter(e.graph)) continue;
+                if (!IsCreature(e)) continue;
                 if (e.hit <= 0) continue;
                 if (e is Satyr) continue;  // Satyrは敵扱いしない
                 if (e is Dwarf) continue;   // Dwarfは敵扱いしない
@@ -848,7 +872,7 @@ namespace Maze
                 {
                     if (e == this) continue;
                     if (e.xpos != tx || e.ypos != ty) continue;
-                    if (!char.IsLetter(e.graph) && !e.isNonHostile) continue;   // 物には当たらない（記号が & の Teiresias は生き物として扱う）
+                    if (!IsCreature(e) && !e.isNonHostile) continue;   // 物には当たらない（記号が & の Teiresias は生き物として扱う）
                     // 魔法は経路上の誰にでも当たる（Nethack と同じ。撃つかどうかは hasFriendlyFireFrom() で判断済み）
                     e.beat(this);   // 当てられた相手は攻撃されたとみなす（Ice Jelly・Satyr などが怒る）
                     e.callPack(this, entitylist);   // 群れる敵なら、周りの同じ種類が助けに来る
