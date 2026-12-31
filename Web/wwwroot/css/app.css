@@ -38,9 +38,10 @@ pre { margin: 0; font: inherit; white-space: pre-wrap; }
 .keys .arrow { background: var(--clay); }
 /* 横に並びきらない幅では、戦闘ビューを下へ回して、地図とキーを上に残す */
 @media (max-width: 1200px) { .battle { order: 1; } }
-/* 画面の高さが小さいスマホ（iPhone 13 mini など）を縦に持ったときだけ、メッセージを3行にして、下の戦闘ビューを上げる。
-   device-* は窓ではなく画面そのものの大きさなので、アドレス欄が出入りしても、パソコンの窓を狭くしても変わらない */
-@media (max-device-width: 480px) and (max-device-height: 820px) and (orientation: portrait) {
+/* スマホを縦に持ったときだけ、メッセージを3行にして（欄の中はスクロールできる）、下の戦闘ビューを上げる。
+   pointer: coarse は指で操作する画面のこと。パソコンの窓を狭くしても変わらない。
+   画面そのものの大きさ（device-*）だけで決めると、実機の iPhone 13 mini で効かないことがあった。2つ目は「PC 用サイトを表示」のとき */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 480px), (orientation: portrait) and (max-device-width: 480px) {
     .side { height: auto; gap: 6px; }
     .status { font-size: 12px; line-height: 1.3; }
     .log { flex: none; height: 64px; font-size: 13px; padding: 4px 8px; }
