@@ -2717,10 +2717,16 @@ namespace Maze
             }
         }
 
-        // center のときは p.X を中心に書く。画面の端にかかるときは、中に収まるようにずらす
+        // center のときは p.X を中心に書く。画面の端にかかるときは、中に収まるようにずらす（画面より長い文は小さくする）
         void DrawOutlined(Graphics g, string s, float size, Color c, PointF p, bool center)
         {
             s = Lang.T(s);
+            if (center)
+                using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
+                {
+                    float w = g.MeasureString(s, f).Width;
+                    if (w > pic.Width) size *= pic.Width / w;
+                }
             using (Font f = new Font("Meiryo UI", size, FontStyle.Bold))
             {
                 SizeF sz = g.MeasureString(s, f);

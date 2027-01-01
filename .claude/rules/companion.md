@@ -27,7 +27,8 @@ paths:
 - **Companion は Satyr を一切攻撃しない**（魔法・近接・素手すべて）。`Entity.tryMove()` 内でも `isCompanion && e is Satyr` の場合は攻撃せず通行不可とする。魔法は経路上の誰にでも当たる（下記「Companion の魔法」）ので、Satyr が射線上にいるときは撃たない
 - フロア移動時、CompanionはHeroの近く（距離3以内・歩行距離10ステップ以内）に再配置される
 - Companion の配置（`changePosNear`）は `maze.walk()` で到達可能性と歩行距離（`maxWalkDist=10`）を確認してから確定する。到達不能または遠すぎる位置には配置しない
-- `changePosNear` は壁に加えて穴のマスも選ばない。Logic から Companion を Hero の近くに置くときは必ず `Logic.placeCompanionNearHero()` を使う。これは「穴も生きている敵のいるマス（6階の Scylla 等）も通らずに Hero のもとへ歩いて行けるか」を `isReachableAvoidingPits(..., avoidCreatures: true)` で確かめて位置を選ぶ（`maze.walk()` は穴も敵も通れるものとして扱うため、海峡の向こう側に置かれてしまう）。6階は Companion を配置した後に海峡の壁の帯を作るため、`initEnemyAndThings()` で海峡を作った直後にも同じ条件で置き直す
+- `changePosNear` は壁に加えて穴のマスも選ばない。Logic から Companion を Hero の近くに置くときは必ず `Logic.placeCompanionNearHero()` を使う。これは「穴も生きている敵のいるマス（6階の Scylla 等）も通らずに Hero のもとへ歩いて行けるか」を `isReachableAvoidingPits(..., avoidCreatures: true)` で確かめて位置を選ぶ（`maze.walk()` は穴も敵も通れるものとして扱うため、海峡の向こう側に置かれてしまう）。道をふさぐ者は `blocksCompanion()`（パーティー以外の生き物と、カリュプソーなど `&` の者）で、そのいるマスと、ほかのパーティーの者のいるマスも選ばない
+- 階を作るときは Companion を先に置くので、あとから置いた海峡の壁（6階）や動かない者（カリュプソー・Ice Jelly・鍛冶屋など）に道をふさがれることがある。`rejoinCutOffCompanions()` が、海峡を作った直後と、物や敵を全部置いたあとに、Hero のもとへ行けない Companion と、ほかの者と同じマスに重なった Companion を置き直す
 
 ### Companion の魔法
 - MP初期値1、レベルアップで +1〜3 増加

@@ -289,6 +289,7 @@ namespace Maze
                 foreach (Entity c in companions) entitylist.Add(c);
 
                 initEnemyAndThings();
+                rejoinCutOffCompanions();
             } while (!isMazeAcceptable());
 
             newvision();
@@ -372,6 +373,7 @@ namespace Maze
                 }
 
                 initEnemyAndThings();
+                rejoinCutOffCompanions();
             } while (!isMazeAcceptable());
 
             reactivateCompanionsOnCurrentFloor();
@@ -604,12 +606,7 @@ namespace Maze
 
                 // Companion は海峡を作る前に配置されているため、壁の帯に埋まったり、渦の上や向こう側に
                 // 置かれていることがある。渦も Scylla も通らずに Hero のもとへ行ける位置に置き直す
-                foreach (Entity c in companions)
-                {
-                    if (c is Companion comp && comp.isInactive) continue;
-                    if (!isReachableAvoidingPits(c.xpos, c.ypos, hero.xpos, hero.ypos, true))
-                        placeCompanionNearHero(c);
-                }
+                rejoinCutOffCompanions();
             }
 
             string   clist =     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz$[)!?>";
@@ -626,24 +623,24 @@ namespace Maze
             // AcidBlob
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("A"), 1)); i++)
             {
-                entitylist.Add(new Acid(maze));
+                entitylist.Add(apart(new Acid(maze)));
             }
             // Bat
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("B"), 1)); i++)
             {
-                entitylist.Add(new Bat(maze));
+                entitylist.Add(apart(new Bat(maze)));
             }
             // Dragon
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("D"), 1)); i++)
             {
-                entitylist.Add(new Dragon(maze));
+                entitylist.Add(apart(new Dragon(maze)));
             }
             // Satyr（全員に名前をつける。3階の最後の1体はSilenos＝クエストギバー。1階の Kerkis を3階まで運ぶ依頼になる）
             // Silenos 以外は宝石クエストの昔話を1つずつ語る（2階の1人目＝話0、2人目＝話1、3階の1人目＝話2）
             int satyrCount = int.Parse(elist[floor - 1].Substring(clist.IndexOf("H"), 1));
             for (int i = 0; i < satyrCount; i++)
             {
-                Satyr h = new Satyr(maze);
+                Satyr h = apart(new Satyr(maze));
                 h.loreIndex = Math.Max(0, (floor - 2) * 2 + i);
                 if (floor == 3 && i == satyrCount - 1)
                 {
@@ -660,22 +657,22 @@ namespace Maze
             // Ice
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("I"), 1)); i++)
             {
-                entitylist.Add(new Ice(maze));
+                entitylist.Add(apart(new Ice(maze)));
             }
             // Kobold
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("K"), 1)); i++)
             {
-                entitylist.Add(new Kobold(maze));
+                entitylist.Add(apart(new Kobold(maze)));
             }
             // Orc
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("O"), 1)); i++)
             {
-                entitylist.Add(new Orc(maze));
+                entitylist.Add(apart(new Orc(maze)));
             }
             // 大蜘蛛（clist の 's'）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("s"), 1)); i++)
             {
-                Spider sp = new Spider(maze);
+                Spider sp = apart(new Spider(maze));
                 sp.homeX = sp.xpos; sp.homeY = sp.ypos;     // 最初にいた場所が巣
                 entitylist.Add(sp);
                 // 巣の宝: 金貨と、1つ目の巣は Mace（錆びない）、2つ目は Ring Mail（2階相当の装備）
@@ -742,22 +739,22 @@ namespace Maze
             // Dwarf（elist の d 列。大文字 D は Dragon が使用済みのため小文字 d を割り当てている）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("d"), 1)); i++)
             {
-                entitylist.Add(new Dwarf(maze));
+                entitylist.Add(apart(new Dwarf(maze)));
             }
             // Siren
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("S"), 1)); i++)
             {
-                entitylist.Add(new Siren(maze));
+                entitylist.Add(apart(new Siren(maze)));
             }
             // Polyphemus
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("P"), 1)); i++)
             {
-                entitylist.Add(new Polyphemus(maze));
+                entitylist.Add(apart(new Polyphemus(maze)));
             }
             // 呪われた乗組員（Scylla・Charybdisは6階生成時に carveStrait6() で別途配置される）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("C"), 1)); i++)
             {
-                entitylist.Add(new CursedSailor(maze));
+                entitylist.Add(apart(new CursedSailor(maze)));
             }
             // ロートスの実（clist の 'f'。5階）
             for (int i = 0; i < int.Parse(elist[floor - 1].Substring(clist.IndexOf("f"), 1)); i++)
@@ -780,22 +777,22 @@ namespace Maze
             // Circe・モーリュの根・冥府の霊・テイレシアス: 7階にのみ配置
             if (floor == 7)
             {
-                Circe circe = new Circe(maze);
+                Circe circe = apart(new Circe(maze));
                 entitylist.Add(circe);
                 // キルケーの館を守る狼2頭と獅子1頭（原作第10歌）。キルケーのそばに置く
                 foreach (Entity beast in new Entity[] { new Wolf(maze), new Wolf(maze), new Lion(maze) })
                 {
                     placeNear(beast, circe.xpos, circe.ypos, 4);
-                    entitylist.Add(beast);
+                    entitylist.Add(apart(beast));
                 }
                 entitylist.Add(new MolyRoot(maze));
                 for (int i = 0; i < 3; i++)
                 {
-                    entitylist.Add(new Shade(maze));
+                    entitylist.Add(apart(new Shade(maze)));
                 }
-                entitylist.Add(new Teiresias(maze));
+                entitylist.Add(apart(new Teiresias(maze)));
                 // エルペーノールの霊と、届けてほしいと頼まれる櫂（名前付きの武器。弱い）
-                entitylist.Add(new Elpenor(maze));
+                entitylist.Add(apart(new Elpenor(maze)));
                 Weapon oar = new Weapon(maze, 2);   // 木の櫂なので錆びない（2階の武器を元にすると錆びない）
                 oar.name = "櫂";
                 oar.engraveName = Elpenor.OarName;
@@ -865,6 +862,14 @@ namespace Maze
             if (floor == 4) placeAltars();
             // 8階のカリュプソー・木材・下り階段
             if (floor == IsleFloor) placeIsle();
+        }
+
+        // 階を作るとき、生き物を Hero・Companion やほかの生き物と同じマスに置かない（空くまで置き直す）
+        private T apart<T>(T e) where T : Entity
+        {
+            for (int tries = 0; tries < 200 && sharesCell(e); tries++)
+                e.changePos(maze);
+            return e;
         }
 
         // 4階の四方向の端に祭壇を配置する
@@ -1066,13 +1071,56 @@ namespace Maze
         }
 
         // Companion を Hero の近くに置く。穴も敵のいるマス（6階の Scylla 等）も通らずに
-        // Hero のもとへ歩いて行ける位置を選ぶ（見つからなければ最後の候補のまま）
+        // Hero のもとへ歩いて行ける位置を選ぶ（どこにもなければ最後の候補のまま）。ほかの者のいるマスそのものも選ばない
         private void placeCompanionNearHero(Entity c)
         {
+            int lastX = -1, lastY = -1;
             for (int tries = 0; tries < 50; tries++)
             {
                 c.changePosNear(maze, hero.xpos, hero.ypos, 3);
-                if (isReachableAvoidingPits(c.xpos, c.ypos, hero.xpos, hero.ypos, true)) return;
+                if (canJoinHero(c)) return;
+                if (lastX >= 0 && sharesCell(c)) continue;
+                lastX = c.xpos;
+                lastY = c.ypos;
+            }
+            // 近くにないときは、Hero から歩いて一番近いマスを探す
+            int[,] d = stepsFrom(hero.xpos, hero.ypos, blocksCompanion);
+            foreach (int[] p in cellsWhere((x, y) => d[x, y] > 0 && !maze.isSea(x, y) && !maze.isPit(x, y)).OrderBy(p => d[p[0], p[1]]))
+            {
+                c.xpos = p[0];
+                c.ypos = p[1];
+                if (canJoinHero(c)) return;
+            }
+            c.xpos = lastX;
+            c.ypos = lastY;
+        }
+
+        // ほかの者のいないマスにいて、穴も敵のいるマスも通らずに Hero のもとへ行けるか
+        private bool canJoinHero(Entity c)
+        {
+            return !sharesCell(c) && isReachableAvoidingPits(c.xpos, c.ypos, hero.xpos, hero.ypos, true);
+        }
+
+        // ほかの生き物（パーティーの者も）と同じマスにいるか
+        private bool sharesCell(Entity c)
+        {
+            return entitylist != null && entitylist.Any(e => e != c && (e.isPartyMember || blocksCompanion(e)) && e.xpos == c.xpos && e.ypos == c.ypos);
+        }
+
+        // Companion の道をふさぐ者（パーティー以外の生き物と、カリュプソーなど「&」の者）
+        private static bool blocksCompanion(Entity e)
+        {
+            return !e.isPartyMember && e.hit > 0 && (Entity.IsCreature(e) || e.graph == '&');
+        }
+
+        // 階を作るときは Companion を先に置くので、あとから置いた者（カリュプソー・Ice Jelly など）が狭い道をふさぎ、
+        // Hero のもとへ行けなくなったり、同じマスに重なったりすることがある。そういう Companion を置き直す
+        private void rejoinCutOffCompanions()
+        {
+            foreach (Entity c in companions)
+            {
+                if (c is Companion comp && comp.isInactive) continue;
+                if (!canJoinHero(c)) placeCompanionNearHero(c);
             }
         }
 
@@ -1085,7 +1133,7 @@ namespace Maze
             bool[,] visited = new bool[Constant.NGRID, Constant.NGRID];
             if (avoidCreatures && entitylist != null)
                 foreach (Entity e in entitylist)
-                    if (!e.isPartyMember && e.hit > 0 && Entity.IsCreature(e) && !(e.xpos == fromX && e.ypos == fromY))
+                    if (blocksCompanion(e) && !(e.xpos == fromX && e.ypos == fromY) && !(e.xpos == toX && e.ypos == toY))
                         visited[e.xpos, e.ypos] = true;
             var queue = new Queue<int[]>();
             queue.Enqueue(new[] { fromX, fromY });
